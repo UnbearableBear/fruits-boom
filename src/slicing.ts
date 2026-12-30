@@ -1,0 +1,152 @@
+import { sfx } from "./audio.ts";
+import { hardness } from "./difficulty.ts";
+import { addDrops, addSprite, celebrate } from "./effects.ts";
+import type { Fruit } from "./fruits.ts";
+import { juiceSplat, star } from "./sprites.ts";
+import { type FlyingFruit, type Pointer, game } from "./state.ts";
+import { TAU, chordLength, clamp, rand, segmentDistance } from "./util.ts";
+import { view } from "./view.ts";
+
+function splitInHalves(fruit: FlyingFruit, cutAngle: number): void {
+  const speed = 0.2 * view.S;
+  const nx = -Math.sin(cutAngle);
+  const ny = Math.cos(cutAngle);
+  for (const side of [1, -1]) {
+    game.halves.push({
+      kind: fruit.kind,
+      x: fruit.x,
+      y: fruit.y,
+      vx: fruit.vx * 0.6 + nx * speed * side,
+      vy: -0.1 * view.S + ny * speed * side * 0.6,
+      angle: fruit.angle,
+      cutAngle: cutAngle - fruit.angle,
+      side,
+      spin: side * rand(0.5, 1.1),
+    });
+  }
+}
+
+/** Rotten fruit: mud splashes on the screen, then drips away or gets wiped with the finger. */
+function cutRotten(fruit: FlyingFruit, angle: number): void {
+  const { W, H, S, R } = view;
+  fruit.dead = true;
+  game.streak = 0;
+  splitInHalves(fruit, angle);
+  addDrops(fruit.x, fruit.y, "#6b5a1e", 22, 0.7 * S);
+  sfx.yuck();
+  game.sunJoy = 0;
+  game.disgust = 2;
+  game.mud.push({
+    x: fruit.x,
+    y: fruit.y,
+    size: R * 5.2,
+    life: 6,
+    angle: rand(0, 6),
+    sprite: 0,
+    time: 0,
+  });
+  for (let i = 0; i < (hardness() > 4 ? 4 : 3); i++) {
+    game.mud.push({
+      x: clamp(fruit.x + rand(-0.42, 0.42) * W, W * 0.08, W * 0.92),
+      y: rand(0.2, 0.78) * H,
+      size: R * rand(2.6, 4),
+      life: rand(4.5, 6),
+      angle: rand(0, 6),
+      sprite: i % 2,
+      time: -rand(0.05, 0.25),
+    });
+  }
+}
+
+function cutFruit(fruit: FlyingFruit, kind: Fruit, angle: number): void {
+  const { S, R } = view;
+  const { x, y } = fruit;
+  fruit.dead = true;
+  game.score++;
+  game.streak++;
+  game.cuts.push(kind);
+  game.sunJoy = Math.max(game.sunJoy, 0.6);
+  splitInHalves(fruit, angle);
+  addDrops(x, y, kind.juice, 14, 0.55 * S);
+  for (let i = 0; i < 4; i++) {
+    addSprite(star(), x, y, {
+      vx: rand(-0.3, 0.3) * S,
+      vy: rand(-0.5, 0) * S,
+      life: rand(0.5, 0.8),
+      size: rand(0.2, 0.34) * R,
+      gravity: 0.7 * S,
+      drag: 0.5,
+      spin: rand(-5, 5),
+    });
+  }
+  if (game.splats.length > 4) game.splats.shift();
+  game.splats.push({
+    image: juiceSplat(kind.name),
+    x,
+    y,
+    angle: rand(0, TAU),
+    size: kind.radius * 2.4,
+    life: 2,
+    time: 0,
+  });
+  sfx.cut(kind);
+  if (game.streak % 5 === 0) {
+    celebrate(Math.min(5, 1 + game.streak / 5), 0.35, "streak");
+    game.sunJoy = 2;
+    game.joy = 1;
+  }
+}
+
+/** Several fruits cut in one stroke. */
+function celebrateCombo(count: number): void {
+  if (count < 2) return;
+  celebrate(2, 0.3, "streak");
+  if (count === 2) {
+    game.sunJoy = 2;
+    game.joy = 1;
+  }
+}
+
+/** Moves a finger from a to b. The stroke has to really cross a fruit: a simple tap only makes it laugh. */
+export function slice(pointer: Pointer, ax: number, ay: number, bx: number, by: number): void {
+  for (const fruit of game.fruits) {
+    const { kind } = fruit;
+    const r = kind.radius;
+    if (fruit.dead || fruit.y > view.H + r * 0.5) continue;
+    let crossing = pointer.crossings.find((c) => c.fruit === fruit);
+    const length = chordLength(fruit.x, fruit.y, r * 1.08, ax, ay, bx, by);
+    if (length <= 0) {
+      if (crossing) crossing.fruit = null;
+      continue;
+    }
+    if (!crossing) {
+      crossing = { fruit, x: ax, y: ay, length: 0 };
+      pointer.crossings.push(crossing);
+    }
+    crossing.length += length;
+    if (crossing.length < r * 0.95) continue;
+    const angle = Math.atan2(by - crossing.y, bx - crossing.x);
+    crossing.fruit = null;
+    if (kind.rotten) {
+      cutRotten(fruit, angle);
+    } else {
+      cutFruit(fruit, kind, angle);
+      celebrateCombo(++pointer.cuts);
+    }
+  }
+}
+
+let lastWipe = 0;
+
+export function wipeMud(ax: number, ay: number, bx: number, by: number): void {
+  const distance = Math.hypot(bx - ax, by - ay);
+  for (const mud of game.mud) {
+    if (mud.time <= 0.25 || segmentDistance(mud.x, mud.y, ax, ay, bx, by) >= mud.size * 0.36)
+      continue;
+    mud.life = Math.min(mud.life, 3.5) - distance / (view.R * 2.2);
+    if (game.time - lastWipe > 0.16) {
+      lastWipe = game.time;
+      sfx.wipe();
+    }
+  }
+}

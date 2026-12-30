@@ -1,0 +1,36 @@
+import { context2d } from "./util.ts";
+
+const element = document.querySelector<HTMLCanvasElement>("#game");
+if (!element) throw new Error("Missing #game canvas");
+
+export const canvas = element;
+export const g = context2d(canvas, { alpha: false });
+
+/**
+ * Screen metrics, updated on resize.
+ * W, H: screen size, for positions. S: drawing scale (= H in landscape), for sizes and particle speeds.
+ * D: canvas pixels per CSS pixel. R: base fruit radius.
+ */
+export const view = { W: 0, H: 0, S: 0, D: 1, R: 60 };
+
+export function isPortrait(): boolean {
+  return view.H > view.W;
+}
+
+/** Resizes the canvas to the window. Returns the scale change, or null if nothing changed. */
+export function fitToWindow(): { kx: number; ky: number } | null {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (!width || !height || (width === view.W && height === view.H)) return null;
+  const kx = view.W ? width / view.W : 1;
+  const ky = view.H ? height / view.H : 1;
+  view.W = width;
+  view.H = height;
+  view.S = Math.min(height, width * 1.15);
+  // Cap the canvas at 1.7 million pixels so that it stays smooth on modest devices.
+  view.D = Math.min(window.devicePixelRatio || 1, Math.sqrt(1700000 / (width * height)));
+  canvas.width = Math.round(width * view.D);
+  canvas.height = Math.round(height * view.D);
+  view.R = isPortrait() ? width * 0.142 : Math.min(height * 0.165, width * 0.13);
+  return { kx, ky };
+}
