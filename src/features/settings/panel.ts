@@ -1,132 +1,104 @@
+import "./panel.css";
 import { duration } from "../../design/motion.ts";
+import { color, levelColors } from "../../design/tokens.ts";
+import { FONT } from "../../design/type.ts";
 import { isSoundOn, play, setSoundOn } from "../../engine/audio.ts";
-import { inCircle } from "../../lib/geometry.ts";
-import { clamp } from "../../lib/math.ts";
-import { MAX_LEVEL, difficulty, saveDifficulty } from "../../world/difficulty.ts";
-import { game } from "../../world/state.ts";
-import { panelLayout, settingsIcon } from "./layout.ts";
+import { EASY_LEVELS, MAX_LEVEL, difficulty, saveDifficulty } from "../../world/difficulty.ts";
+import { GITHUB, RABBIT, TURTLE } from "./pictures.ts";
 
-const GITHUB_URL = "https://github.com/UnbearableBear/fruits-boom";
-
-export let open = false;
-export let openTime = 0;
-let dragging: number | null = null;
-/**
- * A finger on the icon or on the GitHub link: they work once it lifts. Browsers only open a page at that moment, and
- * moving away from the icon is a slash, maybe on the fruit behind.
+/*
+ * The settings are for grown-ups: the only place in the game with words, and the only one in HTML. The browser brings
+ * the keyboard, the focus and the screen readers. The game goes on behind, but gets no touch.
  */
-let press: { id: number; x: number; y: number; target: "icon" | "github" } | null = null;
-export let levelBump = 0;
-export const checkBumps = { auto: 0, sound: 0 };
 
-export function closePanel(): void {
-  open = false;
-  cancelPanelPress();
+/** The settings, to put in the page. */
+export const panel = document.createElement("dialog");
+panel.id = "settings";
+panel.ariaLabel = "Settings";
+panel.tabIndex = -1;
+panel.innerHTML = `
+  <form method="dialog">
+    <div class="level">${TURTLE}<output></output>${RABBIT}</div>
+    <div class="bars">${Array.from({ length: MAX_LEVEL + 1 }, (_, i) => `<i style="--rank: ${i + 1}"></i>`).join("")}</div>
+    <input type="range" min="1" max="${MAX_LEVEL + 1}" aria-label="Difficulty" />
+    <div class="choices">
+      <label><input type="checkbox" name="auto" />Adjust automatically</label>
+      <label><input type="checkbox" name="sound" />Sound</label>
+    </div>
+    <a href="https://github.com/UnbearableBear/fruits-boom" target="_blank" rel="noopener" aria-label="Source code on GitHub">${GITHUB}</a>
+    <button aria-label="Close"></button>
+  </form>`;
+
+function find<T extends Element>(selector: string): T {
+  const element = panel.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing in the settings: ${selector}`);
+  return element;
 }
 
-export function isPanelOpen(): boolean {
-  return open;
+const number = find<HTMLOutputElement>("output");
+const slider = find<HTMLInputElement>("[type=range]");
+const auto = find<HTMLInputElement>("[name=auto]");
+const sound = find<HTMLInputElement>("[name=sound]");
+const bars = [...panel.querySelectorAll<HTMLElement>(".bars i")];
+
+for (const [name, value] of Object.entries({
+  ...color,
+  font: FONT,
+  entrance: `${duration.normal}s`,
+  reaction: `${duration.fast}s`,
+}))
+  panel.style.setProperty(`--${name}`, value);
+
+function levelColor(level: number): string {
+  if (level < EASY_LEVELS) return levelColors.easy;
+  return level < 6 ? levelColors.medium : level < 8 ? levelColors.hard : levelColors.hardest;
 }
 
-/** Forgets this finger, or any finger. */
-export function cancelPanelPress(id?: number): void {
-  if (id === undefined || dragging === id) dragging = null;
-  if (id === undefined || press?.id === id) press = null;
+function showLevel(): void {
+  const { level } = difficulty;
+  number.value = String(level + 1);
+  slider.value = number.value;
+  panel.style.setProperty("--accent", levelColor(level));
+  panel.style.setProperty("--share", String(level / MAX_LEVEL));
+  bars.forEach((bar, i) => {
+    bar.style.background = i <= level ? levelColor(i) : color.surfaceSunken;
+  });
 }
 
-function chooseLevel(x: number): void {
-  const p = panelLayout();
-  const share = (x - p.sliderLeft) / (p.sliderRight - p.sliderLeft);
-  const level = clamp(Math.round(share * MAX_LEVEL), 0, MAX_LEVEL);
-  if (level === difficulty.level) return;
-  difficulty.level = level;
-  levelBump = 1;
-  play("pop3", 0, 0.9, 0.5);
-  saveDifficulty();
+/** The level also changes after each round. */
+export function refreshPanel(): void {
+  showLevel();
+  auto.checked = difficulty.auto;
+  sound.checked = isSoundOn();
 }
 
-type PanelTarget = "icon" | "close" | "outside" | "auto" | "sound" | "github" | "slider";
-
-/** What is at this position: the icon when the panel is closed, else a part of the panel. */
-function panelTarget(x: number, y: number): PanelTarget | null {
-  if (game.phase === "playing") return null;
-  if (!open) {
-    return inCircle(settingsIcon(), x, y, 1.4) ? "icon" : null;
-  }
-  const p = panelLayout();
-  if (inCircle(p.close, x, y, 1.25)) return "close";
-  if (inCircle(p.github, x, y, 1.4)) return "github";
-  if (Math.abs(x - p.x) > p.w * 0.53 || y < p.top - p.h * 0.05 || y > p.top + p.height + p.h * 0.05)
-    return "outside";
-  if (y > p.y + p.h * 0.225) {
-    if (Math.abs(x - p.x) > p.w * 0.42) return null;
-    return y < (p.autoY + p.soundY) / 2 ? "auto" : "sound";
-  }
-  return y > p.y - p.h * 0.2 ? "slider" : null;
-}
-
-export function overPanelControl(x: number, y: number): boolean {
-  const target = panelTarget(x, y);
-  return target !== null && target !== "outside";
-}
-
-/** Returns true if the panel handled the press. */
-export function pressPanel(id: number, x: number, y: number): boolean {
-  if (game.phase === "playing") return false;
-  const target = panelTarget(x, y);
-  if (!open) {
-    if (target === "icon") press = { id, x, y, target };
-    return false;
-  }
-  if (openTime < 0.2) return true;
-  if (target === "close" || target === "outside") {
-    open = false;
-    play("tap", 0, 1.25, 0.5);
-  } else if (target === "github") {
-    press = { id, x, y, target };
-  } else if (target === "sound") {
-    setSoundOn(!isSoundOn());
-    checkBumps.sound = 1;
-    play("tap", 0, 1.2, 0.5);
-  } else if (target === "auto") {
-    difficulty.auto = !difficulty.auto;
-    checkBumps.auto = 1;
-    play("tap", 0, difficulty.auto ? 1.2 : 0.95, 0.5);
-    saveDifficulty();
-  } else if (target === "slider") {
-    dragging = id;
-    chooseLevel(x);
-  }
-  return true;
-}
-
-/** Returns true if the finger is dragging the slider. */
-export function dragPanel(id: number, x: number, y: number): boolean {
-  if (press?.id === id) {
-    if (Math.hypot(x - press.x, y - press.y) > settingsIcon().r * 0.5) press = null;
-  }
-  if (dragging !== id) return false;
-  chooseLevel(x);
-  return true;
-}
-
-export function releasePanel(id: number): void {
-  if (dragging === id) dragging = null;
-  if (press?.id !== id) return;
-  const { target } = press;
-  press = null;
-  if (target === "github") {
-    window.open(GITHUB_URL, "_blank", "noopener");
-    return;
-  }
-  open = true;
-  openTime = 0;
+export function openPanel(): void {
+  refreshPanel();
+  if (!panel.isConnected) document.body.append(panel);
+  panel.showModal();
+  // Rather than the slider: a ring around it would only distract from a touch.
+  panel.focus();
   play("tap", 0, 1.1, 0.5);
 }
 
-export function updatePanel(dt: number): void {
-  openTime += dt;
-  levelBump = Math.max(0, levelBump - dt / duration.fast);
-  checkBumps.auto = Math.max(0, checkBumps.auto - dt / duration.fast);
-  checkBumps.sound = Math.max(0, checkBumps.sound - dt / duration.fast);
-}
+slider.addEventListener("input", () => {
+  difficulty.level = Number(slider.value) - 1;
+  saveDifficulty();
+  showLevel();
+  number.animate({ scale: [1.25, 1] }, duration.fast * 1000);
+  play("pop3", 0, 0.9, 0.5);
+});
+auto.addEventListener("change", () => {
+  difficulty.auto = auto.checked;
+  saveDifficulty();
+  play("tap", 0, auto.checked ? 1.2 : 0.95, 0.5);
+});
+sound.addEventListener("change", () => {
+  setSoundOn(sound.checked);
+  play("tap", 0, 1.2, 0.5);
+});
+panel.addEventListener("click", (e) => {
+  // Around the panel. Not while it appears: it could be the second half of a double click on the icon.
+  if (e.target === panel && !panel.getAnimations().length) panel.close();
+});
+panel.addEventListener("close", () => play("tap", 0, 1.25, 0.5));

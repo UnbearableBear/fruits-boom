@@ -1,5 +1,5 @@
 import { duration, easeOutBack, jelly, progress } from "../../design/motion.ts";
-import { stroke, textOutline, textSize } from "../../design/sizes.ts";
+import { countdownSize, stroke, textOutline } from "../../design/sizes.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
@@ -83,7 +83,7 @@ export function drawCountdown(): void {
   const exit = progress(age - (COUNTDOWN_BEAT - duration.fast), duration.fast);
   const wobble = jelly(age);
   const scale = (easeOutBack(entrance) + exit * 0.7) * (1 + 0.03 * Math.sin(age * 9));
-  const size = S * textSize.countdown;
+  const size = S * countdownSize;
   const shade = [levelColors.easy, levelColors.medium, levelColors.hardest][digit - 1];
   const halo = S * (0.3 + age * 0.55);
   g.save();

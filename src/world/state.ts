@@ -49,8 +49,8 @@ export interface Pointer {
   /** What the finger is going through: flying fruits, or words of the title. */
   crossings: Crossing[];
   cuts: number;
-  /** Until the finger moves. `explode` is for the fruit, or the word of the title, that was touched. */
-  tap: { x: number; y: number; time: number; explode: (() => void) | null } | null;
+  /** Until the finger moves. `act` is what the thing that was touched does: a fruit or a word of the title explodes. */
+  tap: { x: number; y: number; time: number; act: (() => void) | null } | null;
   stroke: Stroke | null;
 }
 

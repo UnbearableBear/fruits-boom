@@ -1,6 +1,6 @@
 import { canvas } from "../engine/view.ts";
 import { overSkyBody } from "../features/scenery/sun-and-moon.ts";
-import { isPanelOpen, overPanelControl } from "../features/settings/panel.ts";
+import { settingsAt } from "../features/settings/icon.ts";
 import { explodeWordAt } from "../features/title/title.ts";
 import { buttons } from "../ui/button.ts";
 import { game } from "../world/state.ts";
@@ -10,11 +10,11 @@ import { game } from "../world/state.ts";
 let mouse: { x: number; y: number } | null = null;
 
 function overSomething(x: number, y: number): boolean {
-  if (overPanelControl(x, y)) return true;
-  if (isPanelOpen()) return false;
   if (buttons.some((button) => button.isOver(x, y))) return true;
   // While slashing, a cursor changing over the sun would only distract.
-  return game.phase !== "playing" && (overSkyBody(x, y) || explodeWordAt(x, y) !== null);
+  return (
+    game.phase !== "playing" && (overSkyBody(x, y) || !!(settingsAt(x, y) ?? explodeWordAt(x, y)))
+  );
 }
 
 /** Runs on each frame: things also move under a still mouse. */

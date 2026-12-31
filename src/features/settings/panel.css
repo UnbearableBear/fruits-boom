@@ -1,0 +1,222 @@
+/* The colors, the font and the durations come from src/design/, through panel.ts. Sizes are shares of the text. */
+
+#settings {
+  --width: min(92dvw, 75dvh);
+  box-sizing: border-box;
+  width: var(--width);
+  max-width: none;
+  height: 15em;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  outline: none;
+  border: 0;
+  border-radius: 1.67em;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0.4em var(--shadow);
+  font:
+    min(5.46dvh, var(--width) * 0.056) var(--font),
+    sans-serif;
+  translate: 0 -4dvh;
+}
+
+@media (orientation: landscape) {
+  #settings {
+    --width: min(74dvw, 155dvh);
+  }
+}
+
+#settings::backdrop {
+  background: var(--overlay);
+  opacity: 0.42;
+}
+
+#settings[open] {
+  animation: settings-pop var(--entrance) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#settings[open]::backdrop {
+  animation: settings-dim var(--entrance);
+}
+
+@keyframes settings-pop {
+  from {
+    scale: 0;
+  }
+}
+
+@keyframes settings-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+#settings form {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 0.35em 11% 0;
+}
+
+#settings .level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 109%;
+  height: 3.6em;
+}
+
+#settings svg {
+  display: block;
+  width: 3.3em;
+}
+
+#settings output {
+  font-size: 3.46em;
+  line-height: 1;
+  color: var(--accent);
+  -webkit-text-stroke: 0.1em var(--ink);
+  paint-order: stroke fill;
+}
+
+#settings .bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3%;
+  width: 109%;
+  height: 2.95em;
+}
+
+#settings .bars i {
+  flex: 1;
+  height: calc(28% + 7.2% * var(--rank));
+  border-radius: 50% 50% 0 0 / 0.6em 0.6em 0 0;
+}
+
+#settings input {
+  appearance: none;
+  flex: none;
+  margin: 0;
+  font: inherit;
+}
+
+#settings :is(input, label, a, button) {
+  cursor: pointer;
+}
+
+#settings :focus-visible {
+  outline: 0.15em solid var(--ink);
+  outline-offset: 0.2em;
+}
+
+/* The track is the inside of the padding: a finger can touch well around it. */
+#settings [type="range"] {
+  box-sizing: border-box;
+  width: calc(100% + 2em);
+  height: 2em;
+  margin: 0.3em 0 0.2em;
+  padding: 0.715em;
+  border-radius: 1em;
+  background: linear-gradient(
+      to right,
+      var(--accent) calc(1em + var(--share) * (100% - 2em)),
+      var(--surfaceSunken) 0
+    )
+    content-box;
+}
+
+#settings ::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 2em;
+  height: 2em;
+  border: 0.18em solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(var(--accent) 0.52em, var(--field) 0.56em);
+}
+
+#settings ::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 2em;
+  height: 2em;
+  border: 0.18em solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(var(--accent) 0.52em, var(--field) 0.56em);
+}
+
+#settings label {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.17em 0;
+}
+
+#settings label:not(:has(:checked)) {
+  color: var(--inkMuted);
+}
+
+#settings [type="checkbox"] {
+  box-sizing: border-box;
+  width: 1.5em;
+  height: 1.5em;
+  border: 0.18em solid var(--ink);
+  border-radius: 0.4em;
+  background: var(--field);
+  transition: scale var(--reaction);
+}
+
+#settings [type="checkbox"]:active {
+  scale: 1.2;
+}
+
+#settings [type="checkbox"]:checked {
+  background: var(--positive);
+}
+
+#settings [type="checkbox"]:checked::before,
+#settings button::before {
+  content: "";
+  display: block;
+  width: 0.3em;
+  height: 0.62em;
+  margin: 0.05em auto 0;
+  border: solid var(--onAccent);
+  border-width: 0 0.22em 0.22em 0;
+  border-radius: 0.08em;
+  rotate: 42deg;
+}
+
+#settings a {
+  position: absolute;
+  right: 0.8em;
+  bottom: 0.8em;
+  border-radius: 50%;
+}
+
+#settings a svg {
+  width: 1.75em;
+  fill: var(--ink);
+}
+
+#settings button {
+  position: absolute;
+  bottom: -1.75em;
+  left: calc(50% - 1.75em);
+  width: 3.5em;
+  height: 3.5em;
+  padding: 0;
+  border: 0.28em solid var(--surface);
+  border-radius: 50%;
+  background: var(--positive);
+  box-shadow: 0 0.2em var(--shadow);
+  font: inherit;
+}
+
+#settings button::before {
+  font-size: 2em;
+  margin-top: -0.12em;
+}

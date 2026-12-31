@@ -5,12 +5,7 @@ import { popAt, slice } from "../features/round/flying.ts";
 import { endStroke, strokeGiant } from "../features/round/giant.ts";
 import { wipeMud } from "../features/round/mud.ts";
 import { tapSkyBody } from "../features/scenery/sun-and-moon.ts";
-import {
-  cancelPanelPress,
-  dragPanel,
-  pressPanel,
-  releasePanel,
-} from "../features/settings/panel.ts";
+import { settingsAt } from "../features/settings/icon.ts";
 import { explodeWordAt, sliceTitle } from "../features/title/title.ts";
 import { buttons } from "../ui/button.ts";
 import { endCuts } from "../world/cutting.ts";
@@ -25,19 +20,18 @@ let lastSwish = 0;
 
 export function pointerDown(id: number, x: number, y: number): void {
   startAudio();
-  if (pressPanel(id, x, y)) return;
   if (buttons.some((button) => button.press(id, x, y))) return;
   const playing = game.phase === "playing";
-  const explode = playing ? popAt(x, y) : explodeWordAt(x, y);
+  const act = playing ? popAt(x, y) : (settingsAt(x, y) ?? explodeWordAt(x, y));
   const pointer = newPointer(x, y, (nextColor++ * 3) % RAINBOW.length);
   pointer.trail.push({ x, y, time: game.time });
-  if (playing || explode) pointer.tap = { x, y, time: game.time, explode };
+  if (playing || act) pointer.tap = { x, y, time: game.time, act };
   game.pointers.set(id, pointer);
-  if (!playing && !explode) tapSkyBody(x, y);
+  if (!playing && !act) tapSkyBody(x, y);
 }
 
 export function pointerMove(id: number, x: number, y: number): void {
-  if (dragPanel(id, x, y) || buttons.some((button) => button.drag(id, x, y))) return;
+  if (buttons.some((button) => button.drag(id, x, y))) return;
   const pointer = game.pointers.get(id);
   if (!pointer) return;
   const { R } = view;
@@ -69,7 +63,6 @@ export function pointerMove(id: number, x: number, y: number): void {
 }
 
 export function pointerUp(id: number): void {
-  releasePanel(id);
   for (const button of buttons) button.release(id);
   const pointer = game.pointers.get(id);
   if (!pointer) return;
@@ -79,7 +72,7 @@ export function pointerUp(id: number): void {
   const playing = game.phase === "playing";
   // During a round, things fly away from a finger that stays.
   if (tap && (!playing || game.time - tap.time < TAP_TIME)) {
-    if (tap.explode) tap.explode();
+    if (tap.act) tap.act();
     else if (playing) tapSkyBody(tap.x, tap.y);
   }
   game.fadingTrails.push(pointer);
@@ -88,7 +81,6 @@ export function pointerUp(id: number): void {
 
 /** The system took this touch back, for a gesture or a palm: it touches and cuts nothing. */
 export function pointerCancel(id: number): void {
-  cancelPanelPress(id);
   for (const button of buttons) button.cancel(id);
   const pointer = game.pointers.get(id);
   if (pointer) Object.assign(pointer, { tap: null, crossings: [] } satisfies Partial<Pointer>);
@@ -99,7 +91,6 @@ export function pointerCancel(id: number): void {
 export function cancelPointers(): void {
   game.pointers.clear();
   game.fadingTrails = [];
-  cancelPanelPress();
   for (const button of buttons) button.cancel();
 }
 
@@ -117,8 +108,9 @@ export function listenToPointers(): void {
   });
   window.addEventListener("pointerup", (e) => pointerUp(e.pointerId));
   window.addEventListener("pointercancel", (e) => pointerCancel(e.pointerId));
-  // No scrolling, zooming or context menu.
-  for (const type of ["touchstart", "touchmove", "contextmenu", "gesturestart"]) {
+  // No scrolling, zooming or context menu. The settings need their touches, to be clicked.
+  for (const type of ["touchstart", "touchmove"])
+    canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  for (const type of ["contextmenu", "gesturestart"])
     document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-  }
 }
