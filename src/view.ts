@@ -17,6 +17,11 @@ export function isPortrait(): boolean {
   return view.H > view.W;
 }
 
+/** Computers get their full resolution, up to 4K. Phones and tablets are capped so that they stay smooth. */
+function maxPixels(): number {
+  return window.matchMedia("(pointer: fine)").matches ? 8_300_000 : 1_700_000;
+}
+
 /** Resizes the canvas to the window. Returns the scale change, or null if nothing changed. */
 export function fitToWindow(): { kx: number; ky: number } | null {
   const width = window.innerWidth;
@@ -27,8 +32,7 @@ export function fitToWindow(): { kx: number; ky: number } | null {
   view.W = width;
   view.H = height;
   view.S = Math.min(height, width * 1.15);
-  // Cap the canvas at 1.7 million pixels so that it stays smooth on modest devices.
-  view.D = Math.min(window.devicePixelRatio || 1, Math.sqrt(1700000 / (width * height)));
+  view.D = Math.min(window.devicePixelRatio || 1, Math.sqrt(maxPixels() / (width * height)));
   canvas.width = Math.round(width * view.D);
   canvas.height = Math.round(height * view.D);
   view.R = isPortrait() ? width * 0.142 : Math.min(height * 0.165, width * 0.13);

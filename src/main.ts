@@ -1,11 +1,12 @@
 import "./style.css";
 import { pauseAudio, startAudio } from "./audio.ts";
-import { listenToPointers } from "./input.ts";
+import { listenToMouse, updateCursor } from "./cursor.ts";
+import { cancelPointers, listenToPointers } from "./input.ts";
 import { draw, resize, step } from "./loop.ts";
 import { initPlatform } from "./platform.ts";
 import { initClouds } from "./scenery.ts";
+import { measureFruits } from "./silhouette.ts";
 import { buildEffectSprites } from "./sprites.ts";
-import { game } from "./state.ts";
 import { view } from "./view.ts";
 
 let last = 0;
@@ -18,19 +19,22 @@ function frame(now: number): void {
   if (document.hidden || !view.W) return;
   step(dt);
   draw();
+  updateCursor();
 }
 
 // The numbers are drawn on the canvas, so the font has to be there first.
 await document.fonts.load("40px Lilita").catch(() => []);
 resize();
+measureFruits();
 buildEffectSprites();
 initClouds();
 startAudio();
 listenToPointers();
+listenToMouse();
 initPlatform();
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
-  game.pointers.clear();
+  cancelPointers();
   pauseAudio(document.hidden);
 });
 requestAnimationFrame(frame);

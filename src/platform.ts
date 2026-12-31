@@ -15,7 +15,7 @@ async function keepScreenOn(): Promise<void> {
 }
 
 /** Touch devices only: going full screen on a computer would be surprising. */
-async function goFullscreen(): Promise<void> {
+export async function goFullscreen(): Promise<void> {
   const root = document.documentElement;
   if (document.fullscreenElement || !document.fullscreenEnabled) return;
   if (!matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: fullscreen)").matches)

@@ -1,13 +1,17 @@
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
 import { audioStatus } from "../src/audio.ts";
+import { updateCursor } from "../src/cursor.ts";
+import { dancerPositions } from "../src/dancers.ts";
 import { difficulty } from "../src/difficulty.ts";
-import { explosionButton, launchGiant } from "../src/giant.ts";
-import { playButton } from "../src/hud.ts";
+import { type FruitName, fruitNamed } from "../src/fruits.ts";
+import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
+import { playButtonPlace } from "../src/hud.ts";
 import { pointerDown, pointerMove, pointerUp } from "../src/input.ts";
 import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
+import { isPanelOpen, settingsIcon } from "../src/settings-panel.ts";
 import { game } from "../src/state.ts";
-import { view } from "../src/view.ts";
+import { canvas, view } from "../src/view.ts";
 
 function advance(seconds: number): void {
   for (let i = 0; i < seconds * 60; i++) step(1 / 60);
@@ -35,9 +39,28 @@ export const driver = {
     pieces: game.pieces.length,
     giant: game.giant !== null,
     score: game.score,
+    moon: game.moon,
+    counted: game.counted,
   }),
+  /** The cursor shown at the current mouse position. */
+  cursor() {
+    updateCursor();
+    return canvas.style.cursor;
+  },
+  playButton: playButtonPlace,
+  explosionButton: () => game.giant && explosionButtonPlace(game.giant),
+  dancerPositions,
+  isPanelOpen,
+  settingsIcon,
+  stroke,
+  slashDancer(i: number) {
+    const { x, y, r } = dancerPositions()[i];
+    stroke(x - r * 1.4, y - r * 0.3, x + r * 1.4, y - r * 0.1);
+    draw();
+  },
+  tap,
   pressPlay() {
-    const { x, y } = playButton();
+    const { x, y } = playButtonPlace();
     tap(x, y);
   },
   /** Brings a giant fruit and slashes it. Coordinates are relative to its radius. */
@@ -56,9 +79,42 @@ export const driver = {
     for (const [ax, ay, bx, by] of lines) stroke(x + ax * r, y + ay * r, x + bx * r, y + by * r);
     advance(0.2);
   },
+  /** Cuts a still, tilted fruit with a horizontal stroke, `height` radii below its center. */
+  cutFruitAt(name: FruitName, height: number, x = view.W / 2) {
+    const kind = fruitNamed(name);
+    const r = kind.radius;
+    const y = view.H / 2;
+    game.fruits = [
+      {
+        kind,
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        gravity: 0,
+        angle: 0.5,
+        wobble: 0,
+        phase: 0,
+        blinkOffset: 0,
+        blinkEvery: 3,
+        dead: false,
+      },
+    ];
+    const before = game.halves.length;
+    stroke(x - r * 1.5, y + height * r, x + r * 1.5, y + height * r);
+    game.fruits = [];
+    draw();
+    return game.halves
+      .slice(before)
+      .map((half) => ({ offset: half.cutOffset, y: (half.y - y) / r }));
+  },
+  startRound() {
+    startRound();
+    Object.assign(game, { countdown: 0, goFlash: 0 });
+  },
   pressExplosion() {
     if (!game.giant) return;
-    const { x, y } = explosionButton(game.giant);
+    const { x, y } = explosionButtonPlace(game.giant);
     tap(x, y);
   },
   /** Plays a whole round, slashing a fruit every `reaction` seconds. */

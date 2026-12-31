@@ -1,9 +1,10 @@
-import { drawDancers, updateDancers } from "./dancers.ts";
+import { buttons } from "./buttons.ts";
+import { drawDancers } from "./dancers.ts";
 import { drawFireworks, drawParticles, updateFireworks, updateParticles } from "./effects.ts";
 import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
 import { buildFruitSprites } from "./fruits.ts";
 import {
-  drawExplosionButton,
+  explosionButton,
   drawGiant,
   drawPieces,
   drawSwelling,
@@ -11,29 +12,34 @@ import {
   updatePieces,
   updateSwelling,
 } from "./giant.ts";
-import { drawCountdown, drawPlayButton, drawScore, drawTrail } from "./hud.ts";
+import { drawCountdown, playButton, drawScore, drawTrail } from "./hud.ts";
+import { cancelPointers } from "./input.ts";
 import { fallSpeed, updateCountdown, updateResults, updateSpawner } from "./round.ts";
 import {
   buildScenery,
   drawGround,
   drawRainbow,
   drawSky,
-  drawSun,
+  drawSunAndMoon,
   updateScenery,
 } from "./scenery.ts";
-import { cancelSliderDrag, drawSettings, updatePanel } from "./settings-panel.ts";
-import { mudSprites } from "./sprites.ts";
+import { drawSettings, updatePanel } from "./settings-panel.ts";
+import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
 import { clamp } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
 
 /** How long the night party lasts on the results screen. */
 const PARTY_LENGTH = 24;
+/** How long the sun and the moon take to swap, in seconds. */
+const DUSK = 2;
+const DAWN = 4;
 
 function updateMoods(dt: number): void {
   const results = game.phase === "results";
   const party = results && game.phaseTime < PARTY_LENGTH;
   game.night += ((party ? 1 : 0) - game.night) * Math.min(1, dt * (party ? 5 : 1.1));
+  game.moon = clamp(game.moon + (party ? dt / DUSK : -dt / DAWN), 0, 1);
   game.rainbow += ((results ? 1 : 0) - game.rainbow) * Math.min(1, dt * 3);
   game.sunJoy = Math.max(0, game.sunJoy - dt);
   game.joy = Math.max(0, game.joy - dt * 1.4);
@@ -49,9 +55,7 @@ function updateFruits(dt: number): void {
     fruit.vy += fruit.gravity * dt;
     fruit.x += fruit.vx * dt;
     fruit.y += fruit.vy * dt;
-    fruit.tickle = Math.max(0, fruit.tickle - dt);
-    fruit.angle =
-      Math.sin(T * fruit.wobble * 0.6 + fruit.phase) * 0.22 + Math.sin(T * 28) * 0.1 * fruit.tickle;
+    fruit.angle = Math.sin(T * fruit.wobble * 0.6 + fruit.phase) * 0.22;
     if ((fruit.x < r && fruit.vx < 0) || (fruit.x > W - r && fruit.vx > 0)) fruit.vx *= -0.6;
     if (fruit.vy > 0 && fruit.y > H + r * 1.2) {
       fruit.dead = true;
@@ -84,15 +88,16 @@ export function step(dt: number): void {
   game.phaseTime += dt;
   updateMoods(dt);
   updatePanel(dt);
+  for (const button of buttons) button.update(dt);
   updateSwelling(dt);
-  updateDancers(dt);
   updateScenery(dt);
   game.shake = Math.max(0, game.shake - dt);
   updatePieces(dt);
-  if (game.phase === "home") game.buttonTime += dt;
-  else if (game.phase === "results") updateResults(dt);
-  else if (game.countdown > 0) updateCountdown(dt);
-  else updateSpawner(dt);
+  if (game.phase === "results") updateResults();
+  if (game.phase === "playing") {
+    if (game.countdown > 0) updateCountdown(dt);
+    else updateSpawner(dt);
+  }
   updateFruits(dt);
   updateParticles(dt);
   updateStains(dt);
@@ -113,12 +118,15 @@ function drawSplats(): void {
 }
 
 function drawHalf(half: FruitHalf): void {
-  const size = half.kind.radius * 3;
+  const { radius } = half.kind;
+  const size = radius * 3;
   g.save();
   g.translate(half.x, half.y);
-  g.rotate(half.angle + half.cutAngle);
+  g.rotate(half.angle);
+  g.translate(-half.cx * radius, -half.cy * radius);
+  g.rotate(half.cutAngle);
   g.beginPath();
-  g.rect(-size, half.side > 0 ? 0 : -size, size * 2, size);
+  g.rect(-size, half.cutOffset * radius - (half.side > 0 ? 0 : size), size * 2, size);
   g.clip();
   g.rotate(-half.cutAngle);
   g.drawImage(half.kind.inside, -size / 2, -size / 2, size, size);
@@ -167,13 +175,12 @@ export function draw(): void {
     g.translate(Math.sin(T * 60) * game.shake * R * 0.22, Math.cos(T * 71) * game.shake * R * 0.18);
   }
   drawRainbow();
-  drawSun();
+  drawSunAndMoon();
   // Fireworks stay behind the landscape.
   drawFireworks();
   drawGround();
   drawSplats();
   game.halves.forEach(drawHalf);
-  drawParticles(true);
   // Rotten fruits go in front.
   game.fruits.sort((a, b) => Number(a.kind.rotten) - Number(b.kind.rotten));
   game.fruits.forEach(drawFruit);
@@ -181,13 +188,13 @@ export function draw(): void {
   drawSwelling();
   drawPieces();
   drawDancers();
-  drawParticles(false);
+  drawParticles();
   g.setTransform(D, 0, 0, D, 0, 0);
-  drawExplosionButton();
+  explosionButton.draw();
   drawCountdown();
   drawMud();
   drawScore();
-  drawPlayButton();
+  playButton.draw();
   drawSettings();
   for (const pointer of game.pointers.values()) drawTrail(pointer);
   game.fadingTrails.forEach(drawTrail);
@@ -200,6 +207,7 @@ export function resize(): void {
   if (!change) return;
   const { kx, ky } = change;
   buildFruitSprites();
+  forgetSizedSprites();
   buildScenery();
   for (const moving of [...game.fruits, ...game.halves]) {
     moving.vx *= kx;
@@ -230,7 +238,5 @@ export function resize(): void {
     rocket.endY *= ky;
   }
   resizeGiant();
-  game.pointers.clear();
-  game.fadingTrails = [];
-  cancelSliderDrag();
+  cancelPointers();
 }

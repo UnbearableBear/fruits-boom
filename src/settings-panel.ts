@@ -1,7 +1,7 @@
 import { play } from "./audio.ts";
 import { MAX_LEVEL, difficulty, saveDifficulty } from "./difficulty.ts";
 import { game } from "./state.ts";
-import { INK, TAU, clamp, easeOutBack, fillEllipse } from "./util.ts";
+import { type Circle, INK, TAU, clamp, easeOutBack, fillEllipse, inCircle } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 /* The difficulty panel is for grown-ups: the only place in the game with words. */
@@ -11,23 +11,27 @@ const AUTO_LABEL = "Adjust automatically";
 let open = false;
 let openTime = 0;
 let dragging: number | null = null;
+/** A finger on the icon. It opens the panel once lifted: moving away is a slash, maybe on the fruit behind. */
+let iconPress: { id: number; x: number; y: number } | null = null;
 let levelBump = 0;
 let checkBump = 0;
 
 export function closePanel(): void {
   open = false;
-  dragging = null;
+  cancelPanelPress();
 }
 
 export function isPanelOpen(): boolean {
   return open;
 }
 
-export function cancelSliderDrag(): void {
-  dragging = null;
+/** Forgets this finger, or any finger. */
+export function cancelPanelPress(id?: number): void {
+  if (id === undefined || dragging === id) dragging = null;
+  if (id === undefined || iconPress?.id === id) iconPress = null;
 }
 
-export function settingsIcon(): { x: number; y: number; r: number } {
+export function settingsIcon(): Circle {
   const { W, H } = view;
   const r = isPortrait() ? W * 0.075 : Math.min(H * 0.088, W * 0.042);
   return { x: W - r * 1.45, y: H - r * 1.4, r };
@@ -70,34 +74,45 @@ function chooseLevel(x: number): void {
   saveDifficulty();
 }
 
+type PanelTarget = "icon" | "close" | "outside" | "checkbox" | "slider";
+
+/** What is at this position: the icon when the panel is closed, else a part of the panel. */
+function panelTarget(x: number, y: number): PanelTarget | null {
+  if (game.phase === "playing") return null;
+  if (!open) {
+    return inCircle(settingsIcon(), x, y, 1.4) ? "icon" : null;
+  }
+  const p = panelLayout();
+  if (inCircle({ x: p.closeX, y: p.closeY, r: p.closeR }, x, y, 1.25)) return "close";
+  if (Math.abs(x - p.x) > p.w * 0.53 || y < p.top - p.h * 0.05 || y > p.top + p.h * 1.05)
+    return "outside";
+  if (y > p.y + p.h * 0.225) return Math.abs(x - p.x) < p.w * 0.42 ? "checkbox" : null;
+  return y > p.y - p.h * 0.2 ? "slider" : null;
+}
+
+export function overPanelControl(x: number, y: number): boolean {
+  const target = panelTarget(x, y);
+  return target !== null && target !== "outside";
+}
+
 /** Returns true if the panel handled the press. */
 export function pressPanel(id: number, x: number, y: number): boolean {
   if (game.phase === "playing") return false;
-  const p = panelLayout();
+  const target = panelTarget(x, y);
   if (!open) {
-    const icon = settingsIcon();
-    const visible = game.phase === "home" || game.buttonTime > 0;
-    if (!visible || Math.hypot(x - icon.x, y - icon.y) >= icon.r * 1.4) return false;
-    open = true;
-    openTime = 0;
-    play("tap", 0, 1.1, 0.5);
-    return true;
+    if (target === "icon") iconPress = { id, x, y };
+    return false;
   }
   if (openTime < 0.2) return true;
-  const onClose = Math.hypot(x - p.closeX, y - p.closeY) < p.closeR * 1.25;
-  const outside =
-    Math.abs(x - p.x) > p.w * 0.53 || y < p.top - p.h * 0.05 || y > p.top + p.h * 1.05;
-  if (onClose || outside) {
+  if (target === "close" || target === "outside") {
     open = false;
     play("tap", 0, 1.25, 0.5);
-  } else if (y > p.y + p.h * 0.225) {
-    if (Math.abs(x - p.x) < p.w * 0.42) {
-      difficulty.auto = !difficulty.auto;
-      checkBump = 1;
-      play("tap", 0, difficulty.auto ? 1.2 : 0.95, 0.5);
-      saveDifficulty();
-    }
-  } else if (y > p.y - p.h * 0.2) {
+  } else if (target === "checkbox") {
+    difficulty.auto = !difficulty.auto;
+    checkBump = 1;
+    play("tap", 0, difficulty.auto ? 1.2 : 0.95, 0.5);
+    saveDifficulty();
+  } else if (target === "slider") {
     dragging = id;
     chooseLevel(x);
   }
@@ -105,7 +120,11 @@ export function pressPanel(id: number, x: number, y: number): boolean {
 }
 
 /** Returns true if the finger is dragging the slider. */
-export function dragPanel(id: number, x: number): boolean {
+export function dragPanel(id: number, x: number, y: number): boolean {
+  if (iconPress?.id === id) {
+    const { x: startX, y: startY } = iconPress;
+    if (Math.hypot(x - startX, y - startY) > settingsIcon().r * 0.5) iconPress = null;
+  }
   if (dragging !== id) return false;
   chooseLevel(x);
   return true;
@@ -113,6 +132,11 @@ export function dragPanel(id: number, x: number): boolean {
 
 export function releasePanel(id: number): void {
   if (dragging === id) dragging = null;
+  if (iconPress?.id !== id) return;
+  iconPress = null;
+  open = true;
+  openTime = 0;
+  play("tap", 0, 1.1, 0.5);
 }
 
 export function updatePanel(dt: number): void {
@@ -198,7 +222,7 @@ function roundedBox(
 
 function drawIcon(): void {
   const icon = settingsIcon();
-  const shown = game.phase === "home" ? 1 : clamp(game.buttonTime / 0.4, 0, 1);
+  const shown = game.phase === "home" ? 1 : clamp(game.phaseTime / 0.4, 0, 1);
   if (shown <= 0) return;
   g.save();
   g.translate(icon.x, icon.y);

@@ -1,4 +1,5 @@
-import { play, sfx } from "./audio.ts";
+import { sfx } from "./audio.ts";
+import { Button } from "./buttons.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
@@ -6,14 +7,15 @@ import { fallSpeed } from "./round.ts";
 import { heart, juiceSplat, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
 import {
+  type Circle,
   type Context,
   type Point,
   TAU,
   chordLength,
   clamp,
   context2d,
+  easeInOut,
   easeOutBack,
-  fillEllipse,
   makeCanvas,
   pick,
   polyline,
@@ -144,7 +146,7 @@ export function endStroke(pointer: Pointer): void {
   pointer.stroke = null;
 }
 
-export function explosionButton(giant: GiantFruit): { x: number; y: number; r: number } {
+export function explosionButtonPlace(giant: GiantFruit): Circle {
   const { W, H } = view;
   if (isPortrait()) return { x: W / 2, y: H * 0.76, r: W * 0.17 };
   const { radius } = giant.kind;
@@ -152,21 +154,10 @@ export function explosionButton(giant: GiantFruit): { x: number; y: number; r: n
   return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(H * 0.18, margin * 0.33) };
 }
 
-/** Returns true if the press hit the explosion button. */
-export function pressExplosionButton(x: number, y: number): boolean {
-  const { giant } = game;
-  if (!giant || giant.leaving || giant.buttonTime <= 0.12) return false;
-  const button = explosionButton(giant);
-  if (Math.hypot(x - button.x, y - button.y) >= button.r * 1.2) return false;
-  detonate(giant);
-  return true;
-}
-
 function detonate(giant: GiantFruit): void {
   const strokes = [...giant.strokes, ...activeStrokes().filter((s) => s.inside >= MIN_STROKE)];
   if (!strokes.length) return;
   clearStrokes();
-  play("tap", 0, 0.85, 0.8);
   strokes.sort((a, b) => b.inside - a.inside);
   startSwelling(
     giant,
@@ -473,7 +464,6 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   game.score++;
   game.streak++;
   game.cuts.push(source);
-  game.waitTime = -2;
   game.shake = 0.16;
   game.sunJoy = 3;
   game.joy = 1;
@@ -521,7 +511,7 @@ export function updateSwelling(dt: number): void {
   swelling.time += dt;
   const u = clamp(swelling.time / SWELL_TIME, 0, 1);
   swelling.progress = u;
-  swelling.scale = 1 + 0.2 * u * u * (3 - 2 * u) + 0.012 * Math.sin(swelling.time * 15) * u;
+  swelling.scale = 1 + 0.2 * easeInOut(u) + 0.012 * Math.sin(swelling.time * 15) * u;
   swelling.shakeX = Math.sin(T * 46) * R * 0.05 * u * u;
   swelling.shakeY = Math.cos(T * 51) * R * 0.04 * u * u;
   const k = swelling.scale;
@@ -666,36 +656,33 @@ function starPath(radius: number, points: number, inner: number, rotation: numbe
 
 const EXPLOSION: [color: string, size: number, points: number, inner: number, rotation: number][] =
   [
-    ["#ee5f55", 0.73, 11, 0.6, 0.2],
-    ["#fb9a3c", 0.55, 11, 0.6, 0.42],
-    ["#ffd84d", 0.39, 9, 0.58, 0.1],
-    ["#fffdf0", 0.22, 8, 0.6, 0.3],
+    ["#ee5f55", 0.6, 11, 0.6, 0.2],
+    ["#fb9a3c", 0.45, 11, 0.6, 0.42],
+    ["#ffd84d", 0.32, 9, 0.58, 0.1],
+    ["#fffdf0", 0.18, 8, 0.6, 0.3],
   ];
 
-export function drawExplosionButton(): void {
-  const { giant } = game;
-  if (!giant || giant.leaving || giant.buttonTime <= 0) return;
-  const { x, y, r } = explosionButton(giant);
-  const T = game.time;
-  const k = easeOutBack(clamp(giant.buttonTime / 0.4, 0, 1)) * (1 + 0.055 * Math.sin(T * 5));
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  fillEllipse(g, "rgba(74,64,102,.35)", 0, r * 0.09, r * 1.05, r * 1.05);
-  fillEllipse(g, "#fff", 0, 0, r * 1.02, r * 1.02);
-  fillEllipse(g, "#8c9ee0", 0, 0, r * 0.91, r * 0.91);
-  fillEllipse(g, "#a9b8ee", 0, -r * 0.04, r * 0.87, r * 0.85);
-  g.rotate(Math.sin(T * 2.5) * 0.06);
-  g.lineJoin = "round";
-  EXPLOSION.forEach(([color, size, points, inner, rotation], i) => {
-    starPath(r * size, points, inner, rotation);
-    if (i === 0) {
-      g.lineWidth = r * 0.11;
-      g.strokeStyle = "#fff";
-      g.stroke();
-    }
-    g.fillStyle = color;
-    g.fill();
-  });
-  g.restore();
-}
+export const explosionButton = new Button({
+  place: () => {
+    const { giant } = game;
+    return giant && !giant.leaving && giant.buttonTime > 0.12 ? explosionButtonPlace(giant) : null;
+  },
+  up: ["#c3cefa", "#93a5e8"],
+  down: ["#a5b3ec", "#8394d9"],
+  side: "#6070b8",
+  symbol: (r, shadow) => {
+    EXPLOSION.forEach(([color, size, points, inner, rotation], i) => {
+      starPath(r * size, points, inner, rotation);
+      if (i === 0) {
+        g.lineWidth = r * 0.1;
+        g.strokeStyle = shadow ?? "#fff";
+        g.stroke();
+      }
+      g.fillStyle = shadow ?? color;
+      g.fill();
+    });
+  },
+  onPress: () => {
+    if (game.giant) detonate(game.giant);
+  },
+});

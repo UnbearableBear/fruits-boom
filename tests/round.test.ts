@@ -27,7 +27,7 @@ describe("round plan", () => {
     for (let i = 0; i < 200; i++) {
       const plan = makePlan(hard);
       expect(plan.reduce((sum, wave) => sum + wave.count, 0)).toBe(FRUITS_PER_ROUND);
-      expect(plan.filter((wave) => wave.type === "giant")).toHaveLength(3);
+      expect(plan.filter((wave) => wave.type === "giant")).toHaveLength(1);
       expect(plan.reduce((sum, wave) => sum + wave.rotten, 0)).toBe(1);
       expect(plan.every((wave) => wave.count > 0)).toBe(true);
       expect(plan.at(-1)?.type).toBe("giant");

@@ -54,6 +54,26 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("splits a fruit where it was cut", async () => {
+    const { page, errors } = await openGame(width, height);
+    await page.evaluate(() => window.driver.startRound());
+    for (const [i, height] of [-0.5, 0, 0.5].entries()) {
+      const x = (width * (i + 1)) / 4;
+      const halves = await page.evaluate(([h, at]) => window.driver.cutFruitAt("orange", h, at), [height, x]); // prettier-ignore
+      expect(halves).toHaveLength(2);
+      for (const half of halves) expect(half.offset).toBeCloseTo(height);
+      expect(halves[0].y).toBeGreaterThan(height);
+      expect(halves[1].y).toBeLessThan(height);
+    }
+    await page.evaluate(() => window.driver.advance(0.15));
+    await page.screenshot({ path: `screenshots/cuts-${name}.png` });
+    // A stroke past the flesh of a thin fruit still leaves two real pieces.
+    const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
+    expect(banana).toHaveLength(2);
+    expect(banana[0].offset).toBeLessThan(0.9);
+    expect(errors).toEqual([]);
+  });
+
   it("splits the giant fruit exactly along the strokes", async () => {
     const { page, errors } = await openGame(width, height);
     const cases: [label: string, lines: Line[], pieces: number][] = [
@@ -82,16 +102,114 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("shows a hand over what can be clicked", async () => {
+    const { page, errors } = await openGame(width, height);
+    const cursorAt = async ({ x, y }: { x: number; y: number }) => {
+      await page.mouse.move(x, y);
+      return page.evaluate(() => window.driver.cursor());
+    };
+    const play = await page.evaluate(() => {
+      window.driver.advance(1);
+      return window.driver.playButton();
+    });
+    expect(await cursorAt(play)).toBe("pointer");
+    expect(await cursorAt({ x: play.x, y: play.y + play.r * 1.3 })).toBe("default");
+    // The button goes down with the mouse, and works once released. Sliding away cancels.
+    const phaseAfter = () =>
+      page.evaluate(() => {
+        window.driver.advance(0.2);
+        return window.driver.status().phase;
+      });
+    await page.mouse.move(play.x, play.y);
+    await page.mouse.down();
+    expect(await phaseAfter()).toBe("home");
+    await page.screenshot({ path: `screenshots/button-down-${name}.png` });
+    await page.mouse.move(play.x, play.y + play.r * 2);
+    await page.mouse.up();
+    expect(await phaseAfter()).toBe("home");
+    await page.screenshot({ path: `screenshots/button-up-${name}.png` });
+    await page.mouse.move(play.x, play.y);
+    await page.mouse.down();
+    // The system ignoring another touch, such as a palm, does not lose the press.
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 99 }))); // prettier-ignore
+    await page.mouse.up();
+    expect(await phaseAfter()).toBe("playing");
+    const explosion = await page.evaluate(() => {
+      window.driver.slashGiant([[-1.3, 0, 1.3, 0]]);
+      return window.driver.explosionButton();
+    });
+    if (!explosion) throw new Error("No explosion button");
+    expect(await cursorAt(explosion)).toBe("pointer");
+    expect(await cursorAt(play)).toBe("default");
+    expect(errors).toEqual([]);
+  });
+
   it("plays a full round, even when the screen rotates", async () => {
     const { page, errors } = await openGame(width, height);
     const result = await page.evaluate(() => window.driver.playRound(4, 0.55));
     expect(result.score).toBeGreaterThanOrEqual(30);
-    const phase = await page.evaluate(() => {
-      window.driver.advance(5);
-      return window.driver.status().phase;
+    // The play button works at once, without waiting for the count.
+    const replay = await page.evaluate(() => {
+      window.driver.advance(0.1);
+      const { counted } = window.driver.status();
+      window.driver.pressPlay();
+      window.driver.advance(0.2);
+      return { counted, phase: window.driver.status().phase };
     });
-    expect(phase).toBe("results");
+    expect(replay).toEqual({ counted: 0, phase: "playing" });
+    await page.evaluate(() => window.driver.playRound(4, 0.55));
+    await page.evaluate(() => window.driver.advance(0.35));
+    await page.screenshot({ path: `screenshots/sunset-${name}.png` });
+    const night = await page.evaluate(() => {
+      window.driver.advance(4.65);
+      return window.driver.status();
+    });
+    expect(night).toMatchObject({ phase: "results", moon: 1 });
     await page.screenshot({ path: `screenshots/results-${name}.png` });
+    // A tap does nothing to a dancer, a stroke cuts it for good, and the score does not change.
+    const dancers = await page.evaluate(() => {
+      const { driver } = window;
+      const [first] = driver.dancerPositions();
+      driver.tap(first.x, first.y);
+      const before = driver.dancerPositions().map((d) => d.x);
+      const { score } = driver.status();
+      driver.slashDancer(1);
+      return {
+        before,
+        after: driver.dancerPositions().map((d) => d.x),
+        scored: driver.status().score - score,
+      };
+    });
+    expect(dancers.before).toHaveLength(4);
+    expect(dancers.after).toEqual(dancers.before.filter((_, i) => i !== 1));
+    expect(dancers.scored).toBe(0);
+    await page.evaluate(() => window.driver.advance(0.12));
+    await page.screenshot({ path: `screenshots/dancer-cut-${name}.png` });
+    // A stroke from the settings icon slashes the fruit behind it. Only a tap opens the panel.
+    const settings = await page.evaluate(() => {
+      const { driver } = window;
+      const { x, y } = driver.settingsIcon();
+      const last = driver.dancerPositions()[2];
+      const k = 1 + (last.r * 1.4) / Math.hypot(last.x - x, last.y - y);
+      driver.stroke(x, y, x + (last.x - x) * k, y + (last.y - y) * k);
+      const slashed = { open: driver.isPanelOpen(), dancers: driver.dancerPositions().length };
+      driver.tap(x, y);
+      const tapped = driver.isPanelOpen();
+      driver.advance(0.5);
+      driver.tap(5, 5);
+      return { slashed, tapped, closed: !driver.isPanelOpen() };
+    });
+    expect(settings).toEqual({ slashed: { open: false, dancers: 2 }, tapped: true, closed: true });
+    // The party ends after 24 seconds: the moon sets, then the sun rises.
+    for (const [picture, seconds] of [
+      ["moonset", 19.7],
+      ["sunrise", 2.6],
+      ["day", 2],
+    ] as const) {
+      await page.evaluate((s) => window.driver.advance(s), seconds);
+      await page.screenshot({ path: `screenshots/${picture}-${name}.png` });
+    }
+    expect((await page.evaluate(() => window.driver.status())).moon).toBe(0);
 
     await page.evaluate(() => window.driver.slashGiant([[-1.3, 0, 1.3, 0]]));
     await page.setViewportSize({ width: height, height: width });

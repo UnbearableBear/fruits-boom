@@ -11,6 +11,11 @@ export const RAINBOW = [
 ];
 
 export type Point = [x: number, y: number];
+export interface Circle {
+  x: number;
+  y: number;
+  r: number;
+}
 export type Context = CanvasRenderingContext2D;
 
 export function rand(min: number, max: number): number {
@@ -37,6 +42,15 @@ export function clamp(value: number, min: number, max: number): number {
 /** Eases 0..1 to 1 with a small overshoot, like a cartoon pop. */
 export function easeOutBack(t: number): number {
   return 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+}
+
+export function easeInOut(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+/** Is (px, py) in the circle, enlarged by `margin`? */
+export function inCircle({ x, y, r }: Circle, px: number, py: number, margin = 1): boolean {
+  return Math.hypot(px - x, py - y) < r * margin;
 }
 
 export function makeCanvas(width: number, height: number): HTMLCanvasElement {

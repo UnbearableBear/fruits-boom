@@ -4,9 +4,3 @@ screenshots
 *.local
 *.log
 .DS_Store
-
-# Leftovers from the Android version: the signing key must never be committed
-build/
-*.apk
-*.jks
-signature.env

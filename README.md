@@ -1,6 +1,6 @@
 # Fruits Boum
 
-A fruit-slicing web game for young children (3-4 years old). No account, no ads, no tracking, and nothing to read during the game.
+A fruit-slicing web game for young children (3 to 6 years old). No account, no ads, no tracking, and nothing to read during the game.
 
 It runs in any recent browser, on phones, tablets and computers. It can be added to the home screen, and works offline after the first visit.
 
@@ -37,20 +37,20 @@ npm run dev
 
 TypeScript and a single canvas, without a framework or any runtime dependency. The toolchain is [Vite+](https://viteplus.dev).
 
-| Files in `src/`                       | Role                                                        |
-| ------------------------------------- | ----------------------------------------------------------- |
-| `main.ts`, `loop.ts`                  | Startup, then the `step()` and `draw()` loop, and resizing  |
-| `state.ts`, `view.ts`                 | Game state, and screen metrics                              |
-| `round.ts`                            | A round: plan, countdown, launches, speed and results       |
-| `slicing.ts`, `giant.ts`              | Cutting the fruits, and the giant fruit                     |
-| `input.ts`                            | Fingers and mouse                                           |
-| `fruits.ts`, `faces.ts`, `dancers.ts` | Fruits, their faces, and the final dance                    |
-| `scenery.ts`                          | Landscape, sun, clouds, and their reactions to taps         |
-| `effects.ts`, `sprites.ts`            | Particles and fireworks                                     |
-| `hud.ts`, `settings-panel.ts`         | Score, buttons and difficulty panel                         |
-| `difficulty.ts`                       | Levels and automatic adjustment                             |
-| `audio.ts`                            | Which sound is played, when and how loud                    |
-| `platform.ts`, `service-worker.js`    | Full screen, screen always on, Back button and offline mode |
+| Files in `src/`                             | Role                                                        |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| `main.ts`, `loop.ts`                        | Startup, then the `step()` and `draw()` loop, and resizing  |
+| `state.ts`, `view.ts`                       | Game state, and screen metrics                              |
+| `round.ts`                                  | A round: plan, countdown, launches, speed and results       |
+| `slicing.ts`, `silhouette.ts`, `giant.ts`   | Cutting the fruits along the stroke, and the giant fruit    |
+| `input.ts`, `cursor.ts`                     | Fingers and mouse                                           |
+| `fruits.ts`, `faces.ts`, `dancers.ts`       | Fruits, their faces, and the final dance                    |
+| `scenery.ts`                                | Landscape, clouds, and the sun and moon, which cast stars   |
+| `effects.ts`, `sprites.ts`                  | Particles and fireworks                                     |
+| `hud.ts`, `buttons.ts`, `settings-panel.ts` | Score, buttons and difficulty panel                         |
+| `difficulty.ts`                             | Levels and automatic adjustment                             |
+| `audio.ts`                                  | Which sound is played, when and how loud                    |
+| `platform.ts`, `service-worker.js`          | Full screen, screen always on, Back button and offline mode |
 
 ## Contributing
 

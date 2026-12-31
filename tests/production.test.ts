@@ -37,6 +37,10 @@ it("works as an installed, offline app", async () => {
   const errors = watchErrors(page);
   await page.addInitScript(() => {
     const contexts: AudioContext[] = [];
+    Object.assign(window, { fullscreenRequests: 0 });
+    Element.prototype.requestFullscreen = async () => {
+      (window as unknown as { fullscreenRequests: number }).fullscreenRequests++;
+    };
     const Original = window.AudioContext;
     window.AudioContext = class extends Original {
       constructor() {
@@ -63,6 +67,10 @@ it("works as an installed, offline app", async () => {
   await page.touchscreen.tap(195, 422);
   await expect.poll(() => page.evaluate(() => history.state?.playing)).toBe(true);
   await expect.poll(audioState).toBe("running");
+  // Asked by the tap on the button itself, not by a later touch in the middle of the round.
+  const requests = () =>
+    page.evaluate(() => (window as unknown as { fullscreenRequests: number }).fullscreenRequests);
+  expect(await requests()).toBe(1);
   await page.screenshot({ path: "screenshots/production.png" });
 
   await page.evaluate(() => history.back());
