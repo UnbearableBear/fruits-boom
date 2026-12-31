@@ -62,9 +62,9 @@ it("works as an installed, offline app", async () => {
   expect(manifest.url).toMatch(/manifest\.webmanifest$/);
   expect(manifest.errors).toEqual([]);
 
-  // The play button is in the middle of the home screen.
+  // The play button is under the title.
   await page.waitForTimeout(1000);
-  await page.touchscreen.tap(195, 422);
+  await page.touchscreen.tap(195, 557);
   await expect.poll(() => page.evaluate(() => history.state?.playing)).toBe(true);
   await expect.poll(audioState).toBe("running");
   // Asked by the tap on the button itself, not by a later touch in the middle of the round.
@@ -83,7 +83,7 @@ it("works as an installed, offline app", async () => {
   await stopped;
   await page.reload();
   await page.waitForTimeout(1000);
-  await page.touchscreen.tap(195, 422);
+  await page.touchscreen.tap(195, 557);
   await expect.poll(() => page.evaluate(() => document.fonts.check("40px Lilita"))).toBe(true);
   await expect.poll(audioState).toBe("running");
   await page.screenshot({ path: "screenshots/offline.png" });

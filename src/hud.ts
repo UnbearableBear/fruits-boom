@@ -9,10 +9,10 @@ import { g, isPortrait, view } from "./view.ts";
 export function playButtonPlace(): Circle {
   const { W, H } = view;
   const home = game.phase === "home";
-  if (isPortrait()) return { x: W / 2, y: H * (home ? 0.5 : 0.6), r: W * (home ? 0.2 : 0.15) };
+  if (isPortrait()) return { x: W / 2, y: H * (home ? 0.66 : 0.6), r: W * (home ? 0.2 : 0.15) };
   return {
     x: W / 2,
-    y: H * (home ? 0.56 : 0.75),
+    y: H * (home ? 0.6 : 0.75),
     r: Math.min(H * 0.16, W * 0.12) * (home ? 1.35 : 1),
   };
 }

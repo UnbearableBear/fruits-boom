@@ -48,6 +48,7 @@ TypeScript and a single canvas, without a framework or any runtime dependency. T
 | `input.ts`, `cursor.ts`                                 | Fingers and mouse                                           |
 | `fruits.ts`, `faces.ts`, `dancers.ts`                   | Fruits, their faces, and the final dance                    |
 | `scenery.ts`                                            | Landscape, clouds, and the sun and moon, which cast stars   |
+| `title.ts`                                              | The name of the game, on the home and results screens       |
 | `cocktail.ts`                                           | The glass of juice of the results                           |
 | `effects.ts`, `sprites.ts`                              | Particles and fireworks                                     |
 | `hud.ts`, `buttons.ts`, `settings-panel.ts`             | Countdown, buttons and settings panel                       |

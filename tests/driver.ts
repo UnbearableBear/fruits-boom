@@ -12,6 +12,7 @@ import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
 import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
 import { game } from "../src/state.ts";
+import { titleBox } from "../src/title.ts";
 import { canvas, view } from "../src/view.ts";
 
 function advance(seconds: number): void {
@@ -51,6 +52,7 @@ export const driver = {
     return canvas.style.cursor;
   },
   playButton: playButtonPlace,
+  titleBox,
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
   giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
   dancerPositions,

@@ -101,7 +101,7 @@ const COLOR_PAIRS = [
   ["#6a6fe8", "#f78fd0"],
   ["#b257d6", "#ffd166"],
 ];
-const FLIGHT_TIME = 0.85;
+export const FLIGHT_TIME = 0.85;
 
 export function addRocket(
   delay: number,
@@ -111,8 +111,12 @@ export function addRocket(
   maxY: number,
 ): void {
   const startX = rand(minX, maxX) * view.W;
-  const endY = rand(minY, maxY) * view.H;
-  game.rockets.push({ time: -delay, startX, endX: 0, endY, started: false, dead: false });
+  const endX = startX + rand(-0.06, 0.06) * view.W;
+  launchRocket(delay, startX, endX, rand(minY, maxY) * view.H);
+}
+
+export function launchRocket(delay: number, startX: number, endX: number, endY: number): void {
+  game.rockets.push({ time: -delay, startX, endX, endY, dead: false });
 }
 
 const skipNext = { streak: false, giant: false };
@@ -184,11 +188,6 @@ function rocketPosition(rocket: Rocket, progress: number): [number, number] {
 export function updateFireworks(dt: number): void {
   for (const rocket of game.rockets) {
     rocket.time += dt;
-    if (rocket.time < 0) continue;
-    if (!rocket.started) {
-      rocket.started = true;
-      rocket.endX = rocket.startX + rand(-0.06, 0.06) * view.W;
-    }
     if (rocket.time >= FLIGHT_TIME) {
       rocket.dead = true;
       openFirework(...rocketPosition(rocket, 1));
@@ -300,7 +299,7 @@ export function drawFireworks(): void {
   const base = g.getTransform();
   const line = Math.max(1.2, S * 0.0046);
   const night = game.night > 0.45;
-  for (const rocket of game.rockets) if (rocket.started) drawRocket(rocket, line, night);
+  for (const rocket of game.rockets) if (rocket.time >= 0) drawRocket(rocket, line, night);
 
   for (const f of game.fireworks) {
     const age = f.time / f.duration;

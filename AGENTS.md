@@ -19,7 +19,7 @@ Only what the code, `package.json` and README.md do not show.
 
 ## Choices of the maintainer
 
-- The players are 3 to 6 years old and cannot read: no words outside the settings panel.
+- The players are 3 to 6 years old and cannot read: no words outside the settings panel, except the name of the game.
 - Real recorded sounds only: nothing metallic or synthetic, no voices, no burps or farts. No notes or melody during the game: the only music is at the final party. Fireworks and trees are silent, and there is no applause on streaks.
 - Only the sun and the moon react to a tap. Everything else is slashed.
 - Fireworks stay thin, rare during the game, and behind the landscape.

@@ -26,6 +26,7 @@ import {
 } from "./scenery.ts";
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
+import { drawTitle } from "./title.ts";
 import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
 import { clamp, context2d, makeCanvas } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
@@ -205,6 +206,7 @@ export function draw(): void {
   explosionButton.draw();
   drawCountdown();
   drawMud();
+  drawTitle();
   drawCocktail();
   playButton.draw();
   drawSettings();
