@@ -96,24 +96,25 @@ function fadeIn(name: string, delay: number, fade: number, volume: number): Voic
   return voice;
 }
 
-let music: Voice | null = null;
+/** The music and the cheering of the final party. */
+let party: Voice[] = [];
 
-export function stopMusic(): void {
-  if (music && context) {
-    const { gain } = music.gain;
-    const volume = gain.value;
-    gain.cancelScheduledValues(0);
-    gain.setValueAtTime(volume, context.currentTime);
-    gain.setTargetAtTime(0, context.currentTime, 0.06);
-    music.source.stop(context.currentTime + 0.4);
+export function stopParty(): void {
+  if (context) {
+    for (const { source, gain } of party) {
+      const volume = gain.gain.value;
+      gain.gain.cancelScheduledValues(0);
+      gain.gain.setValueAtTime(volume, context.currentTime);
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.06);
+      source.stop(context.currentTime + 0.4);
+    }
   }
-  music = null;
+  party = [];
 }
 
 const CHOP = ["chop1", "chop2", "chop3"];
 const PULP = ["pulp1", "pulp2"];
 const CRUNCH = ["crunch1", "crunch2", "crunch3"];
-const POP = ["pop1", "pop2", "pop3"];
 const CRUNCHINESS: Partial<Record<FruitName, number>> = {
   apple: 1.35,
   pear: 1.2,
@@ -136,21 +137,17 @@ export const sfx = {
   launch: () => {
     play("whoosh1", 0, rand(0.7, 0.85), 0.12);
   },
-  giggle: () => {
-    play("bubble", 0, rand(1, 1.25), 0.5);
-  },
   party: () => {
-    stopMusic();
-    music = fadeIn("finale", 1, 2.6, 0.8);
-    fadeIn("cheer", 0.5, 1.4, 0.18);
+    stopParty();
+    const voices = [fadeIn("finale", 1, 2.6, 0.8), fadeIn("cheer", 0.5, 1.4, 0.18)];
+    party = voices.filter((voice) => voice !== null);
   },
   count: () => {
     play("pop3", 0, 0.9, 0.35);
   },
   yuck: () => {
-    play("pulp2", 0, 0.6, 0.8);
-    play("splash", 0.03, 0.8, 0.5);
-    play("burp1", 0.12, 0.9, 0.9);
+    play("pulp2", 0, 0.95, 0.7);
+    play("splash", 0.03, 0.8, 0.6);
   },
   wipe: () => {
     play("cloth", 0, rand(1.1, 1.4), 0.4);
@@ -189,36 +186,9 @@ export const sfx = {
       play(PULP, 0.3 + i * 0.12, rand(0.7, 1), 0.18);
     }
   },
-  spring: () => {
-    play("bounce", 0, 1.15, 0.7);
-  },
-  burp: () => {
-    play("burp2", 0, 1.05, 0.9);
-  },
-  bigJump: () => {
-    play("whoosh1", 0, 0.8, 0.6);
-    play("bounce", 0.45, 1.2, 0.5);
-  },
-  hops: () => {
-    play("whoosh1", 0, 0.65, 0.6);
-    play("whoosh2", 0.15, 0.8, 0.6);
-    play("whoosh2", 0.4, 0.9, 0.6);
-  },
-  sneeze: () => {
+  castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);
     play("splash", 0.68, 1.1, 0.6);
     play("whoosh2", 0.68, 0.7, 0.8);
-  },
-  knock: () => {
-    play("knock", 0, 1, 0.6);
-    play("knock", 0.17, 1, 0.6);
-    play("door", 0.5, 1, 0.4);
-  },
-  cloud: () => {
-    play("bubble", 0, 0.75, 0.6);
-    for (let i = 0; i < 5; i++) play("pop3", 0.15 + i * 0.09, rand(1.1, 1.5), 0.15);
-  },
-  flower: () => {
-    play(POP, 0, rand(0.9, 1.3), 0.5);
   },
 };

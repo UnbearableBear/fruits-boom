@@ -10,6 +10,19 @@ const hearts = new Map<string, Sprite>();
 const juiceSplats = new Map<FruitName, Sprite[]>();
 export const mudSprites: Sprite[] = [];
 
+/** Sprites painted when first needed, at the current screen size. */
+const sized = new Map<string, Sprite>();
+
+export function sizedSprite(key: string, paint: () => Sprite): Sprite {
+  let sprite = sized.get(key);
+  if (!sprite) sized.set(key, (sprite = paint()));
+  return sprite;
+}
+
+export function forgetSizedSprites(): void {
+  sized.clear();
+}
+
 function required<K, V>(map: Map<K, V>, key: K): V {
   const value = map.get(key);
   if (value === undefined) throw new Error(`Missing sprite: ${String(key)}`);
@@ -17,7 +30,7 @@ function required<K, V>(map: Map<K, V>, key: K): V {
 }
 
 export const star = (color: string = pick(CONFETTI_COLORS)): Sprite => required(stars, color);
-export const heart = (color: string = pick(CONFETTI_COLORS)): Sprite => required(hearts, color);
+export const heart = (): Sprite => required(hearts, pick(CONFETTI_COLORS));
 export const juiceSplat = (name: FruitName): Sprite => pick(required(juiceSplats, name));
 
 function makeStar(color: string): Sprite {

@@ -1,45 +1,42 @@
-import type { Fruit } from "./fruits.ts";
-import { COUNTDOWN_BEAT, COUNT_INTERVAL, FRUITS_PER_ROUND } from "./round.ts";
+import { Button } from "./buttons.ts";
+import { type Fruit, renderInside } from "./fruits.ts";
+import { goFullscreen } from "./platform.ts";
+import { COUNTDOWN_BEAT, COUNT_INTERVAL, FRUITS_PER_ROUND, startRound } from "./round.ts";
+import { sizedSprite } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
-import { INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
+import { type Circle, INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
-export function playButton(): { x: number; y: number; r: number } {
+export function playButtonPlace(): Circle {
   const { W, H } = view;
   const home = game.phase === "home";
   if (isPortrait()) return { x: W / 2, y: H * (home ? 0.5 : 0.6), r: W * (home ? 0.2 : 0.15) };
   return {
     x: W / 2,
-    y: H * (home ? 0.56 : 0.81),
-    r: Math.min(H * 0.17, W * 0.12) * (home ? 1.35 : 1),
+    y: H * (home ? 0.56 : 0.75),
+    r: Math.min(H * 0.16, W * 0.12) * (home ? 1.35 : 1),
   };
 }
 
-export function drawPlayButton(): void {
-  if (game.phase === "playing" || game.buttonTime <= 0) return;
-  const { x, y, r } = playButton();
-  const k =
-    easeOutBack(clamp(game.buttonTime / 0.45, 0, 1)) * (1 + 0.045 * Math.sin(game.time * 3));
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  fillEllipse(g, "rgba(74,64,102,.35)", 0, r * 0.09, r * 1.05, r * 1.05);
-  fillEllipse(g, "#fff", 0, 0, r * 1.02, r * 1.02);
-  fillEllipse(g, "#6fbb86", 0, 0, r * 0.9, r * 0.9);
-  fillEllipse(g, "#8fd3a0", 0, -r * 0.05, r * 0.86, r * 0.84);
-  g.beginPath();
-  g.moveTo(-r * 0.25, -r * 0.42);
-  g.lineTo(r * 0.45, 0);
-  g.lineTo(-r * 0.25, r * 0.42);
-  g.closePath();
-  g.lineJoin = "round";
-  g.lineWidth = r * 0.2;
-  g.strokeStyle = "#fff";
-  g.stroke();
-  g.fillStyle = "#fff";
-  g.fill();
-  g.restore();
-}
+export const playButton = new Button({
+  place: () => (game.phase === "playing" ? null : playButtonPlace()),
+  up: ["#a5e2b3", "#74c48b"],
+  down: ["#86cc98", "#66b27d"],
+  side: "#4a9463",
+  symbol: (r, shadow = "#fff") => {
+    g.lineWidth = r * 0.18;
+    g.beginPath();
+    g.moveTo(-r * 0.21, -r * 0.35);
+    g.lineTo(r * 0.38, 0);
+    g.lineTo(-r * 0.21, r * 0.35);
+    g.closePath();
+    g.strokeStyle = g.fillStyle = shadow;
+    g.stroke();
+    g.fill();
+  },
+  onRelease: () => void goFullscreen(),
+  onPress: startRound,
+});
 
 function setNumberFont(size: number): void {
   g.font = `${size}px Lilita, sans-serif`;
@@ -90,11 +87,17 @@ export function drawCountdown(): void {
   g.restore();
 }
 
+/** A cut fruit drawn at the size of the score board: shrinking the large ones makes jagged edges. */
+function fruitIcon(fruit: Fruit, radius: number): HTMLCanvasElement {
+  return sizedSprite(`${fruit.name} ${radius.toFixed(1)}`, () => renderInside(fruit, radius));
+}
+
 /** One place on the score board: a cut fruit, or an empty circle. */
 function drawSlot(x: number, y: number, size: number, fruit: Fruit | undefined, scale = 1): void {
   if (fruit) {
-    const s = (size * 1.12 * scale) / fruit.scale;
-    g.drawImage(fruit.inside, x - s * 0.75, y - s * 0.75, s * 1.5, s * 1.5);
+    const radius = (size * 0.56) / fruit.scale;
+    const half = radius * 1.5 * scale;
+    g.drawImage(fruitIcon(fruit, radius), x - half, y - half, half * 2, half * 2);
     return;
   }
   g.lineWidth = Math.max(2, size * 0.06);

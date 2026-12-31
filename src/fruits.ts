@@ -534,44 +534,48 @@ const SHAPES: FruitShape[] = [
 
 const highlightY: Partial<Record<FruitName, number>> = { pear: 20, pineapple: -14 };
 
+function render(fruit: FruitShape, radius: number, draw: Draw): HTMLCanvasElement {
+  const k = (radius * view.D) / 100;
+  const sprite = makeCanvas(300 * k, 300 * k);
+  const c = context2d(sprite);
+  c.scale(k, k);
+  c.translate(150, 150);
+  c.lineJoin = "round";
+  fruit.drawBehind?.(c);
+  fruit.path(c);
+  c.fillStyle = fruit.skin;
+  c.save();
+  c.fill();
+  c.clip();
+  draw(c);
+  c.restore();
+  fruit.path(c);
+  c.strokeStyle = fruit.outline;
+  c.lineWidth = 5;
+  c.stroke();
+  fruit.drawTop?.(c);
+  return sprite;
+}
+
+/** Renders the cut face of a fruit at a given radius. */
+export function renderInside(fruit: FruitShape, radius: number): HTMLCanvasElement {
+  return render(fruit, radius, fruit.drawFlesh);
+}
+
 /** Renders a fruit at a given radius: the whole fruit and its cut face. */
 export function renderFruit(fruit: FruitShape, radius: number): Sprites {
-  const k = (radius * view.D) / 100;
-  const render = (draw: Draw) => {
-    const sprite = makeCanvas(300 * k, 300 * k);
-    const c = context2d(sprite);
-    c.scale(k, k);
-    c.translate(150, 150);
-    c.lineJoin = "round";
-    fruit.drawBehind?.(c);
-    fruit.path(c);
-    c.fillStyle = fruit.skin;
-    c.save();
+  const whole = render(fruit, radius, (c) => {
+    fruit.drawSkin?.(c);
+    c.fillStyle = "rgba(80,60,140,.13)";
+    c.beginPath();
+    c.rect(-150, -150, 300, 300);
+    c.ellipse(-16, -20, 103, 100, 0, 0, TAU, true);
     c.fill();
-    c.clip();
-    draw(c);
-    c.restore();
-    fruit.path(c);
-    c.strokeStyle = fruit.outline;
-    c.lineWidth = 5;
-    c.stroke();
-    fruit.drawTop?.(c);
-    return sprite;
-  };
-  return {
-    whole: render((c) => {
-      fruit.drawSkin?.(c);
-      c.fillStyle = "rgba(80,60,140,.13)";
-      c.beginPath();
-      c.rect(-150, -150, 300, 300);
-      c.ellipse(-16, -20, 103, 100, 0, 0, TAU, true);
-      c.fill();
-      if (fruit.name !== "banana") {
-        fillEllipse(c, "rgba(255,255,255,.2)", -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
-      }
-    }),
-    inside: render(fruit.drawFlesh),
-  };
+    if (fruit.name !== "banana") {
+      fillEllipse(c, "rgba(255,255,255,.2)", -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
+    }
+  });
+  return { whole, inside: renderInside(fruit, radius) };
 }
 
 const blank = makeCanvas(1, 1);

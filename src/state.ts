@@ -15,8 +15,6 @@ export interface FlyingFruit {
   phase: number;
   blinkOffset: number;
   blinkEvery: number;
-  /** Time left giggling after a tap. */
-  tickle: number;
   dead: boolean;
 }
 
@@ -27,7 +25,12 @@ export interface FruitHalf {
   vx: number;
   vy: number;
   angle: number;
+  /** Center of this piece within the fruit, in fruit radii: it turns around it. */
+  cx: number;
+  cy: number;
+  /** The cut, within the fruit. Its distance from the center is in fruit radii. */
   cutAngle: number;
+  cutOffset: number;
   side: number;
   spin: number;
 }
@@ -43,9 +46,10 @@ export interface Pointer {
   y: number;
   trail: { x: number; y: number; time: number }[];
   color: number;
-  crossings: { fruit: FlyingFruit | null; x: number; y: number; length: number }[];
+  /** What the stroke is going through: a flying fruit or a dancer. */
+  crossings: { target: object | null; x: number; y: number; length: number }[];
   cuts: number;
-  tap: { x: number; y: number; time: number; onFruit: boolean } | null;
+  tap: { x: number; y: number; time: number } | null;
   stroke: Stroke | null;
 }
 
@@ -120,14 +124,12 @@ export interface Mud {
   y: number;
   size: number;
   life: number;
-  angle: number;
   time: number;
 }
 
 export interface Particle {
   image?: HTMLCanvasElement;
   color?: string;
-  leaf?: string;
   x: number;
   y: number;
   vx: number;
@@ -139,8 +141,6 @@ export interface Particle {
   drag: number;
   angle: number;
   spin: number;
-  /** Drawn behind the fruits. */
-  behind: boolean;
 }
 
 export interface Rocket {
@@ -197,8 +197,6 @@ export const game = {
   countdownDigit: 0,
   goFlash: 0,
   counted: 0,
-  buttonTime: 0,
-  partyTime: -99,
 
   // Things on screen
   fruits: [] as FlyingFruit[],
@@ -216,6 +214,8 @@ export const game = {
 
   // Moods
   night: 0,
+  /** From 0 (the sun is up) to 1 (the moon is up): one sets, then the other rises. */
+  moon: 0,
   rainbow: 0,
   sunJoy: 0,
   disgust: 0,

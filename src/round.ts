@@ -1,4 +1,4 @@
-import { sfx, stopMusic } from "./audio.ts";
+import { sfx, stopParty } from "./audio.ts";
 import { chooseDancers } from "./dancers.ts";
 import { adjustDifficulty, hardness } from "./difficulty.ts";
 import { addRocket, addSprite } from "./effects.ts";
@@ -11,22 +11,20 @@ import { type QueuedFruit, type Wave, game } from "./state.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
-/* home -> playing (40 fruits: groups, bursts, three giants, one rotten) -> results. Only the green button starts. */
+/* home -> playing (40 fruits: groups, bursts, one rotten, then a giant) -> results. Only the green button starts. */
 
 export const FRUITS_PER_ROUND = 40;
 export const COUNT_INTERVAL = 0.07;
 export const COUNTDOWN_BEAT = 0.95;
 
-const GIANT_WAVE: Wave = { count: 1, rotten: 0, type: "giant" };
-
-/** Splits a round into waves, from small groups to a final burst. */
+/** Splits a round into waves, from small groups to a final burst, then the giant fruit. */
 export function makePlan(hard = hardness()): Wave[] {
   const wave = (count: number, type: Wave["type"] = "group"): Wave => ({ count, rotten: 0, type });
   const lastBurst = 5 + Math.floor(hard * 0.55);
   const middleBurst = 4 + Math.floor(hard * 0.4);
   const largest = 3 + Math.floor(hard / 3);
-  // Minus the two opening waves (1 + 2 fruits) and the three giants.
-  let left = FRUITS_PER_ROUND - lastBurst - middleBurst - 3 - 3;
+  // Minus the two opening waves (1 + 2 fruits) and the giant.
+  let left = FRUITS_PER_ROUND - lastBurst - middleBurst - 3 - 1;
   const groups: Wave[] = [];
   while (left > 0) {
     let count = Math.min(left, Math.floor(rand(2, largest + 1)));
@@ -40,12 +38,10 @@ export function makePlan(hard = hardness()): Wave[] {
     wave(1),
     wave(2),
     ...groups.slice(0, half),
-    GIANT_WAVE,
     wave(middleBurst, "burst"),
     ...groups.slice(half),
-    GIANT_WAVE,
     wave(lastBurst, "burst"),
-    GIANT_WAVE,
+    wave(1, "giant"),
   ];
   pick(plan.filter((w, i) => i > 1 && w.type !== "giant")).rotten = 1;
   return plan;
@@ -63,7 +59,7 @@ export function fallSpeed(): number {
 export function startRound(): void {
   setPlaying(true);
   closePanel();
-  stopMusic();
+  stopParty();
   Object.assign(game, {
     phase: "playing",
     phaseTime: 0,
@@ -77,8 +73,6 @@ export function startRound(): void {
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
     countdownDigit: 4,
     goFlash: 0,
-    buttonTime: 0,
-    partyTime: -99,
     halves: [],
     giant: null,
     swelling: null,
@@ -97,11 +91,9 @@ function endRound(): void {
   game.phase = "results";
   game.phaseTime = 0;
   game.counted = 0;
-  game.buttonTime = 0;
   chooseDancers();
   // One short party, then everything calms down.
   game.sunJoy = 24;
-  game.partyTime = game.time;
   sfx.party();
   for (let i = 0; i < 5 + Math.ceil(game.score / 6); i++)
     addRocket(i * 0.8, 0.14, 0.86, 0.12, 0.34);
@@ -141,15 +133,12 @@ export function updateCountdown(dt: number): void {
   }
 }
 
-/** Results: counts the fruits one by one, then shows the button. */
-export function updateResults(dt: number): void {
-  if (game.buttonTime) game.buttonTime += dt;
+/** Results: counts the fruits one by one. The play button is already there. */
+export function updateResults(): void {
   if (game.counted < game.score && game.phaseTime > 0.35 + game.counted * COUNT_INTERVAL) {
     game.counted++;
     sfx.count();
-    if (game.counted === game.score) game.buttonTime = 0.001;
   }
-  if (!game.score && game.phaseTime > 0.8 && !game.buttonTime) game.buttonTime = 0.001;
 }
 
 /* ---------- Launching ---------- */
@@ -177,7 +166,6 @@ function launch({ kind, x, height, vx }: QueuedFruit): void {
     phase: rand(0, 6),
     blinkOffset: rand(0, 3),
     blinkEvery: rand(1, 3),
-    tickle: 0,
     dead: false,
   });
   sfx.launch();
@@ -226,7 +214,6 @@ export function updateSpawner(dt: number): void {
   const hard = hardness();
   if (game.swelling || game.giant) {
     if (game.giant && !game.swelling) updateGiant(game.giant, dt);
-    game.waitTime = Math.min(game.waitTime, 0);
     return;
   }
   if (game.queue.length) {
