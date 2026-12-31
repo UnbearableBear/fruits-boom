@@ -173,7 +173,7 @@ export function explosionButtonPlace(giant: GiantFruit): Circle {
 }
 
 /** The cracks of a giant fruit that explodes without any cut, prepared a little on each frame. */
-let cracks: { kind: Fruit; work: Generator<void, Swelling>; ready: Swelling | null } | null = null;
+let cracks: (Preparation & { kind: Fruit }) | null = null;
 
 function dropCracks(): void {
   if (cracks?.ready) freeSwelling(cracks.ready);
@@ -196,30 +196,22 @@ function cracksOf(giant: GiantFruit): NonNullable<typeof cracks> {
   return cracks;
 }
 
-function prepareCracks(giant: GiantFruit): void {
-  const preparation = cracksOf(giant);
-  if (preparation.ready) return;
-  const { done, value } = preparation.work.next();
-  if (done) preparation.ready = value;
-}
-
 function detonate(giant: GiantFruit): void {
   const strokes = [...giant.strokes, ...activeStrokes().filter((s) => s.inside >= MIN_STROKE)];
   clearStrokes();
+  game.giant = null;
   if (!strokes.length) {
-    const { work, ready } = cracksOf(giant);
-    game.swelling = { ...(ready ?? finish(work)), giant };
+    startSwelling(cracksOf(giant), giant);
     cracks = null;
-    game.giant = null;
-    sfx.swell();
     return;
   }
   strokes.sort((a, b) => b.inside - a.inside);
   const lines = strokes.map((s) => s.points);
-  game.giant = null;
   const onBurst = (pieces: Piece[]) => burst(giant, lines, pieces);
-  game.swelling = { ...finish(prepareSwelling(giant.kind, giant, lines, 1, onBurst)), giant };
-  sfx.swell();
+  startSwelling(
+    { work: prepareSwelling(giant.kind, giant, lines, 1, onBurst), ready: null },
+    giant,
+  );
 }
 
 /* ---------- Splitting the fruit along the strokes ---------- */
@@ -612,12 +604,23 @@ export function* prepareSwelling(
   };
 }
 
-/** Does all the work that is left. */
-export function finish<T>(work: Generator<void, T>): T {
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-  }
+/** An explosion prepared a little on each frame. */
+export interface Preparation {
+  work: Generator<void, Swelling>;
+  ready: Swelling | null;
+}
+
+export function prepareMore(preparation: Preparation): void {
+  if (preparation.ready) return;
+  const { done, value } = preparation.work.next();
+  if (done) preparation.ready = value;
+}
+
+/** Starts the explosion of a giant fruit, or of the title. Does all the work that is left. */
+export function startSwelling(preparation: Preparation, giant: GiantFruit | null): void {
+  while (!preparation.ready) prepareMore(preparation);
+  game.swelling = { ...preparation.ready, giant };
+  sfx.crackle();
 }
 
 /** The stage of the cuts: they are all there well before the end. */
@@ -635,9 +638,7 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
-  game.shake = 0.16;
   game.sunJoy = 3;
-  sfx.explode(count);
   for (const line of strokes.slice(0, 8)) {
     for (let i = 0; i < line.length; i += Math.max(1, Math.floor(line.length / 10))) {
       const [px, py] = line[i];
@@ -703,6 +704,8 @@ export function updateSwelling(dt: number): void {
     piece.x = swelling.x + piece.dx * k;
     piece.y = swelling.y + piece.dy * k;
   }
+  game.shake = 0.16;
+  sfx.explode();
   swelling.onBurst();
 }
 
@@ -729,7 +732,7 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
     dropCracks();
     return;
   }
-  prepareCracks(giant);
+  prepareMore(cracksOf(giant));
   if (giant.time - giant.lastTouched > PATIENCE) {
     dropCracks();
     giant.leaving = true;

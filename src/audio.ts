@@ -13,7 +13,7 @@ const buffers = new Map<string, AudioBuffer>();
 
 let context: AudioContext | null = null;
 let output: GainNode | null = null;
-/** Most sounds go through it: it makes them softer. */
+/** All sounds go through it: it makes them softer. */
 let softener: BiquadFilterNode | null = null;
 const VOLUME = 0.8;
 let soundOn = readNumber("sound") !== 0;
@@ -95,17 +95,16 @@ export function play(
   delay: number,
   rate: number,
   volume: number,
-  sharp = false,
 ): Voice | null {
   const name = Array.isArray(names) ? pick(names) : names;
   const buffer = buffers.get(name);
-  if (!context || !output || !softener || !buffer) return null;
+  if (!context || !softener || !buffer) return null;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   gain.gain.value = volume;
-  source.connect(gain).connect(sharp ? output : softener);
+  source.connect(gain).connect(softener);
   source.start(context.currentTime + delay);
   return { source, gain };
 }
@@ -215,29 +214,16 @@ export const sfx = {
   slit: () => {
     play(PULP, 0, rand(0.6, 0.8), 0.45);
   },
-  swell: () => {
-    play("whoosh1", 0, 0.5, 0.5);
-    play("whoosh1", 0.4, 0.42, 0.6);
-    play("cloth", 0.1, 0.6, 0.35);
-    play("cloth", 0.5, 0.7, 0.4);
-  },
-  explode: (pieces: number) => {
-    play("melon", 0, 0.9, 0.55);
-    play("tear", 0, 0.8, 0.4);
-    play("splash", 0.06, 0.7, 0.45);
-    play(PULP, 0.1, 0.6, 0.5);
-    for (let i = 0; i < Math.min(9, pieces); i++) {
-      play(CRUNCH, 0.05 + i * 0.07, rand(0.7, 1.1), 0.22);
-      play(PULP, 0.3 + i * 0.12, rand(0.7, 1), 0.18);
-    }
-  },
-  /** The cracks of the word "BOOM" spread in five snaps. */
-  titleCracks: () => {
+  /** Slowed twigs, while the cracks of "BOOM" or of a giant fruit spread. */
+  crackle: () => {
     if (!isAllowed()) return;
-    for (let i = 0; i < 5; i++) play(CRACKLE, i * 0.17, rand(0.75, 1.05), 0.5 + i * 0.1, true);
+    for (let i = 0; i < 5; i++) play(CRACKLE, i * 0.13, rand(0.5, 0.65), 0.45 + i * 0.08);
   },
-  titleExplodes: () => {
-    if (isAllowed()) play("boom", 0, 1, 1.4, true);
+  /** A real shot, slowed until it sounds like a cannon, with its long echo cut short. */
+  explode: () => {
+    if (!context || !isAllowed()) return;
+    const voice = play("boom", 0, 0.5, 1.6);
+    voice?.gain.gain.setTargetAtTime(0, context.currentTime + 0.35, 0.25);
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);

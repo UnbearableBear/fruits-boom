@@ -1,6 +1,14 @@
-import { keepMusicOn, sfx } from "./audio.ts";
+import { keepMusicOn } from "./audio.ts";
 import { addDrops, addSprite } from "./effects.ts";
-import { CRACK_STAGES, SWELL_TIME, crackLines, finish, prepareSwelling } from "./giant.ts";
+import {
+  CRACK_STAGES,
+  type Preparation,
+  SWELL_TIME,
+  crackLines,
+  prepareMore,
+  prepareSwelling,
+  startSwelling,
+} from "./giant.ts";
 import { playButtonPlace } from "./hud.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Swelling, game } from "./state.ts";
@@ -159,12 +167,6 @@ function paintLetter(
   c.strokeText(char, 0, 0);
   c.fillStyle = color;
   c.fillText(char, 0, 0);
-  // A lighter top, like candy.
-  const shine = c.createLinearGradient(0, -size * 0.36, 0, size * 0.05);
-  shine.addColorStop(0, "rgba(255,255,255,.6)");
-  shine.addColorStop(1, "rgba(255,255,255,0)");
-  c.fillStyle = shine;
-  c.fillText(char, 0, 0);
 }
 
 /** Letters are images painted once: large text that moves is slow. */
@@ -261,8 +263,6 @@ function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void,
   };
   return prepareSwelling(kind, { x, y }, crackLines([-78, -4, 72], 4, 125), CRACK_STAGES, () => {
     freeCanvas(image);
-    sfx.titleExplodes();
-    game.shake = 0.16;
     game.sunJoy = 2;
     throwStars(x, y, 26, 0, Math.PI);
     for (const [i, spot] of spots.entries())
@@ -271,8 +271,7 @@ function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void,
 }
 
 /** The next explosion, for the size of the title it was started with. */
-let preparation: { size: number; work: Generator<void, Swelling>; ready: Swelling | null } | null =
-  null;
+let preparation: (Preparation & { size: number }) | null = null;
 
 function updateExplosion(time: number, dt: number): void {
   const now = explosionTimes(time);
@@ -282,12 +281,10 @@ function updateExplosion(time: number, dt: number): void {
   if (preparation?.size !== place.size) preparation = null;
   preparation ??= { size: place.size, work: prepareExplosion(place), ready: null };
   if (explodes) {
-    game.swelling = preparation.ready ?? finish(preparation.work);
+    startSwelling(preparation, null);
     preparation = null;
-    sfx.titleCracks();
-  } else if (!preparation.ready) {
-    const { done, value } = preparation.work.next();
-    if (done) preparation.ready = value;
+  } else {
+    prepareMore(preparation);
   }
 }
 
