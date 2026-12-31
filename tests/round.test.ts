@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { chordLength, segmentDistance, simplify } from "../src/util.ts";
+import { chordLength, segmentDistance, simplify, smoothLine } from "../src/util.ts";
 
 // These modules draw on a canvas when loaded: give them a minimal page.
 vi.stubGlobal("document", {
@@ -64,4 +64,17 @@ describe("geometry", () => {
       [20, 20],
     ]);
   });
+});
+
+it("smoothing a line keeps its ends and rounds its corners", () => {
+  const line = smoothLine([
+    [0, 0],
+    [60, 0],
+    [60, 60],
+  ]);
+  expect(line[0]).toEqual([0, 0]);
+  expect(line[line.length - 1]).toEqual([60, 60]);
+  const toCorner = Math.min(...line.map(([x, y]) => Math.hypot(x - 60, y)));
+  expect(toCorner).toBeGreaterThan(1);
+  expect(toCorner).toBeLessThan(8);
 });

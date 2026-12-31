@@ -3,7 +3,16 @@ import { goFullscreen } from "./platform.ts";
 import { COUNTDOWN_BEAT, startRound } from "./round.ts";
 import { drawStill } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
-import { type Circle, INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
+import {
+  type Circle,
+  INK,
+  RAINBOW,
+  TAU,
+  clamp,
+  easeOutBack,
+  ellipse,
+  fillEllipse,
+} from "./util.ts";
 import { g, isPortrait, isWide, view } from "./view.ts";
 
 export function playButtonPlace(): Circle {
@@ -95,24 +104,60 @@ export function drawCountdown(): void {
 
 const TRAIL_TIME = 0.26;
 
-/** The colored ribbon behind a finger: a rainbow during a streak. */
+/** On a curve through four points, between the second and the third (Catmull-Rom). */
+const curve = (a: number, b: number, c: number, d: number, t: number) =>
+  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+
+/** The colored ribbon behind a finger: a rainbow during a streak. One curve, that gets thinner little by little. */
 export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): void {
   const T = game.time;
   while (trail.length && T - trail[0].time > trailTime) trail.shift();
   if (trail.length < 2) return;
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  for (const core of [false, true]) {
-    for (let i = 1; i < trail.length; i++) {
-      const k = (i / trail.length) * (1 - (T - trail[i].time) / trailTime);
-      if (k <= 0) continue;
-      const hue = game.streak >= 5 ? (color + Math.floor(i / 3)) % RAINBOW.length : color;
-      g.strokeStyle = core ? "#fff" : RAINBOW[hue];
-      g.lineWidth = (core ? 0.16 : 0.42) * view.R * k + 1;
-      g.beginPath();
-      g.moveTo(trail[i - 1].x, trail[i - 1].y);
-      g.lineTo(trail[i].x, trail[i].y);
-      g.stroke();
+  const last = trail.length - 1;
+  const widthAt = (i: number) => (i / trail.length) * (1 - (T - trail[i].time) / trailTime);
+  const spots: { x: number; y: number; k: number; hue: number }[] = [];
+  for (let i = 1; i <= last; i++) {
+    const [a, b, c, d] = [
+      trail[Math.max(0, i - 2)],
+      trail[i - 1],
+      trail[i],
+      trail[Math.min(last, i + 1)],
+    ];
+    const steps = clamp(Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / (view.R * 0.06)), 1, 12);
+    const hue = game.streak >= 5 ? (color + Math.floor(i / 3)) % RAINBOW.length : color;
+    for (let n = i === 1 ? 0 : 1; n <= steps; n++) {
+      const t = n / steps;
+      spots.push({
+        x: curve(a.x, b.x, c.x, d.x, t),
+        y: curve(a.y, b.y, c.y, d.y, t),
+        k: Math.max(0, widthAt(i - 1) * (1 - t) + widthAt(i) * t),
+        hue,
+      });
     }
+  }
+  for (const core of [false, true]) {
+    const radiusOf = (k: number) => ((core ? 0.16 : 0.42) * view.R * k + 1) / 2;
+    g.beginPath();
+    spots.forEach(({ x, y, k, hue }, i) => {
+      const r = radiusOf(k);
+      g.moveTo(x + r, y);
+      g.arc(x, y, r, 0, TAU);
+      const next = spots[i + 1];
+      if (next) {
+        // The sides of the ribbon, always in the direction of the circles: where shapes overlap, they add up.
+        const length = Math.hypot(next.x - x, next.y - y) || 1;
+        const [nx, ny] = [(next.y - y) / length, (x - next.x) / length];
+        const r2 = radiusOf(next.k);
+        g.moveTo(x + nx * r, y + ny * r);
+        g.lineTo(next.x + nx * r2, next.y + ny * r2);
+        g.lineTo(next.x - nx * r2, next.y - ny * r2);
+        g.lineTo(x - nx * r, y - ny * r);
+        g.closePath();
+      }
+      if (next && (core || next.hue === hue)) return;
+      g.fillStyle = core ? "#fff" : RAINBOW[hue];
+      g.fill();
+      g.beginPath();
+    });
   }
 }

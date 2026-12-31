@@ -147,6 +147,33 @@ export function chordLength(
   return Math.max(0, Math.min(length, t + half) - Math.max(0, t - half));
 }
 
+/** Rounds the corners of a line drawn by a finger, in fruit units. Its ends stay in place. */
+export function smoothLine(line: Point[]): Point[] {
+  const spacing = 3;
+  const reach = 3;
+  const even: Point[] = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const [[ax, ay], [bx, by]] = [line[i - 1], line[i]];
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / spacing);
+    for (let n = 1; n <= steps; n++)
+      even.push([ax + ((bx - ax) * n) / steps, ay + ((by - ay) * n) / steps]);
+  }
+  // Twice: the second pass also rounds what the first one leaves.
+  for (let pass = 0; pass < 2; pass++) {
+    const before = [...even];
+    before.forEach((_, i) => {
+      const near = Math.min(reach, i, before.length - 1 - i);
+      let [x, y] = [0, 0];
+      for (let k = i - near; k <= i + near; k++) {
+        x += before[k][0];
+        y += before[k][1];
+      }
+      even[i] = [x / (near * 2 + 1), y / (near * 2 + 1)];
+    });
+  }
+  return even;
+}
+
 /** Douglas-Peucker simplification. */
 export function simplify(points: Point[], tolerance: number): Point[] {
   if (points.length < 3) return points;

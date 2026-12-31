@@ -32,7 +32,9 @@ export interface Crossing {
   /** On the screen, inside the target. It must reach `needed` to be a cut. */
   length: number;
   needed: number;
-  /** Adds a point of the screen to the path. Returns false once the finger is out of the target. */
+  /** The finger has moved since the last frame. */
+  moved: boolean;
+  /** Goes on to a point of the screen. Returns false once the finger is out of the target. */
   follow: (x: number, y: number) => boolean;
   cut: (path: Point[]) => void;
 }

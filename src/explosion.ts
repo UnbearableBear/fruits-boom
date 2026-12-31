@@ -15,6 +15,7 @@ import {
   polyline,
   rand,
   simplify,
+  smoothLine,
 } from "./util.ts";
 import { g, view } from "./view.ts";
 
@@ -31,6 +32,8 @@ export const SWELL_TIME = 1.15;
 /** The split is computed on a grid of this size, which covers 300 x 300 fruit units. Small fruits need less detail. */
 const gridOf = ({ inside }: Breakable) => (inside.width > 600 ? 360 : 180);
 const SOLID = 110;
+/** Of the gap between the pieces, in fruit units. */
+const CUT_WIDTH = 5;
 
 interface Region {
   id: number;
@@ -113,7 +116,7 @@ function splitFruit(fruit: Breakable, lines: Point[][]) {
 
   c.globalCompositeOperation = "destination-out";
   c.setTransform(N / 300, 0, 0, N / 300, N / 2, N / 2);
-  c.lineWidth = 5;
+  c.lineWidth = CUT_WIDTH;
   c.lineJoin = "round";
   c.lineCap = "round";
   const extensions: Point[][] = [];
@@ -191,8 +194,25 @@ const OUTLINE_OFFSETS: Point[] = [
 ];
 const MARGIN = 5;
 
-/** Cuts the picture of one region out of the fruit, with smooth edges and an outline. */
-function renderRegion(fruit: Breakable, labels: Int16Array, region: Region): HTMLCanvasElement {
+/** The inside of a fruit without its cuts, at full size: the edges of the pieces come from here. */
+function cutPicture({ inside }: Breakable, cuts: Point[][]): HTMLCanvasElement {
+  const { width } = inside;
+  const picture = makeCanvas(width, width);
+  const c = context2d(picture);
+  c.drawImage(inside, 0, 0);
+  c.globalCompositeOperation = "destination-out";
+  c.setTransform(width / 300, 0, 0, width / 300, width / 2, width / 2);
+  strokeLines(c, cuts, [["#000", CUT_WIDTH]]);
+  return picture;
+}
+
+/** Takes the piece of one region out of this picture, and adds an outline. */
+function renderRegion(
+  fruit: Breakable,
+  picture: HTMLCanvasElement,
+  labels: Int16Array,
+  region: Region,
+): HTMLCanvasElement {
   const N = gridOf(fruit);
   const w = region.x1 - region.x0 + 1 + MARGIN * 2;
   const h = region.y1 - region.y0 + 1 + MARGIN * 2;
@@ -206,34 +226,35 @@ function renderRegion(fruit: Breakable, labels: Int16Array, region: Region): HTM
         data[((y - region.y0 + MARGIN) * w + x - region.x0 + MARGIN) * 4] = 1;
     }
   }
-  // Blur the red channel into the alpha channel.
-  for (let y = 2; y < h - 2; y++) {
-    for (let x = 2; x < w - 2; x++) {
+  // The grid is coarse, so the mask only tells the pieces apart: it reaches into the empty cuts around its region.
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
       let sum = 0;
-      for (let v = -2; v < 3; v++)
-        for (let u = -2; u < 3; u++) sum += data[((y + v) * w + x + u) * 4];
-      data[(y * w + x) * 4 + 3] = clamp((sum / 25 - 0.5) * 2.4 + 0.5, 0, 1) * 255;
+      for (let v = -1; v < 2; v++)
+        for (let u = -1; u < 2; u++) sum += data[((y + v) * w + x + u) * 4];
+      data[(y * w + x) * 4 + 3] = Math.min(1, sum / 2) * 255;
     }
   }
   maskContext.putImageData(image, 0, 0);
 
-  const k = fruit.inside.width / N;
+  const k = picture.width / N;
   const flesh = makeCanvas(w * k, h * k);
   const fleshContext = context2d(flesh);
   fleshContext.drawImage(mask, 0, 0, flesh.width, flesh.height);
   fleshContext.globalCompositeOperation = "source-in";
-  fleshContext.drawImage(fruit.inside, -(region.x0 - MARGIN) * k, -(region.y0 - MARGIN) * k);
+  fleshContext.drawImage(picture, -(region.x0 - MARGIN) * k, -(region.y0 - MARGIN) * k);
 
   const piece = makeCanvas(flesh.width, flesh.height);
   const c = context2d(piece);
   const edge = Math.max(1.5, k * 0.8);
-  for (const [dx, dy] of OUTLINE_OFFSETS)
-    c.drawImage(mask, dx * edge, dy * edge, piece.width, piece.height);
+  for (const [dx, dy] of OUTLINE_OFFSETS) c.drawImage(flesh, dx * edge, dy * edge);
   c.globalCompositeOperation = "source-in";
   c.fillStyle = fruit.outline;
   c.fillRect(0, 0, piece.width, piece.height);
   c.globalCompositeOperation = "source-over";
   c.drawImage(flesh, 0, 0);
+  freeCanvas(mask);
+  freeCanvas(flesh);
   return piece;
 }
 
@@ -241,17 +262,20 @@ function* makePieces(
   kind: Breakable,
   labels: Int16Array,
   regions: Region[],
+  cuts: Point[][],
 ): Generator<void, Piece[]> {
   const { S, D } = view;
   const N = gridOf(kind);
   const k = kind.inside.width / N / D;
   const parts: (Pick<Piece, "image" | "cx" | "cy" | "dx" | "dy"> & { region: Region })[] = [];
+  const picture = cutPicture(kind, cuts);
+  yield;
   for (const region of regions) {
     const x = region.sumX / region.count;
     const y = region.sumY / region.count;
     parts.push({
       region,
-      image: renderRegion(kind, labels, region),
+      image: renderRegion(kind, picture, labels, region),
       cx: (x - region.x0 + MARGIN) * k,
       cy: (y - region.y0 + MARGIN) * k,
       dx: ((x - N / 2) * 3 * kind.radius) / N,
@@ -259,6 +283,7 @@ function* makePieces(
     });
     yield;
   }
+  freeCanvas(picture);
   const pair = parts.length === 2;
   return parts.map(({ region, image, cx, cy, dx, dy }, i) => {
     // Two halves move away from each other, more pieces move away from the center.
@@ -446,7 +471,7 @@ export function makeSwelling(
     shakeX: 0,
     shakeY: 0,
     radius: kind.radius,
-    lines,
+    lines: cause === "cut" ? lines.map(smoothLine) : lines,
     pieces: [],
     stageCount: 1,
     stages: [],
@@ -486,7 +511,7 @@ function* prepare(swelling: Swelling): Generator<void, void> {
     stage.halo = layer(count > 1 ? sharp / 2 : sharp, HALO_PENS);
     yield;
   }
-  swelling.pieces = yield* makePieces(kind, labels, regions);
+  swelling.pieces = yield* makePieces(kind, labels, regions, [...lines, ...extensions]);
 }
 
 export function prepareMore(swelling: Swelling): void {

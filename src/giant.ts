@@ -24,7 +24,16 @@ import {
   type Swelling,
   game,
 } from "./state.ts";
-import { type Circle, type Context, type Point, TAU, clamp, easeOutBack, rand } from "./util.ts";
+import {
+  type Circle,
+  type Context,
+  type Point,
+  TAU,
+  clamp,
+  easeOutBack,
+  rand,
+  smoothLine,
+} from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 /*
@@ -298,7 +307,7 @@ export function drawGiant(): void {
     g.clip(outlinePath(giant.kind));
     strokeLines(
       g,
-      strokes.map((s) => s.points),
+      strokes.map((s) => smoothLine(s.points)),
       slitPens(giant.kind),
     );
   }

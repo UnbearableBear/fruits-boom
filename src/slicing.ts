@@ -5,7 +5,15 @@ import { addDrops, addSprite, celebrate } from "./effects.ts";
 import type { Fruit } from "./fruits.ts";
 import { star } from "./sprites.ts";
 import { type Crossing, type Pointer, game } from "./state.ts";
-import { type Circle, type Point, chordLength, clamp, rand, segmentDistance } from "./util.ts";
+import {
+  type Circle,
+  type Point,
+  chordLength,
+  clamp,
+  rand,
+  segmentDistance,
+  smoothLine,
+} from "./util.ts";
 import { view } from "./view.ts";
 
 export const ROTTEN_JUICE = "#6b5a1e";
@@ -101,7 +109,7 @@ export function followCut(
   [ax, ay, bx, by]: Segment,
   cut: Crossing["cut"],
 ): void {
-  const { circles, radius } = target();
+  const { circles } = target();
   let crossing = pointer.crossings.find((c) => c.target === key);
   const length = Math.max(
     ...circles.map((c) => chordLength(c.x, c.y, c.r * ENTRY, ax, ay, bx, by)),
@@ -114,20 +122,30 @@ export function followCut(
       const cos = (Math.cos(now.angle) * 100) / now.radius;
       const sin = (Math.sin(now.angle) * 100) / now.radius;
       const [dx, dy] = [px - now.x, py - now.y];
-      path.push([dx * cos + dy * sin, dy * cos - dx * sin]);
+      const end: Point = [dx * cos + dy * sin, dy * cos - dx * sin];
+      // Straight from the last point, as seen from the target: its own move and the one of the finger are one move.
+      // The points are close: the cut is only drawn, and only shines, where they are on the fruit.
+      const [x, y] = path[path.length - 1] ?? end;
+      const steps = Math.max(1, Math.ceil(Math.hypot(end[0] - x, end[1] - y) / 4));
+      for (let i = 1; i <= steps; i++)
+        path.push([x + ((end[0] - x) * i) / steps, y + ((end[1] - y) * i) / steps]);
       return now.circles.some((c) => Math.hypot(c.x - px, c.y - py) < c.r * now.exit);
     };
     follow(ax, ay);
-    crossing = { target: key, path, length: 0, needed: circles[0].r * 0.95, follow, cut };
+    crossing = {
+      target: key,
+      path,
+      length: 0,
+      needed: circles[0].r * 0.95,
+      moved: true,
+      follow,
+      cut,
+    };
     pointer.crossings.push(crossing);
   }
   crossing.length += length;
-  // Close points, even when the finger is fast: the cut is only drawn, and only shines, where they are on the fruit.
-  const steps = Math.ceil((Math.hypot(bx - ax, by - ay) * 100) / radius / 4);
-  let isInside = true;
-  for (let i = 1; i <= steps; i++)
-    isInside = crossing.follow(ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps);
-  if (!isInside) endCrossing(pointer, crossing);
+  crossing.moved = true;
+  if (!crossing.follow(bx, by)) endCrossing(pointer, crossing);
 }
 
 function endCrossing(pointer: Pointer, crossing: Crossing): void {
@@ -135,11 +153,11 @@ function endCrossing(pointer: Pointer, crossing: Crossing): void {
   if (crossing.length >= crossing.needed) crossing.cut(crossing.path);
 }
 
-/** The cuts being made through this target. */
+/** The cuts being made through this target, with the shape that they will have in the end. */
 export function openCuts(key: object): Point[][] {
   const paths: Point[][] = [];
   for (const { crossings } of game.pointers.values())
-    for (const { target, path } of crossings) if (target === key) paths.push(path);
+    for (const { target, path } of crossings) if (target === key) paths.push(smoothLine(path));
   return paths;
 }
 
@@ -152,6 +170,10 @@ export function endCuts(pointer: Pointer): void {
 export function updateCuts(): void {
   for (const pointer of game.pointers.values()) {
     for (const crossing of pointer.crossings) {
+      if (crossing.moved) {
+        crossing.moved = false;
+        continue;
+      }
       const { path } = crossing;
       const isInside = crossing.follow(pointer.x, pointer.y);
       const [last, now] = path.slice(-2);
