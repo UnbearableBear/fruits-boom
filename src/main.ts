@@ -9,6 +9,13 @@ import { measureFruits } from "./silhouette.ts";
 import { buildEffectSprites } from "./sprites.ts";
 import { view } from "./view.ts";
 
+/**
+ * A rotation sends many resize events. Everything is repainted once, after the last one: repainting for each fills
+ * the memory with images, and Firefox then stays slow for good. Until then, the picture is stretched.
+ */
+const RESIZE_DELAY = 150;
+let resizeTimer = 0;
+
 let last = 0;
 
 function frame(now: number): void {
@@ -33,9 +40,12 @@ listenToPointers();
 listenToMouse();
 initPlatform();
 window.addEventListener("resize", () => {
-  resize();
-  // Resizing empties the canvas: fill it at once, or it could show black.
-  if (view.W) draw();
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    resize();
+    // Resizing empties the canvas: fill it at once, or it could show black.
+    if (view.W) draw();
+  }, RESIZE_DELAY);
 });
 document.addEventListener("visibilitychange", () => {
   cancelPointers();

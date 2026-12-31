@@ -220,8 +220,27 @@ describe.concurrent.each([
     expect((await page.evaluate(() => window.driver.status())).moon).toBe(0);
 
     await page.evaluate(() => window.driver.slashGiant([[-1.3, 0, 1.3, 0]]));
-    await page.setViewportSize({ width: height, height: width });
-    await page.waitForFunction((w) => window.innerWidth === w, height, POLLING);
+    // A rotation sends several resize events, but everything is repainted only once.
+    await page.evaluate(
+      ([w, h]) => {
+        window.repaints = 0;
+        const count = (changes: MutationRecord[]) => (window.repaints += changes.length);
+        new MutationObserver(count).observe(document.querySelector("#game")!, {
+          attributeFilter: ["width"],
+        });
+        for (const share of [0.3, 0.6, 1]) {
+          const innerWidth = Math.round(w + (h - w) * share);
+          const innerHeight = Math.round(h + (w - h) * share);
+          for (const [key, value] of Object.entries({ innerWidth, innerHeight }))
+            Object.defineProperty(window, key, { value, configurable: true });
+          window.dispatchEvent(new Event("resize"));
+        }
+      },
+      [width, height],
+    );
+    await page.waitForFunction(() => window.repaints > 0, undefined, POLLING);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.repaints)).toBe(1);
     const rotated = await page.evaluate(() => {
       window.driver.advance(0.2);
       window.driver.pressExplosion();

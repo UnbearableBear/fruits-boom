@@ -12,6 +12,7 @@ import {
   context2d,
   easeInOut,
   fillEllipse,
+  freeCanvas,
   inCircle,
   makeCanvas,
   polyline,
@@ -92,8 +93,7 @@ interface Layers {
   ground: HTMLCanvasElement;
 }
 
-let day: Layers;
-let night: Layers;
+let scenery: { day: Layers; night: Layers } | null = null;
 
 function hillY(x: number, base: number, height: number, phase: number): number {
   return base - Math.sin((x / view.W) * Math.PI * 2.2 + phase) * height;
@@ -289,8 +289,13 @@ function paintGround(palette: Palette): HTMLCanvasElement {
 
 /** Repaints the scenery for the current screen size. */
 export function buildScenery(): void {
-  day = { sky: paintSky(DAY), ground: paintGround(DAY) };
-  night = { sky: paintSky(NIGHT), ground: paintGround(NIGHT) };
+  if (scenery) {
+    for (const { sky, ground } of [scenery.day, scenery.night]) [sky, ground].forEach(freeCanvas);
+  }
+  scenery = {
+    day: { sky: paintSky(DAY), ground: paintGround(DAY) },
+    night: { sky: paintSky(NIGHT), ground: paintGround(NIGHT) },
+  };
 }
 
 /** Once the night has fallen, it hides the day completely: no need to draw both. */
@@ -298,15 +303,16 @@ const isFullNight = () => game.night > 0.995;
 
 /** Draws the day, then the night over it as it falls. */
 function drawLayer(layer: keyof Layers, top: number): void {
+  if (!scenery) return;
   const paint = (image: HTMLCanvasElement) =>
     g.drawImage(image, 0, top, view.W, image.height / view.D);
   if (!isFullNight()) {
-    paint(day[layer]);
+    paint(scenery.day[layer]);
     if (layer === "sky") drawClouds();
   }
   if (game.night > 0.01) {
     g.globalAlpha = isFullNight() ? 1 : game.night;
-    paint(night[layer]);
+    paint(scenery.night[layer]);
     g.globalAlpha = 1;
   }
 }
