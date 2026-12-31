@@ -1,5 +1,6 @@
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
 import { audioStatus } from "../src/audio.ts";
+import { hasParasol, juiceLevel } from "../src/cocktail.ts";
 import { updateCursor } from "../src/cursor.ts";
 import { dancerPositions } from "../src/dancers.ts";
 import { difficulty } from "../src/difficulty.ts";
@@ -40,7 +41,9 @@ export const driver = {
     giant: game.giant !== null,
     score: game.score,
     moon: game.moon,
-    counted: game.counted,
+    total: game.total,
+    juice: juiceLevel(),
+    parasol: hasParasol(),
   }),
   /** The cursor shown at the current mouse position. */
   cursor() {
@@ -49,11 +52,18 @@ export const driver = {
   },
   playButton: playButtonPlace,
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
+  giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
   dancerPositions,
   isPanelOpen,
   settingsIcon,
   panelPlaces,
   stroke,
+  /** Shows the results of a round where this share of the fruits was cut. */
+  showResults(score: number, total: number) {
+    startRound();
+    Object.assign(game, { score, total, countdown: 0, plan: [], fruits: [] });
+    advance(0.05);
+  },
   slashDancer(i: number) {
     const { x, y, r } = dancerPositions()[i];
     stroke(x - r * 1.4, y - r * 0.3, x + r * 1.4, y - r * 0.1);

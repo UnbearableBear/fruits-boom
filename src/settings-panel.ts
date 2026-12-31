@@ -1,5 +1,5 @@
 import { isSoundOn, play, setSoundOn } from "./audio.ts";
-import { MAX_LEVEL, difficulty, saveDifficulty } from "./difficulty.ts";
+import { EASY_LEVELS, MAX_LEVEL, difficulty, saveDifficulty } from "./difficulty.ts";
 import { drawStill } from "./sprites.ts";
 import { game } from "./state.ts";
 import {
@@ -83,7 +83,13 @@ export function panelPlaces() {
 }
 
 function levelColor(level: number): string {
-  return level < 3 ? "#8fd3a0" : level < 6 ? "#f9d36b" : level < 8 ? "#f7b27a" : "#f28b8b";
+  return level < EASY_LEVELS
+    ? "#8fd3a0"
+    : level < 6
+      ? "#f9d36b"
+      : level < 8
+        ? "#f7b27a"
+        : "#f28b8b";
 }
 
 function chooseLevel(x: number): void {

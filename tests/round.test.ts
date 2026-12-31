@@ -6,8 +6,9 @@ vi.stubGlobal("document", {
   querySelector: () => ({ getContext: () => ({}) }),
   createElement: () => ({ getContext: () => ({}) }),
 });
-const { FRUITS_PER_ROUND, makePlan } = await import("../src/round.ts");
-const { levelChange } = await import("../src/difficulty.ts");
+const { makePlan } = await import("../src/round.ts");
+const { fruitsPerRound, levelChange, rottenPerRound, scatter } =
+  await import("../src/difficulty.ts");
 
 describe("difficulty", () => {
   it.each([
@@ -22,13 +23,23 @@ describe("difficulty", () => {
   });
 });
 
+describe("round", () => {
+  it("has more fruits as it gets faster, with rotten and scattered ones after the green levels", () => {
+    const levels = [0, 1, 2, 3, 4, 9];
+    expect(levels.map((level) => fruitsPerRound(level))).toEqual([40, 44, 48, 52, 56, 76]);
+    expect(levels.map((level) => rottenPerRound(level))).toEqual([0, 0, 0, 1, 2, 7]);
+    expect([0, 2, 9].map((level) => scatter(level))).toEqual([0, 0, 1]);
+    expect(scatter(6)).toBeGreaterThan(scatter(3));
+  });
+});
+
 describe("round plan", () => {
-  it.each([0, 2, 5, 8, 10])("is complete and well formed at hardness %i", (hard) => {
+  it.each([0, 2, 3, 5, 7, 9])("is complete and well formed at level %i", (level) => {
     for (let i = 0; i < 200; i++) {
-      const plan = makePlan(hard);
-      expect(plan.reduce((sum, wave) => sum + wave.count, 0)).toBe(FRUITS_PER_ROUND);
+      const plan = makePlan(level);
+      expect(plan.reduce((sum, wave) => sum + wave.count, 0)).toBe(fruitsPerRound(level));
       expect(plan.filter((wave) => wave.type === "giant")).toHaveLength(1);
-      expect(plan.reduce((sum, wave) => sum + wave.rotten, 0)).toBe(1);
+      expect(plan.reduce((sum, wave) => sum + wave.rotten, 0)).toBe(rottenPerRound(level));
       expect(plan.every((wave) => wave.count > 0)).toBe(true);
       expect(plan.at(-1)?.type).toBe("giant");
     }

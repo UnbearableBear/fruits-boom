@@ -1,30 +1,36 @@
 import { sfx, stopParty } from "./audio.ts";
 import { chooseDancers } from "./dancers.ts";
-import { adjustDifficulty, hardness } from "./difficulty.ts";
+import {
+  adjustDifficulty,
+  difficulty,
+  fruitsPerRound,
+  hardness,
+  rottenPerRound,
+  scatter,
+} from "./difficulty.ts";
 import { addRocket, addSprite } from "./effects.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "./fruits.ts";
-import { launchGiant, updateGiant } from "./giant.ts";
+import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
 import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
-import { type QueuedFruit, type Wave, game } from "./state.ts";
+import { type QueuedFruit, type Wave, cutShare, game } from "./state.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
-/* home -> playing (40 fruits: groups, bursts, one rotten, then a giant) -> results. Only the green button starts. */
+/* home -> playing (groups and bursts of fruits, some rotten, then a giant) -> results. Only the green button starts. */
 
-export const FRUITS_PER_ROUND = 40;
-export const COUNT_INTERVAL = 0.07;
 export const COUNTDOWN_BEAT = 0.95;
 
 /** Splits a round into waves, from small groups to a final burst, then the giant fruit. */
-export function makePlan(hard = hardness()): Wave[] {
+export function makePlan(level = difficulty.level): Wave[] {
+  const hard = hardness(level);
   const wave = (count: number, type: Wave["type"] = "group"): Wave => ({ count, rotten: 0, type });
   const lastBurst = 5 + Math.floor(hard * 0.55);
   const middleBurst = 4 + Math.floor(hard * 0.4);
   const largest = 3 + Math.floor(hard / 3);
   // Minus the two opening waves (1 + 2 fruits) and the giant.
-  let left = FRUITS_PER_ROUND - lastBurst - middleBurst - 3 - 1;
+  let left = fruitsPerRound(level) - lastBurst - middleBurst - 3 - 1;
   const groups: Wave[] = [];
   while (left > 0) {
     let count = Math.min(left, Math.floor(rand(2, largest + 1)));
@@ -43,14 +49,16 @@ export function makePlan(hard = hardness()): Wave[] {
     wave(lastBurst, "burst"),
     wave(1, "giant"),
   ];
-  pick(plan.filter((w, i) => i > 1 && w.type !== "giant")).rotten = 1;
+  // The rotten ones are spread out, and never in the opening waves.
+  for (const spoiled of shuffled(plan.slice(2, -1)).slice(0, rottenPerRound(level)))
+    spoiled.rotten = 1;
   return plan;
 }
 
 /** Gravity: each round starts gently, then speeds up until two thirds of the fruits are out. */
 export function fallSpeed(): number {
   const { H, S } = view;
-  const u = clamp(game.launched / (FRUITS_PER_ROUND * 0.66), 0, 1);
+  const u = clamp(game.launched / (game.total * 0.66), 0, 1);
   const slow = 0.33 + 0.014 * hardness();
   const fast = 0.46 + 0.055 * hardness();
   return (slow + (fast - slow) * u) * H * Math.pow(S / H, 0.25);
@@ -60,14 +68,16 @@ export function startRound(): void {
   setPlaying(true);
   closePanel();
   stopParty();
+  prepareGiant();
+  const plan = makePlan();
   Object.assign(game, {
     phase: "playing",
     phaseTime: 0,
     score: 0,
-    cuts: [],
+    total: plan.reduce((sum, wave) => sum + wave.count, 0),
     streak: 0,
     launched: 0,
-    plan: makePlan(),
+    plan,
     queue: [],
     waitTime: 0,
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
@@ -86,16 +96,15 @@ export function startRound(): void {
 
 function endRound(): void {
   setPlaying(false);
-  adjustDifficulty(game.score / FRUITS_PER_ROUND);
+  adjustDifficulty(cutShare());
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;
-  game.counted = 0;
   chooseDancers();
   // One short party, then everything calms down.
   game.sunJoy = 24;
   sfx.party();
-  for (let i = 0; i < 5 + Math.ceil(game.score / 6); i++)
+  for (let i = 0; i < 5 + Math.ceil(cutShare() * 7); i++)
     addRocket(i * 0.8, 0.14, 0.86, 0.12, 0.34);
 }
 
@@ -130,14 +139,6 @@ export function updateCountdown(dt: number): void {
     game.waitTime = 0.3;
     game.sunJoy = 1.5;
     sfx.go();
-  }
-}
-
-/** Results: counts the fruits one by one. The play button is already there. */
-export function updateResults(): void {
-  if (game.counted < game.score && game.phaseTime > 0.35 + game.counted * COUNT_INTERVAL) {
-    game.counted++;
-    sfx.count();
   }
 }
 
@@ -185,17 +186,22 @@ function startWave(wave: Wave): void {
     kinds.splice(Math.floor(Math.random() * (kinds.length + 1)), 0, pick(ROTTEN));
   }
   const n = kinds.length;
+  // On harder levels, neighbors no longer come out together, nor as high, nor straight up.
+  const mess = scatter();
+  const places = kinds.map((_, i) => i);
+  const order = mess ? shuffled(places) : places;
+  const mixedHeight = (height: number) => height + (rand(0.36, 0.86) - height) * mess;
   if (wave.type === "burst") {
     sfx.burstWave();
     const gap = Math.max(0.17, 0.33 - 0.016 * hardness());
     kinds.forEach((kind, i) => {
-      const u = n > 1 ? i / (n - 1) - 0.5 : 0;
+      const u = n > 1 ? order[i] / (n - 1) - 0.5 : 0;
       game.queue.push({
         delay: 0.55 + i * gap,
         kind,
         x: W * (0.5 + direction * u * 0.8),
-        height: H * (0.66 + 0.16 * Math.sin(i * 1.9)),
-        vx: -direction * u * 0.1 * W,
+        height: H * mixedHeight(0.66 + 0.16 * Math.sin(i * 1.9)),
+        vx: (rand(-0.16, 0.16) * mess - direction * u * 0.1) * W,
       });
     });
     return;
@@ -204,8 +210,9 @@ function startWave(wave: Wave): void {
     const x =
       n === 1 ? rand(0.3, 0.7) * W : W * (0.5 + (i - (n - 1) / 2) * Math.min(0.24, 0.72 / (n - 1)));
     const stagger = isPortrait() ? (i % 3) * 0.1 : (i % 2) * 0.12;
-    const height = H * (rand(0.6, 0.7) + stagger);
-    game.queue.push({ delay: i * 0.07, kind, x, height, vx: rand(-0.02, 0.02) * W });
+    const height = H * mixedHeight(rand(0.6, 0.7) + stagger);
+    const delay = order[i] * (0.07 + rand(0.2, 0.34) * mess);
+    game.queue.push({ delay, kind, x, height, vx: rand(-1, 1) * (0.02 + 0.16 * mess) * W });
   });
 }
 

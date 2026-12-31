@@ -187,7 +187,8 @@ export const game = {
 
   // Round
   score: 0,
-  cuts: [] as Fruit[],
+  /** Good fruits in this round. */
+  total: 0,
   streak: 0,
   launched: 0,
   plan: [] as Wave[],
@@ -196,7 +197,6 @@ export const game = {
   countdown: 0,
   countdownDigit: 0,
   goFlash: 0,
-  counted: 0,
 
   // Things on screen
   fruits: [] as FlyingFruit[],
@@ -219,6 +219,10 @@ export const game = {
   rainbow: 0,
   sunJoy: 0,
   disgust: 0,
-  joy: 0,
   shake: 0,
 };
+
+/** The share of the good fruits of the round that were cut. */
+export function cutShare(): number {
+  return game.total ? game.score / game.total : 0;
+}

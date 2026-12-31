@@ -1,4 +1,5 @@
 import { buttons } from "./buttons.ts";
+import { drawCocktail, updateCocktail } from "./cocktail.ts";
 import { drawDancers } from "./dancers.ts";
 import { drawFireworks, drawParticles, updateFireworks, updateParticles } from "./effects.ts";
 import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
@@ -12,9 +13,9 @@ import {
   updatePieces,
   updateSwelling,
 } from "./giant.ts";
-import { drawCountdown, playButton, drawScore, drawTrail } from "./hud.ts";
+import { drawCountdown, playButton, drawTrail } from "./hud.ts";
 import { cancelPointers } from "./input.ts";
-import { fallSpeed, updateCountdown, updateResults, updateSpawner } from "./round.ts";
+import { fallSpeed, updateCountdown, updateSpawner } from "./round.ts";
 import {
   buildScenery,
   drawGround,
@@ -42,7 +43,6 @@ function updateMoods(dt: number): void {
   game.moon = clamp(game.moon + (party ? dt / DUSK : -dt / DAWN), 0, 1);
   game.rainbow += ((results ? 1 : 0) - game.rainbow) * Math.min(1, dt * 3);
   game.sunJoy = Math.max(0, game.sunJoy - dt);
-  game.joy = Math.max(0, game.joy - dt * 1.4);
   game.disgust = Math.max(0, game.disgust - dt);
   game.goFlash = Math.max(0, game.goFlash - dt);
 }
@@ -93,7 +93,7 @@ export function step(dt: number): void {
   updateScenery(dt);
   game.shake = Math.max(0, game.shake - dt);
   updatePieces(dt);
-  if (game.phase === "results") updateResults();
+  if (game.phase === "results") updateCocktail(dt);
   if (game.phase === "playing") {
     if (game.countdown > 0) updateCountdown(dt);
     else updateSpawner(dt);
@@ -205,7 +205,7 @@ export function draw(): void {
   explosionButton.draw();
   drawCountdown();
   drawMud();
-  drawScore();
+  drawCocktail();
   playButton.draw();
   drawSettings();
   for (const pointer of game.pointers.values()) drawTrail(pointer);

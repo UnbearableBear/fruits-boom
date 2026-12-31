@@ -3,15 +3,15 @@ import { Button } from "./buttons.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
+import { lengthInside, outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
-import { heart, juiceSplat, star } from "./sprites.ts";
+import { heart, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
 import {
   type Circle,
   type Context,
   type Point,
   TAU,
-  chordLength,
   clamp,
   context2d,
   easeInOut,
@@ -68,8 +68,16 @@ function clearStrokes(): void {
   for (const pointer of game.pointers.values()) pointer.stroke = null;
 }
 
+const nextSource = () => fruitNamed(ORDER[nextGiant % ORDER.length]);
+
+/** Traces the giant fruit of this round before the countdown: it takes a moment on phones. */
+export function prepareGiant(): void {
+  outlinePath(nextSource());
+}
+
 export function launchGiant(): void {
-  const source = fruitNamed(ORDER[nextGiant++ % ORDER.length]);
+  const source = nextSource();
+  nextGiant++;
   const kind = enlarge(source);
   game.giant = {
     kind,
@@ -120,11 +128,13 @@ export function strokeGiant(
   if (!giant || giant.time < ENTRANCE_TIME || giant.leaving) return;
   const { radius, juice } = giant.kind;
   const k = 100 / radius;
-  pointer.stroke ??= { points: [[(ax - giant.x) * k, (ay - giant.y) * k]], inside: 0 };
-  pointer.stroke.points.push([(bx - giant.x) * k, (by - giant.y) * k]);
-  const inside = chordLength(giant.x, giant.y, radius, ax, ay, bx, by);
+  const from: Point = [(ax - giant.x) * k, (ay - giant.y) * k];
+  const to: Point = [(bx - giant.x) * k, (by - giant.y) * k];
+  pointer.stroke ??= { points: [from], inside: 0 };
+  pointer.stroke.points.push(to);
+  const inside = lengthInside(giant.kind, from, to);
   if (!inside) return;
-  pointer.stroke.inside += inside * k;
+  pointer.stroke.inside += inside;
   giant.lastTouched = giant.time;
   if (game.time - giant.lastSound > 0.13) {
     giant.lastSound = game.time;
@@ -277,6 +287,26 @@ function splitFruit(fruit: Fruit, lines: Point[][]) {
     const n = s.length;
     extend(s[0], s[1], 300);
     extend(s[n - 1], s[n - 2], 300);
+    result = findRegions(c);
+  }
+  if (result.regions.length < 2) {
+    // The stroke only took a sliver off the edge: crack the fruit from there, through its center.
+    const [x, y] = lines[0][lines[0].length >> 1];
+    const k = 200 / (Math.hypot(x, y) || 1);
+    const crack: Point[] =
+      k < 200
+        ? [
+            [x * k, y * k],
+            [-x * k, -y * k],
+          ]
+        : [
+            [0, -200],
+            [0, 200],
+          ];
+    extensions.push(crack);
+    c.beginPath();
+    polyline(c, crack);
+    c.stroke();
     result = findRegions(c);
   }
   return { ...result, extensions };
@@ -451,7 +481,11 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
     radius: giant.kind.radius,
     lines,
     pieces,
-    glow: { slit: layer(slitPens(giant.kind)), halo: layer(HALO_PENS), core: layer(CORE_PENS) },
+    glow: {
+      slit: layer(slitPens(giant.kind)),
+      halo: layer(HALO_PENS),
+      core: layer(CORE_PENS),
+    },
     onBurst: () => burst(giant, strokes, pieces),
   };
   sfx.swell();
@@ -461,18 +495,16 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
 const PAUSE_AFTER_BURST = 2;
 
 function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
-  const { W, H, S, R } = view;
-  const { x, y, kind, source } = giant;
+  const { S, R } = view;
+  const { x, y, kind } = giant;
   const count = pieces.length;
   game.pieces.push(...pieces);
   // Time to watch the pieces drift apart before the results.
   game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
-  game.cuts.push(source);
   game.shake = 0.16;
   game.sunJoy = 3;
-  game.joy = 1;
   sfx.explode(count);
   for (const line of strokes.slice(0, 8)) {
     for (let i = 0; i < line.length; i += Math.max(1, Math.floor(line.length / 10))) {
@@ -492,18 +524,6 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
       gravity: 0.35 * S,
       drag: 0.7,
       spin: rand(-6, 6),
-    });
-  }
-  for (let i = 0; i < Math.min(5, 1 + count / 2); i++) {
-    if (game.splats.length > 8) game.splats.shift();
-    game.splats.push({
-      image: juiceSplat(source.name),
-      x: clamp(x + rand(-0.38, 0.38) * W, 0, W),
-      y: rand(0.2, 0.8) * H,
-      angle: rand(0, TAU),
-      size: R * rand(2.4, 4.2),
-      life: 3,
-      time: -rand(0, 0.15),
     });
   }
   celebrate(Math.min(6, 2 + Math.floor(count / 4)), 0.4, "giant");
@@ -604,8 +624,7 @@ export function drawGiant(): void {
   if (strokes.length) {
     // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
     g.scale(size / 300, size / 300);
-    giant.kind.path(g);
-    g.clip();
+    g.clip(outlinePath(giant.kind));
     strokeLines(
       g,
       strokes.map((s) => s.points),
