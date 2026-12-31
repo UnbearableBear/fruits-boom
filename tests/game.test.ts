@@ -510,6 +510,100 @@ test("fruits explode quickly when they are touched", async () => {
   expect(errors).toEqual([]);
 });
 
+test("only a quick touch on a visible fruit makes it explode", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const scores = await page.evaluate(() => {
+    const { driver } = window;
+    /** Touches a still fruit at this height, for this time. */
+    const touch = (y: number, seconds: number, end: "pointerUp" | "pointerCancel") => {
+      const fruit = driver.flyFruit(y, 0);
+      driver.pointerDown(1, fruit.x, Math.min(y, 840));
+      if (seconds) driver.advance(seconds);
+      driver[end](1);
+      return driver.status().score;
+    };
+    const { r } = driver.flyFruit(400, 0);
+    return {
+      quick: touch(400, 0.1, "pointerUp"),
+      long: touch(400, 0.6, "pointerUp"),
+      cancelled: touch(400, 0.1, "pointerCancel"),
+      hidden: touch(844 + r, 0, "pointerUp"),
+    };
+  });
+  expect(scores).toEqual({ quick: 1, long: 0, cancelled: 0, hidden: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("a cancelled slash cuts nothing", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const cuts = await page.evaluate(() => {
+    const { driver } = window;
+    return (["pointerUp", "pointerCancel"] as const).map((end) => {
+      const { x, y, r } = driver.flyFruit(400, 0);
+      driver.pointerDown(1, x - r * 1.3, y);
+      for (let i = 1; i <= 10; i++) driver.pointerMove(1, x - r * 1.3 + i * r * 0.2, y);
+      driver[end](1);
+      return driver.status().cuts;
+    });
+  });
+  expect(cuts).toEqual([1, 0]);
+  expect(errors).toEqual([]);
+});
+
+test("a fruit that flies past an almost still finger is cut", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const cuts = await page.evaluate(() => {
+    const { driver } = window;
+    const { x, y, r } = driver.flyFruit(500, -300);
+    // Just above the fruit, then a small move as it arrives.
+    driver.pointerDown(1, x, y - r * 1.4);
+    driver.advance((r * 0.6) / 300);
+    driver.pointerMove(1, x + 4, y - r * 1.4);
+    let cuts = 0;
+    for (let i = 0; i < 60; i++) {
+      driver.advance(1 / 60);
+      cuts = Math.max(cuts, driver.status().cuts);
+    }
+    return cuts;
+  });
+  expect(cuts).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a fast slash swishes, however many moves come between two frames", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const swishes = await page.evaluate(() => {
+    const { driver } = window;
+    driver.advance(1);
+    /** A finger that goes this far on each frame, in this many moves. */
+    const slash = (distance: number, moves: number) => {
+      driver.flyFruit(-500, 0);
+      const before = driver.swishes();
+      driver.pointerDown(1, 20, 300);
+      for (let i = 1; i <= 8 * moves; i++) {
+        driver.pointerMove(1, 20 + (i * distance) / moves, 300);
+        if (i % moves === 0) driver.advance(1 / 60);
+      }
+      driver.pointerUp(1);
+      driver.advance(0.5);
+      return driver.swishes() - before;
+    };
+    return { few: slash(40, 1) > 0, many: slash(40, 8) > 0, slow: slash(8, 1) > 0 };
+  });
+  expect(swishes).toEqual({ few: true, many: true, slow: false });
+  expect(errors).toEqual([]);
+});
+
+test("a mouse shows a hand over the words of the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f] = await landedLetters(page);
+  await page.mouse.move(f.x, f.y);
+  expect(await page.evaluate(() => window.driver.cursor())).toBe("pointer");
+  await page.mouse.move(20, 700);
+  expect(await page.evaluate(() => window.driver.cursor())).toBe("default");
+  expect(errors).toEqual([]);
+});
+
 test("no recording is almost silent", async () => {
   const { page } = await openGame(390, 844);
   const names = readdirSync("src/sounds");

@@ -10,6 +10,9 @@ import { explodeWordAt, sliceTitle } from "./title.ts";
 import { RAINBOW } from "./util.ts";
 import { canvas, view } from "./view.ts";
 
+/** During a round, a finger that stays longer is not a tap, in seconds. */
+const TAP_TIME = 0.4;
+
 let nextColor = 0;
 let lastSwish = 0;
 
@@ -47,19 +50,22 @@ export function pointerMove(id: number, x: number, y: number): void {
   } else if (game.phase === "home") {
     sliceTitle(pointer, pointer.x, pointer.y, x, y);
   }
-  if (distance > R * 0.45 && game.time - lastSwish > 0.25) {
-    lastSwish = game.time;
-    sfx.swish();
-  }
   if (pointer.tap && Math.hypot(x - pointer.tap.x, y - pointer.tap.y) > R * 0.25)
     pointer.tap = null;
+  const start = { x: pointer.x, y: pointer.y };
   pointer.x = x;
   pointer.y = y;
   // One point for each frame is enough to draw the trail.
   const { trail } = pointer;
   if (trail.length > 1 && trail[trail.length - 1].time === game.time) trail.pop();
   trail.push({ x, y, time: game.time });
-  if (pointer.trail.length > 26) pointer.trail.shift();
+  // How far it went since the last frame: there can be many moves in between.
+  const before = trail[trail.length - 2] ?? start;
+  if (Math.hypot(x - before.x, y - before.y) > R * 0.45 && game.time - lastSwish > 0.25) {
+    lastSwish = game.time;
+    sfx.swish();
+  }
+  if (trail.length > 26) trail.shift();
 }
 
 export function pointerUp(id: number): void {
@@ -70,10 +76,23 @@ export function pointerUp(id: number): void {
   endStroke(pointer);
   endCuts(pointer);
   const { tap } = pointer;
-  if (tap?.explode) tap.explode();
-  else if (tap && game.phase === "playing" && game.time - tap.time < 0.4) tapSkyBody(tap.x, tap.y);
+  const playing = game.phase === "playing";
+  // During a round, things fly away from a finger that stays.
+  if (tap && (!playing || game.time - tap.time < TAP_TIME)) {
+    if (tap.explode) tap.explode();
+    else if (playing) tapSkyBody(tap.x, tap.y);
+  }
   game.fadingTrails.push(pointer);
   game.pointers.delete(id);
+}
+
+/** The system took this touch back, for a gesture or a palm: it touches and cuts nothing. */
+export function pointerCancel(id: number): void {
+  cancelPanelPress(id);
+  for (const button of buttons) button.cancel(id);
+  const pointer = game.pointers.get(id);
+  if (pointer) Object.assign(pointer, { tap: null, crossings: [] } satisfies Partial<Pointer>);
+  pointerUp(id);
 }
 
 /** Forgets every finger: after a resize, or when the page is hidden. */
@@ -97,11 +116,7 @@ export function listenToPointers(): void {
       pointerMove(e.pointerId, clientX, clientY);
   });
   window.addEventListener("pointerup", (e) => pointerUp(e.pointerId));
-  window.addEventListener("pointercancel", (e) => {
-    cancelPanelPress(e.pointerId);
-    for (const button of buttons) button.cancel(e.pointerId);
-    pointerUp(e.pointerId);
-  });
+  window.addEventListener("pointercancel", (e) => pointerCancel(e.pointerId));
   // No scrolling, zooming or context menu.
   for (const type of ["touchstart", "touchmove", "contextmenu", "gesturestart"]) {
     document.addEventListener(type, (e) => e.preventDefault(), { passive: false });

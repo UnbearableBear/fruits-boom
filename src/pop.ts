@@ -10,7 +10,7 @@ import {
 } from "./explosion.ts";
 import { drawFace, drawSickFace } from "./faces.ts";
 import { type AnyFruit, FRUITS, ROTTEN } from "./fruits.ts";
-import { scoreFruit, spillJuice, splashMud } from "./slicing.ts";
+import { isInReach, scoreFruit, spillJuice, splashMud } from "./slicing.ts";
 import { type FlyingFruit, type Swelling, game } from "./state.ts";
 import type { Point } from "./util.ts";
 import { view } from "./view.ts";
@@ -53,7 +53,7 @@ export function popAt(x: number, y: number): (() => void) | null {
   let best = REACH;
   for (const fruit of game.fruits) {
     const distance = Math.hypot(fruit.x - x, fruit.y - y) / fruit.kind.radius;
-    if (fruit.dead || distance >= best) continue;
+    if (!isInReach(fruit) || distance >= best) continue;
     best = distance;
     closest = fruit;
   }

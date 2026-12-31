@@ -4,7 +4,7 @@ import { hardness } from "./difficulty.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { type Fruit, ROTTEN_JUICE } from "./fruits.ts";
 import { star } from "./sprites.ts";
-import { type Crossing, type Pointer, game } from "./state.ts";
+import { type Crossing, type FlyingFruit, type Pointer, game } from "./state.ts";
 import {
   type Circle,
   type Point,
@@ -98,6 +98,10 @@ export type Segment = [ax: number, ay: number, bx: number, by: number];
 /** A finger enters a target this far from its circles, in circle radii. */
 const ENTRY = 1.08;
 
+/** The longest part of a segment that is inside one of these circles. */
+const lengthInside = (circles: Circle[], segment: Segment): number =>
+  Math.max(...circles.map((c) => chordLength(c.x, c.y, c.r * ENTRY, ...segment)));
+
 /**
  * Follows a finger from a to b through a target. The target is cut exactly along this path once the finger has really
  * crossed it, and lifts or leaves it: however long the cut is, it is never over before. A simple tap does nothing.
@@ -111,30 +115,25 @@ export function followCut(
 ): void {
   const { circles } = target();
   let crossing = pointer.crossings.find((c) => c.target === key);
-  const length = Math.max(
-    ...circles.map((c) => chordLength(c.x, c.y, c.r * ENTRY, ax, ay, bx, by)),
-  );
   if (!crossing) {
-    if (length <= 0) return;
+    if (lengthInside(circles, [ax, ay, bx, by]) <= 0) return;
     const path: Point[] = [];
+    let last = { px: ax, py: ay, ...target() };
     const follow = (px: number, py: number) => {
       const now = target();
+      // As if the target had not moved: a fruit that flies past a still finger is cut too.
+      const from: Point = [last.px + now.x - last.x, last.py + now.y - last.y];
+      made.length += lengthInside(now.circles, [...from, px, py]);
+      last = { px, py, ...now };
       path.push(toLocal(now, px, py));
       return now.circles.some((c) => inCircle(c, px, py, now.exit));
     };
+    const needed = circles[0].r * 0.95;
+    const made: Crossing = { target: key, path, length: 0, needed, moved: true, follow, cut };
     follow(ax, ay);
-    crossing = {
-      target: key,
-      path,
-      length: 0,
-      needed: circles[0].r * 0.95,
-      moved: true,
-      follow,
-      cut,
-    };
+    crossing = made;
     pointer.crossings.push(crossing);
   }
-  crossing.length += length;
   crossing.moved = true;
   if (!crossing.follow(bx, by)) endCrossing(pointer, crossing);
 }
@@ -178,12 +177,16 @@ export function updateCuts(): void {
   }
 }
 
+/** Fruits wait below the screen before they fly. */
+export const isInReach = ({ kind, y, dead }: FlyingFruit): boolean =>
+  !dead && y <= view.H + kind.radius * 0.5;
+
 /** Moves a finger from a to b during a round. */
 export function slice(pointer: Pointer, ...segment: Segment): void {
   for (const fruit of game.fruits) {
     const { kind } = fruit;
     const { radius } = kind;
-    if (fruit.dead || fruit.y > view.H + radius * 0.5) continue;
+    if (!isInReach(fruit)) continue;
     const target = () => {
       const { x, y, angle } = fruit;
       return { x, y, angle, radius, circles: [{ x, y, r: radius }], exit: 1.15 };

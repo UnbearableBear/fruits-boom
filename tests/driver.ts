@@ -1,12 +1,12 @@
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
-import { audioStatus } from "../src/audio.ts";
+import { audioStatus, sfx } from "../src/audio.ts";
 import { hasParasol, juiceLevel } from "../src/cocktail.ts";
 import { updateCursor } from "../src/cursor.ts";
 import { difficulty } from "../src/difficulty.ts";
 import { type AnyFruit, type FruitName, ROTTEN, fruitNamed } from "../src/fruits.ts";
 import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
 import { playButtonPlace } from "../src/hud.ts";
-import { pointerDown, pointerMove, pointerUp } from "../src/input.ts";
+import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/input.ts";
 import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
 import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
@@ -45,7 +45,27 @@ const stillFruit = (kind: AnyFruit, x: number, y: number): FlyingFruit => ({
   dead: false,
 });
 
+let swishes = 0;
+const { swish } = sfx;
+sfx.swish = () => {
+  swishes++;
+  swish();
+};
+
 export const driver = {
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  pointerCancel,
+  swishes: () => swishes,
+  /** One fruit alone, that keeps this speed. Returns its place. */
+  flyFruit(y: number, vy: number) {
+    startRound();
+    Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
+    const fruit = { ...stillFruit(fruitNamed("orange"), view.W / 2, y), vy };
+    game.fruits = [fruit];
+    return { x: fruit.x, y, r: fruit.kind.radius };
+  },
   advance,
   audioStatus,
   status: () => ({

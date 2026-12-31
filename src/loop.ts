@@ -161,9 +161,10 @@ export function draw(): void {
   drawTitle();
   drawCocktail();
   playButton.draw();
-  drawSettings();
   for (const pointer of game.pointers.values()) drawTrail(pointer);
   game.fadingTrails.forEach(drawTrail);
+  // Over the trails: the title also slashes itself.
+  drawSettings();
   game.fadingTrails = game.fadingTrails.filter((p) => p.trail.length > 1);
 }
 

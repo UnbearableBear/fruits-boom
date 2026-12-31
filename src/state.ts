@@ -29,7 +29,7 @@ export interface Crossing {
   target: object;
   /** The path of the finger, seen from the target: it moves too. In hundredths of its radius. */
   path: Point[];
-  /** On the screen, inside the target. It must reach `needed` to be a cut. */
+  /** Inside the target, and seen from it, in pixels. It must reach `needed` to be a cut. */
   length: number;
   needed: number;
   /** The finger has moved since the last frame. */
