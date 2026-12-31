@@ -13,6 +13,7 @@ export const g = context2d(canvas, { alpha: false });
  */
 export const view = { W: 0, H: 0, S: 0, D: 1, R: 60 };
 
+/** An almost square window can be portrait too: limit sizes by both W and H. */
 export function isPortrait(): boolean {
   return view.H > view.W;
 }

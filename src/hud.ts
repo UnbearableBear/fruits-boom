@@ -11,10 +11,10 @@ export function playButtonPlace(): Circle {
   if (game.phase === "home") {
     // In proportion with the title, whatever the shape of the screen.
     if (isWide()) return { x: W / 2, y: H * 0.6, r: Math.min(H * 0.19, W * 0.095) };
-    return { x: W / 2, y: H * 0.7, r: Math.min(W * 0.2, H * 0.12) };
+    return { x: W / 2, y: H * 0.7, r: Math.min(W * 0.2, H * 0.105) };
   }
-  if (isPortrait()) return { x: W / 2, y: H * 0.6, r: W * 0.15 };
-  return { x: W / 2, y: H * 0.75, r: Math.min(H * 0.16, W * 0.12) };
+  if (isPortrait()) return { x: W / 2, y: H * 0.66, r: Math.min(W * 0.15, H * 0.085) };
+  return { x: W / 2, y: H * 0.75, r: Math.min(H * 0.16, W * 0.1) };
 }
 
 export const playButton = new Button({

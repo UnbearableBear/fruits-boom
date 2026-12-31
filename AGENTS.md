@@ -24,6 +24,6 @@ Only what the code, `package.json` and README.md do not show.
 - Only rotten fruits leave splashes on the screen.
 - Flying fruits can be slashed, or explode when tapped. So can the words of the title, which also do it by themselves as an example. The sun and the moon also react to a tap. Everything else is slashed.
 - Fireworks stay thin, rare during the game, and behind the landscape.
-- Characters only appear at the end, without arms or legs, and do not spin around.
+- The results screen only shows the glass, the play button and the party: no characters, and no name of the game.
 - Pastel cartoon style, in an original world: no existing characters.
 - Already tried and rejected: vibrations, a hand showing the gesture, a child lock, congratulation messages.

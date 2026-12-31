@@ -51,7 +51,7 @@ export interface Pointer {
   /** How long the trail stays, in seconds, when it is not the usual time. */
   trailTime?: number;
   color: number;
-  /** What the stroke is going through: a flying fruit or a dancer. */
+  /** What the stroke is going through: a flying fruit, or a letter of the title. */
   crossings: { target: object | null; x: number; y: number; length: number }[];
   cuts: number;
   /** Until the finger moves. `explode` is for the fruit, or the word of the title, that was touched. */

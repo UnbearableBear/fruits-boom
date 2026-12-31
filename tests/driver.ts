@@ -2,7 +2,6 @@
 import { audioStatus } from "../src/audio.ts";
 import { hasParasol, juiceLevel } from "../src/cocktail.ts";
 import { updateCursor } from "../src/cursor.ts";
-import { dancerPositions } from "../src/dancers.ts";
 import { difficulty } from "../src/difficulty.ts";
 import { type AnyFruit, type FruitName, ROTTEN, fruitNamed } from "../src/fruits.ts";
 import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
@@ -78,8 +77,8 @@ export const driver = {
     stroke(x - r * 0.3, y - r * 1.6, x + r * 0.3, y + r * 1.6);
   },
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
+  giantPlace: () => game.giant && { x: game.giant.x, y: game.giant.y, r: game.giant.kind.radius },
   giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
-  dancerPositions,
   isPanelOpen,
   settingsIcon,
   panelPlaces,
@@ -89,11 +88,6 @@ export const driver = {
     startRound();
     Object.assign(game, { score, total, countdown: 0, plan: [], fruits: [] });
     advance(0.05);
-  },
-  slashDancer(i: number) {
-    const { x, y, r } = dancerPositions()[i];
-    stroke(x - r * 1.4, y - r * 0.3, x + r * 1.4, y - r * 0.1);
-    draw();
   },
   tap,
   pressPlay() {

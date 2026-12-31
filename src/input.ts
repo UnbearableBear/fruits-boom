@@ -1,6 +1,5 @@
 import { sfx, startAudio } from "./audio.ts";
 import { buttons } from "./buttons.ts";
-import { sliceDancers } from "./dancers.ts";
 import { endStroke, strokeGiant } from "./giant.ts";
 import { tapSkyBody } from "./scenery.ts";
 import { popAt } from "./pop.ts";
@@ -45,9 +44,7 @@ export function pointerMove(id: number, x: number, y: number): void {
     wipeMud(pointer.x, pointer.y, x, y);
     slice(pointer, pointer.x, pointer.y, x, y);
     strokeGiant(pointer, pointer.x, pointer.y, x, y);
-  } else if (game.phase === "results") {
-    sliceDancers(pointer, pointer.x, pointer.y, x, y);
-  } else {
+  } else if (game.phase === "home") {
     sliceTitle(pointer, pointer.x, pointer.y, x, y);
   }
   if (distance > R * 0.45 && game.time - lastSwish > 0.25) {

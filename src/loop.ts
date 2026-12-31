@@ -1,6 +1,5 @@
 import { buttons } from "./buttons.ts";
 import { drawCocktail, updateCocktail } from "./cocktail.ts";
-import { drawDancers } from "./dancers.ts";
 import { drawFireworks, drawParticles, updateFireworks, updateParticles } from "./effects.ts";
 import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
 import { buildFruitSprites } from "./fruits.ts";
@@ -192,7 +191,6 @@ export function draw(): void {
   drawGiant();
   game.swellings.forEach(drawSwelling);
   drawPieces();
-  drawDancers();
   drawParticles();
   g.setTransform(D, 0, 0, D, 0, 0);
   explosionButton.draw();

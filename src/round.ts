@@ -1,5 +1,4 @@
 import { sfx, stopParty } from "./audio.ts";
-import { chooseDancers } from "./dancers.ts";
 import {
   adjustDifficulty,
   difficulty,
@@ -102,7 +101,6 @@ function endRound(): void {
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;
-  chooseDancers();
   // One short party, then everything calms down.
   game.sunJoy = 24;
   sfx.party();

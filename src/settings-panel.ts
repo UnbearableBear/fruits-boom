@@ -48,14 +48,14 @@ export function cancelPanelPress(id?: number): void {
 
 export function settingsIcon(): Circle {
   const { W, H } = view;
-  const r = isPortrait() ? W * 0.075 : Math.min(H * 0.088, W * 0.042);
+  const r = isPortrait() ? Math.min(W * 0.075, H * 0.042) : Math.min(H * 0.088, W * 0.042);
   return { x: W - r * 1.45, y: H - r * 1.4, r };
 }
 
 /** `h` is the unit for sizes. The panel itself is a bit taller. */
 function panelLayout() {
   const { W, H } = view;
-  const w = Math.min(W * (isPortrait() ? 0.92 : 0.74), H * 1.55);
+  const w = isPortrait() ? Math.min(W * 0.92, H * 0.75) : Math.min(W * 0.74, H * 1.55);
   const h = Math.min(H * 0.7, w * 0.72);
   const height = h * 1.17;
   const top = H * 0.46 - height / 2;

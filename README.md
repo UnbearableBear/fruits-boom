@@ -46,7 +46,7 @@ TypeScript and a single canvas, without a framework or any runtime dependency. T
 | `round.ts`                                                        | A round: plan, countdown, launches, speed and results                    |
 | `slicing.ts`, `silhouette.ts`, `giant.ts`, `outline.ts`, `pop.ts` | Cutting the fruits along the stroke, the giant fruit, and the explosions |
 | `input.ts`, `cursor.ts`                                           | Fingers and mouse                                                        |
-| `fruits.ts`, `faces.ts`, `dancers.ts`                             | Fruits, their faces, and the final dance                                 |
+| `fruits.ts`, `faces.ts`                                           | Fruits and their faces                                                   |
 | `scenery.ts`                                                      | Landscape, clouds, and the sun and moon, which cast stars                |
 | `title.ts`                                                        | The name of the game, on the home and results screens                    |
 | `cocktail.ts`                                                     | The glass of juice of the results                                        |

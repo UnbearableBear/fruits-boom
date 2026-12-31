@@ -29,12 +29,12 @@ import {
   pick,
   rand,
 } from "./util.ts";
-import { g, isPortrait, isWide, view } from "./view.ts";
+import { g, isWide, view } from "./view.ts";
 
 /*
  * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
  * and a wave of jumps runs through them without end. From time to time, a word explodes or gets cut like a fruit,
- * then comes back: this shows what to do in the game, and the player can do it too. On the results screen, the name is only a small signature.
+ * then comes back: this shows what to do in the game, and the player can do it too.
  */
 
 const WORDS = ["FRUITS", "BOOM"];
@@ -137,21 +137,12 @@ function layout(lines: string[], radius: number): Layout {
 /** `x`, `y` is the top of the arc, in the middle of the letters. `size` is the font size. */
 function titlePlace(): Layout & { x: number; y: number; size: number } {
   const { W, H } = view;
-  const oneLine = [WORDS.join(" ")];
-  if (game.phase === "home") {
-    if (isWide()) {
-      const size = Math.min(H * 0.19, W * 0.095);
-      return { ...layout(oneLine, 5.6), x: W / 2, y: H * 0.165, size };
-    }
-    const size = Math.min(W * 0.25, H * 0.142);
-    return { ...layout(WORDS, 3.4), x: W / 2, y: H * 0.245, size };
+  if (isWide()) {
+    const size = Math.min(H * 0.19, W * 0.095);
+    return { ...layout([WORDS.join(" ")], 5.6), x: W / 2, y: H * 0.165, size };
   }
-  // On the grass, or in the empty corner of the sky.
-  const small = layout(oneLine, 9);
-  if (isPortrait())
-    return { ...small, x: W / 2, y: H * 0.94, size: Math.min(W * 0.075, H * 0.045) };
-  const size = Math.min(H * 0.08, W * 0.04);
-  return { ...small, x: H * 0.06 + size * 3.2, y: H * 0.09, size };
+  const size = Math.min(W * 0.25, H * 0.142);
+  return { ...layout(WORDS, 3.4), x: W / 2, y: H * 0.245, size };
 }
 
 function letterPlace({ angle, radius }: Letter, place: ReturnType<typeof titlePlace>) {
@@ -466,41 +457,34 @@ export function updateTitle(dt: number): void {
 const wobble = (t: number) => Math.exp(-6 * t) * Math.sin(17 * t);
 
 export function drawTitle(): void {
-  if (game.phase === "playing") return;
+  if (game.phase !== "home") return;
   const place = titlePlace();
   const { size } = place;
-  const home = game.phase === "home";
   const time = game.phaseTime;
   for (const part of ["border", "face"] as const) {
     for (const letter of place.letters) {
-      const age = time - (home ? popTime(letter) : 0.5);
+      const age = time - popTime(letter);
       if (age <= 0) continue;
       g.save();
       const { x, y } = letterPlace(letter, place);
-      if (home) {
-        const button = playButtonPlace();
-        const flight = clamp(age / FLIGHT_TIME, 0, 1);
-        const share = 1 - (1 - flight) ** 2;
-        const jump = jumpProgress(letter, time);
-        const height = Math.sin(jump * Math.PI) * 0.22;
-        // Stretched in the air, squashed just before and after.
-        const stretch =
-          Math.sin(jump * Math.PI * 3) * -0.1 - wobble(Math.max(0, age - FLIGHT_TIME)) * 0.4;
-        const scale = 0.3 + 0.7 * share;
-        g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
-        // It turns on its way up, then rocks.
-        // Still when the show starts.
-        const calm = show?.word === letter.word ? clamp((show.time - time) / 0.3, 0, 1) : 1;
-        const rock = Math.sin(age * 2.4) * 0.05 * calm * (letter.turn % 2 ? 1 : -1);
-        const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
-        g.rotate(letter.angle + spin + rock);
-        g.translate(0, -height * size);
-        g.scale(scale * (1 - stretch), scale * (1 + stretch));
-      } else {
-        g.globalAlpha = clamp(age / 0.8, 0, 1) * 0.9;
-        g.translate(x, y);
-        g.rotate(letter.angle);
-      }
+      const button = playButtonPlace();
+      const flight = clamp(age / FLIGHT_TIME, 0, 1);
+      const share = 1 - (1 - flight) ** 2;
+      const jump = jumpProgress(letter, time);
+      const height = Math.sin(jump * Math.PI) * 0.22;
+      // Stretched in the air, squashed just before and after.
+      const stretch =
+        Math.sin(jump * Math.PI * 3) * -0.1 - wobble(Math.max(0, age - FLIGHT_TIME)) * 0.4;
+      const scale = 0.3 + 0.7 * share;
+      g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
+      // It turns on its way up, then rocks.
+      // Still when the show starts.
+      const calm = show?.word === letter.word ? clamp((show.time - time) / 0.3, 0, 1) : 1;
+      const rock = Math.sin(age * 2.4) * 0.05 * calm * (letter.turn % 2 ? 1 : -1);
+      const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
+      g.rotate(letter.angle + spin + rock);
+      g.translate(0, -height * size);
+      g.scale(scale * (1 - stretch), scale * (1 + stretch));
       drawLetter(letter, size, part);
       g.restore();
     }

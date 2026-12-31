@@ -10,13 +10,8 @@ const SPRITE = 3;
 /** The smaller piece of a cut fruit is at least this share of it, so that there are always two. */
 const SMALLEST_PIECE = 0.12;
 
-interface Silhouette {
-  points: Point[];
-  bottom: number;
-}
-
 /** Fruits have the same shape at every size, so each one is measured only once. */
-const silhouettes = new Map<FruitName, Silhouette>();
+const silhouettes = new Map<FruitName, Point[]>();
 
 /** Reads the shape from a square picture, three radii wide. */
 export function readShape(image: HTMLCanvasElement): Point[] {
@@ -31,12 +26,9 @@ export function readShape(image: HTMLCanvasElement): Point[] {
   return points;
 }
 
-function measure(fruit: Fruit): Silhouette {
-  const points = readShape(renderInside(fruit, GRID / SPRITE / view.D));
-  return { points, bottom: Math.max(...points.map(([, y]) => y)) };
-}
+const measure = (fruit: Fruit): Point[] => readShape(renderInside(fruit, GRID / SPRITE / view.D));
 
-function silhouette(fruit: AnyFruit): Silhouette {
+export function shapeOf(fruit: AnyFruit): Point[] {
   const source = fruit.rotten ? fruit.source : fruit;
   let result = silhouettes.get(source.name);
   if (!result) silhouettes.set(source.name, (result = measure(source)));
@@ -45,14 +37,7 @@ function silhouette(fruit: AnyFruit): Silhouette {
 
 /** Reading pixels is slow: do it at the start rather than during a cut. */
 export function measureFruits(): void {
-  FRUITS.forEach(silhouette);
-}
-
-export const shapeOf = (fruit: AnyFruit): Point[] => silhouette(fruit).points;
-
-/** How far the fruit goes below its center. */
-export function fruitBottom(fruit: AnyFruit): number {
-  return silhouette(fruit).bottom;
+  FRUITS.forEach(shapeOf);
 }
 
 const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / (values.length || 1);

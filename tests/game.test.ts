@@ -157,30 +157,20 @@ describe.concurrent.each([
 
   it("shows the name of the game in an arc, away from the buttons", async () => {
     const { page, errors } = await openGame(width, height);
-    const places = () =>
-      page.evaluate(() => {
-        const { driver } = window;
-        return {
-          letters: driver.titleLetters(),
-          buttons: [driver.playButton(), driver.settingsIcon()],
-        };
-      });
-    await page.evaluate(() => window.driver.advance(3));
+    await page.evaluate(() => window.driver.advance(2));
     await page.screenshot({ path: `screenshots/title-${name}.png` });
-    const home = await places();
-    await page.evaluate(() => window.driver.showResults(36, 40));
-    const results = await places();
-    for (const { letters, buttons } of [home, results]) {
-      expect(letters.length).toBe("FRUITSBOOM".length);
-      // The first letter is lower than those in the middle of its line.
-      expect(letters[0].y).toBeGreaterThan(letters[3].y);
-      for (const { x, y, r } of letters) {
-        expect(Math.min(x, width - x, y, height - y)).toBeGreaterThan(r);
-        for (const button of buttons)
-          expect(Math.hypot(x - button.x, y - button.y)).toBeGreaterThan(r + button.r * 1.1);
-      }
+    const { letters, buttons } = await page.evaluate(() => ({
+      letters: window.driver.titleLetters(),
+      buttons: [window.driver.playButton(), window.driver.settingsIcon()],
+    }));
+    expect(letters.length).toBe("FRUITSBOOM".length);
+    // The first letter is lower than those in the middle of its line.
+    expect(letters[0].y).toBeGreaterThan(letters[3].y);
+    for (const { x, y, r } of letters) {
+      expect(Math.min(x, width - x, y, height - y)).toBeGreaterThan(r);
+      for (const button of buttons)
+        expect(Math.hypot(x - button.x, y - button.y)).toBeGreaterThan(r + button.r * 1.1);
     }
-    expect(results.letters[0].r).toBeLessThan(home.letters[0].r / 2);
     expect(errors).toEqual([]);
   });
 
@@ -300,40 +290,19 @@ describe.concurrent.each([
     expect(night).toMatchObject({ phase: "results", moon: 1, parasol: true });
     expect(night.juice).toBeCloseTo(night.score / night.total);
     await page.screenshot({ path: `screenshots/results-${name}.png` });
-    // A tap does nothing to a dancer, a stroke cuts it for good, and the score does not change.
-    const dancers = await page.evaluate(() => {
-      const { driver } = window;
-      const [first] = driver.dancerPositions();
-      driver.tap(first.x, first.y);
-      const before = driver.dancerPositions().map((d) => d.x);
-      const { score } = driver.status();
-      driver.slashDancer(1);
-      return {
-        before,
-        after: driver.dancerPositions().map((d) => d.x),
-        scored: driver.status().score - score,
-      };
-    });
-    expect(dancers.before).toHaveLength(4);
-    expect(dancers.after).toEqual(dancers.before.filter((_, i) => i !== 1));
-    expect(dancers.scored).toBe(0);
-    await page.evaluate(() => window.driver.advance(0.12));
-    await page.screenshot({ path: `screenshots/dancer-cut-${name}.png` });
-    // A stroke from the settings icon slashes the fruit behind it. Only a tap opens the panel.
+    // Only a tap opens the panel, not a stroke from the settings icon.
     const settings = await page.evaluate(() => {
       const { driver } = window;
       const { x, y } = driver.settingsIcon();
-      const last = driver.dancerPositions()[2];
-      const k = 1 + (last.r * 1.4) / Math.hypot(last.x - x, last.y - y);
-      driver.stroke(x, y, x + (last.x - x) * k, y + (last.y - y) * k);
-      const slashed = { open: driver.isPanelOpen(), dancers: driver.dancerPositions().length };
+      driver.stroke(x, y, x * 0.5, y * 0.5);
+      const slashed = driver.isPanelOpen();
       driver.tap(x, y);
       const tapped = driver.isPanelOpen();
       driver.advance(0.5);
       driver.tap(5, 5);
       return { slashed, tapped, closed: !driver.isPanelOpen() };
     });
-    expect(settings).toEqual({ slashed: { open: false, dancers: 2 }, tapped: true, closed: true });
+    expect(settings).toEqual({ slashed: false, tapped: true, closed: true });
     // The party ends after 24 seconds: the moon sets, then the sun rises.
     for (const [picture, seconds] of [
       ["moonset", 19.7],
@@ -527,6 +496,32 @@ test("the music plays on the first screen after a touch, and stops when a round 
   });
   expect(status).toMatchObject({ phase: "playing", music: false });
   expect(errors).toEqual([]);
+});
+
+test("nothing is too large or overlaps on almost square screens", async () => {
+  const sizes = [[768, 1024], [800, 900], [819, 820], [820, 820], [900, 820], [1024, 768]]; // prettier-ignore
+  await Promise.all(
+    sizes.map(async ([width, height]) => {
+      const { page } = await openGame(width, height);
+      const { icon, home, giant, explosion, results } = await page.evaluate(() => {
+        const { driver } = window;
+        const [icon, home] = [driver.settingsIcon(), driver.playButton()];
+        driver.slashGiant([]);
+        const [giant, explosion] = [driver.giantPlace(), driver.explosionButton()];
+        driver.showResults(20, 24);
+        return { icon, home, giant, explosion, results: driver.playButton() };
+      });
+      const label = `${width}x${height}`;
+      if (!giant || !explosion) throw new Error(`No giant fruit on ${label}`);
+      const side = Math.min(width, height);
+      expect(icon.r / side, label).toBeLessThan(0.06);
+      for (const button of [home, explosion, results])
+        expect(button.r / side, label).toBeLessThan(0.15);
+      const distance = Math.hypot(giant.x - explosion.x, giant.y - explosion.y);
+      expect(distance, label).toBeGreaterThan(giant.r + explosion.r);
+      await page.close();
+    }),
+  );
 });
 
 test("the title stays in proportion with the play button on any screen", async () => {

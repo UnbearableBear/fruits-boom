@@ -60,7 +60,8 @@ let nextGiant = 0;
 function giantRadius(name: FruitName): number {
   const { W, H } = view;
   return (
-    (isPortrait() ? W * 0.35 : Math.min(H * 0.36, W * 0.25)) / (name === "pineapple" ? 1.15 : 1)
+    (isPortrait() ? Math.min(W * 0.35, H * 0.22) : Math.min(H * 0.36, W * 0.25)) /
+    (name === "pineapple" ? 1.15 : 1)
   );
 }
 
@@ -165,7 +166,7 @@ export function endStroke(pointer: Pointer): void {
 
 export function explosionButtonPlace(giant: GiantFruit): Circle {
   const { W, H } = view;
-  if (isPortrait()) return { x: W / 2, y: H * 0.76, r: W * 0.17 };
+  if (isPortrait()) return { x: W / 2, y: H * 0.77, r: Math.min(W * 0.17, H * 0.085) };
   const { radius } = giant.kind;
   const margin = W / 2 - radius;
   return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(H * 0.18, margin * 0.33) };
