@@ -1,4 +1,4 @@
-import { keepMusicOn } from "./audio.ts";
+import { keepMusicOn, sfx } from "./audio.ts";
 import { addDrops, addSprite } from "./effects.ts";
 import {
   CRACK_STAGES,
@@ -18,11 +18,13 @@ import { burstFruit, crossTarget } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Breakable, type Pointer, game } from "./state.ts";
 import {
+  RAINBOW,
   type Circle,
   type Context,
   type Point,
   clamp,
   context2d,
+  easeInOut,
   makeCanvas,
   pick,
   rand,
@@ -60,6 +62,9 @@ const FIRST_SHOW_DELAY = 0.45;
 const COMEBACK_DELAY = 0.75;
 /** The two halves of a word are out of sight, or almost. */
 const FALL_TIME = 0.9;
+/** The slash that cuts a word by itself is slow, so that children can follow it. */
+const SLASH_TIME = 1;
+const SLASH_TRAIL_TIME = 0.6;
 /** Then there is another show, after this pause. */
 const SHOW_PAUSE = 5;
 
@@ -334,6 +339,7 @@ export function forgetTitle(): void {
   for (const { explosion } of painted?.words ?? [])
     if (explosion.ready) freeSwelling(explosion.ready);
   painted = null;
+  endSlash();
 }
 
 function explodeWord(word: number): void {
@@ -374,19 +380,68 @@ export function sliceTitle(pointer: Pointer, ax: number, ay: number, bx: number,
   }
 }
 
+/** A slash made by the title itself, like the finger of a player. */
+let slash: { pointer: Pointer; word: number; from: Point; to: Point; start: number } | null = null;
+const SLASH_ID = -1;
+
+/** It follows the word from its first letter to its last one, a little tilted. */
+function startSlash(word: number): void {
+  const place = titlePlace();
+  const spots = place.letters.filter((l) => l.word === word).map((l) => letterPlace(l, place));
+  const [first, last] = [spots[0], spots[spots.length - 1]];
+  const x = (first.x + last.x) / 2;
+  const y = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
+  const angle = Math.atan2(last.y - first.y, last.x - first.x) + pick([-1, 1]) * rand(0.05, 0.14);
+  const reach = Math.hypot(last.x - first.x, last.y - first.y) / 2 + place.size * 0.75;
+  const dx = Math.cos(angle) * reach;
+  const dy = Math.sin(angle) * reach;
+  const from: Point = [x - dx, y - dy];
+  const pointer: Pointer = {
+    x: from[0],
+    y: from[1],
+    trail: [],
+    trailTime: SLASH_TRAIL_TIME,
+    color: Math.floor(rand(0, RAINBOW.length)),
+    crossings: [],
+    cuts: 0,
+    tap: null,
+    stroke: null,
+  };
+  game.pointers.set(SLASH_ID, pointer);
+  slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime };
+  sfx.swish();
+}
+
+/** The trail fades out. */
+function endSlash(): void {
+  if (slash && game.pointers.delete(SLASH_ID)) game.fadingTrails.push(slash.pointer);
+  slash = null;
+}
+
+function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slash>): void {
+  // The player was faster, or the size of the screen has changed.
+  if (!isThere(word) || !game.pointers.has(SLASH_ID)) {
+    endSlash();
+    return;
+  }
+  const progress = clamp((game.phaseTime - start) / SLASH_TIME, 0, 1);
+  const share = easeInOut(progress);
+  pointer.x = from[0] + (to[0] - from[0]) * share;
+  pointer.y = from[1] + (to[1] - from[1]) * share;
+  pointer.trail.push({ x: pointer.x, y: pointer.y, time: game.time });
+  if (progress < 1) return;
+  endSlash();
+  cutWord(word, Math.atan2(to[1] - from[1], to[0] - from[0]), ...to);
+}
+
 function updateShow(): void {
   show ??= nextShow(ALL_LANDED + FIRST_SHOW_DELAY);
   const next = paintedWords().find(({ explosion }) => !explosion.ready);
   if (next) prepareMore(next.explosion);
-  if (game.phaseTime < show.time) return;
-  const { word, explodes } = show;
-  if (explodes) {
-    explodeWord(word);
-  } else {
-    const { x, y } = paintedWords()[word];
-    // Rather upright, so that both halves can be seen.
-    cutWord(word, pick([-1, 1]) * rand(0.8, 1.3), x + rand(-0.4, 0.4) * titlePlace().size, y);
-  }
+  if (slash) updateSlash(slash);
+  else if (game.phaseTime < show.time) return;
+  else if (show.explodes) explodeWord(show.word);
+  else startSlash(show.word);
 }
 
 /** Stars and hearts fly out as each letter lands, and now and then as it jumps. */

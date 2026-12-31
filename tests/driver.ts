@@ -57,6 +57,7 @@ export const driver = {
     giant: game.giant !== null,
     swelling: game.swellings.length > 0,
     halves: game.halves.length,
+    fingers: game.pointers.size,
     score: game.score,
     moon: game.moon,
     total: game.total,

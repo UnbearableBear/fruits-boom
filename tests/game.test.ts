@@ -382,13 +382,14 @@ test("the words of the title explode or get cut by themselves, again and again",
   const { page, errors } = await openGame(390, 844);
   const seen = await page.evaluate(() => {
     const { driver } = window;
-    const seen = { explosions: 0, cuts: 0, calm: 0 };
+    const seen = { explosions: 0, cuts: 0, slashes: 0, calm: 0 };
     let before = driver.status();
     for (let i = 0; i < 480; i++) {
       driver.advance(0.25);
       const now = driver.status();
       if (now.swelling && !before.swelling) seen.explosions++;
       if (now.halves > before.halves) seen.cuts++;
+      if (now.fingers > before.fingers) seen.slashes++;
       if (!now.swelling && !now.halves && !now.pieces) seen.calm++;
       before = now;
     }
@@ -397,6 +398,9 @@ test("the words of the title explode or get cut by themselves, again and again",
   // About one show every 8 seconds, for two minutes.
   expect(seen.explosions).toBeGreaterThan(1);
   expect(seen.cuts).toBeGreaterThan(1);
+  // A slow slash shows how each cut is made. The last one may not be over.
+  expect(seen.slashes - seen.cuts).toBeGreaterThanOrEqual(0);
+  expect(seen.slashes - seen.cuts).toBeLessThan(2);
   expect(seen.explosions + seen.cuts).toBeGreaterThan(10);
   expect(seen.explosions + seen.cuts).toBeLessThan(18);
   expect(seen.calm).toBeGreaterThan(200);

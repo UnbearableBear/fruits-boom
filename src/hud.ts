@@ -96,15 +96,15 @@ export function drawCountdown(): void {
 const TRAIL_TIME = 0.26;
 
 /** The colored ribbon behind a finger: a rainbow during a streak. */
-export function drawTrail({ trail, color }: Pointer): void {
+export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): void {
   const T = game.time;
-  while (trail.length && T - trail[0].time > TRAIL_TIME) trail.shift();
+  while (trail.length && T - trail[0].time > trailTime) trail.shift();
   if (trail.length < 2) return;
   g.lineCap = "round";
   g.lineJoin = "round";
   for (const core of [false, true]) {
     for (let i = 1; i < trail.length; i++) {
-      const k = (i / trail.length) * (1 - (T - trail[i].time) / TRAIL_TIME);
+      const k = (i / trail.length) * (1 - (T - trail[i].time) / trailTime);
       if (k <= 0) continue;
       const hue = game.streak >= 5 ? (color + Math.floor(i / 3)) % RAINBOW.length : color;
       g.strokeStyle = core ? "#fff" : RAINBOW[hue];

@@ -48,6 +48,8 @@ export interface Pointer {
   x: number;
   y: number;
   trail: { x: number; y: number; time: number }[];
+  /** How long the trail stays, in seconds, when it is not the usual time. */
+  trailTime?: number;
   color: number;
   /** What the stroke is going through: a flying fruit or a dancer. */
   crossings: { target: object | null; x: number; y: number; length: number }[];
