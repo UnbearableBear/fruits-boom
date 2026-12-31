@@ -13,7 +13,7 @@ import {
 import { drawGiant, explosionButton, resizeGiant } from "./giant.ts";
 import { drawCountdown, playButton, drawTrail } from "./hud.ts";
 import { cancelPointers } from "./input.ts";
-import { breakable, forgetPops, preparePops } from "./pop.ts";
+import { forgetPops, preparePops } from "./pop.ts";
 import { updateCountdown, updateSpawner } from "./round.ts";
 import {
   buildScenery,
@@ -116,7 +116,7 @@ function drawFruit(fruit: FlyingFruit): void {
     drawFace({ ...fruit, kind }, nearTop ? "wow" : "smile");
   }
   const cuts = openCuts(fruit);
-  if (cuts.length) drawOpenCuts(breakable(kind), cuts);
+  if (cuts.length) drawOpenCuts(kind, cuts);
   g.restore();
   if (kind.rotten) drawFlies(fruit);
 }
@@ -176,11 +176,11 @@ export function resize(): void {
   forgetPops();
   forgetSizedSprites();
   buildScenery();
-  for (const moving of game.fruits) {
-    moving.vx *= kx;
-    moving.vy *= ky;
+  for (const fruit of game.fruits) {
+    fruit.vx *= kx;
+    fruit.vy *= ky;
+    fruit.gravity *= ky;
   }
-  for (const fruit of game.fruits) fruit.gravity *= ky;
   for (const queued of game.queue) {
     queued.x *= kx;
     queued.height *= ky;

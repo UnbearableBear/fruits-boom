@@ -15,7 +15,6 @@ import {
   polyline,
   rand,
   simplify,
-  smoothLine,
 } from "./util.ts";
 import { g, view } from "./view.ts";
 
@@ -30,7 +29,7 @@ export const SWELL_TIME = 1.15;
 /* ---------- Splitting the fruit along the strokes ---------- */
 
 /** The split is computed on a grid of this size, which covers 300 x 300 fruit units. Small fruits need less detail. */
-const gridOf = ({ inside }: Breakable) => (inside.width > 600 ? 360 : 180);
+const gridOf = (picture: HTMLCanvasElement) => (picture.width > 600 ? 360 : 180);
 const SOLID = 110;
 /** Of the gap between the pieces, in fruit units. */
 const CUT_WIDTH = 5;
@@ -89,36 +88,47 @@ function findRegions(c: Context, N: number): { labels: Int16Array; regions: Regi
   return { labels, regions: kept };
 }
 
-/** Reading a picture back from the graphics card is slow on phones: it is done once for each one. */
-const smallPictures = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** Small copies: reading a picture back from the graphics card is slow on phones, so it is done once for each one. */
+const smallCopies = new WeakMap<HTMLCanvasElement, ImageData>();
 
-function smallPicture(picture: HTMLCanvasElement, size: number): HTMLCanvasElement {
-  let small = smallPictures.get(picture);
-  if (!small) {
-    small = makeCanvas(size, size);
-    context2d(small, { willReadFrequently: true }).drawImage(picture, 0, 0, size, size);
-    smallPictures.set(picture, small);
+function smallCopy(picture: HTMLCanvasElement): ImageData {
+  let copy = smallCopies.get(picture);
+  if (!copy) {
+    const N = gridOf(picture);
+    const canvas = makeCanvas(N, N);
+    const c = context2d(canvas, { willReadFrequently: true });
+    c.drawImage(picture, 0, 0, N, N);
+    copy = c.getImageData(0, 0, N, N);
+    freeCanvas(canvas);
+    smallCopies.set(picture, copy);
   }
-  return small;
+  return copy;
 }
+
+/** Is this point, in fruit units, on the picture? */
+function isOn({ data, width: N }: ImageData, [x, y]: Point): boolean {
+  const col = Math.floor(((x + 150) * N) / 300);
+  const row = Math.floor(((y + 150) * N) / 300);
+  return col >= 0 && row >= 0 && col < N && row < N && data[(row * N + col) * 4 + 3] >= SOLID;
+}
+
+/** To draw in fruit units on a square picture. */
+function useFruitUnits(c: Context, size: number): void {
+  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+}
+
+/** Opens these lines in a picture: the gaps between the pieces. */
+const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [["#000", CUT_WIDTH]]);
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
 function splitFruit(fruit: Breakable, lines: Point[][]) {
-  const N = gridOf(fruit);
-  const c = context2d(makeCanvas(N, N), { willReadFrequently: true });
-  c.drawImage(smallPicture(fruit.inside, N), 0, 0);
-  const original = c.getImageData(0, 0, N, N).data;
-  const isInside = (x: number, y: number) => {
-    const col = Math.round(((x + 150) * N) / 300);
-    const row = Math.round(((y + 150) * N) / 300);
-    return col >= 0 && row >= 0 && col < N && row < N && original[(row * N + col) * 4 + 3] >= SOLID;
-  };
-
+  const copy = smallCopy(fruit.inside);
+  const N = copy.width;
+  const canvas = makeCanvas(N, N);
+  const c = context2d(canvas, { willReadFrequently: true });
+  c.putImageData(copy, 0, 0);
   c.globalCompositeOperation = "destination-out";
-  c.setTransform(N / 300, 0, 0, N / 300, N / 2, N / 2);
-  c.lineWidth = CUT_WIDTH;
-  c.lineJoin = "round";
-  c.lineCap = "round";
+  useFruitUnits(c, N);
   const extensions: Point[][] = [];
 
   /** Extends the end of a stroke to the edge of the fruit, if it is within reach. */
@@ -127,22 +137,18 @@ function splitFruit(fruit: Breakable, lines: Point[][]) {
     const ux = (end[0] - previous[0]) / length;
     const uy = (end[1] - previous[1]) / length;
     for (let d = 0; d <= reach; d += 1.5) {
-      if (isInside(end[0] + ux * d, end[1] + uy * d)) continue;
+      if (isOn(copy, [end[0] + ux * d, end[1] + uy * d])) continue;
       if (d === 0) return;
       const target: Point = [end[0] + ux * (d + 6), end[1] + uy * (d + 6)];
       extensions.push([end, target]);
-      c.beginPath();
-      polyline(c, [end, target]);
-      c.stroke();
+      cutOut(c, [[end, target]]);
       return;
     }
   };
 
   // Only cut where the finger went. The thin skin left near the edge (under 14% of the radius) gives way.
+  cutOut(c, lines);
   for (const line of lines) {
-    c.beginPath();
-    polyline(c, line);
-    c.stroke();
     const s = simplify(line, 9);
     const n = s.length;
     if (n < 2) continue;
@@ -174,11 +180,10 @@ function splitFruit(fruit: Breakable, lines: Point[][]) {
             [0, 200],
           ];
     extensions.push(crack);
-    c.beginPath();
-    polyline(c, crack);
-    c.stroke();
+    cutOut(c, [crack]);
     result = findRegions(c, N);
   }
+  freeCanvas(canvas);
   return { ...result, extensions };
 }
 
@@ -201,8 +206,8 @@ function cutPicture({ inside }: Breakable, cuts: Point[][]): HTMLCanvasElement {
   const c = context2d(picture);
   c.drawImage(inside, 0, 0);
   c.globalCompositeOperation = "destination-out";
-  c.setTransform(width / 300, 0, 0, width / 300, width / 2, width / 2);
-  strokeLines(c, cuts, [["#000", CUT_WIDTH]]);
+  useFruitUnits(c, width);
+  cutOut(c, cuts);
   return picture;
 }
 
@@ -213,7 +218,7 @@ function renderRegion(
   labels: Int16Array,
   region: Region,
 ): HTMLCanvasElement {
-  const N = gridOf(fruit);
+  const N = gridOf(fruit.inside);
   const w = region.x1 - region.x0 + 1 + MARGIN * 2;
   const h = region.y1 - region.y0 + 1 + MARGIN * 2;
   const mask = makeCanvas(w, h);
@@ -265,25 +270,32 @@ function* makePieces(
   cuts: Point[][],
 ): Generator<void, Piece[]> {
   const { S, D } = view;
-  const N = gridOf(kind);
+  const N = gridOf(kind.inside);
   const k = kind.inside.width / N / D;
   const parts: (Pick<Piece, "image" | "cx" | "cy" | "dx" | "dy"> & { region: Region })[] = [];
   const picture = cutPicture(kind, cuts);
-  yield;
-  for (const region of regions) {
-    const x = region.sumX / region.count;
-    const y = region.sumY / region.count;
-    parts.push({
-      region,
-      image: renderRegion(kind, picture, labels, region),
-      cx: (x - region.x0 + MARGIN) * k,
-      cy: (y - region.y0 + MARGIN) * k,
-      dx: ((x - N / 2) * 3 * kind.radius) / N,
-      dy: ((y - N / 2) * 3 * kind.radius) / N,
-    });
+  let isDone = false;
+  try {
     yield;
+    for (const region of regions) {
+      const x = region.sumX / region.count;
+      const y = region.sumY / region.count;
+      parts.push({
+        region,
+        image: renderRegion(kind, picture, labels, region),
+        cx: (x - region.x0 + MARGIN) * k,
+        cy: (y - region.y0 + MARGIN) * k,
+        dx: ((x - N / 2) * 3 * kind.radius) / N,
+        dy: ((y - N / 2) * 3 * kind.radius) / N,
+      });
+      yield;
+    }
+    isDone = true;
+  } finally {
+    freeCanvas(picture);
+    // Nobody waits for them any more.
+    if (!isDone) for (const { image } of parts) freeCanvas(image);
   }
-  freeCanvas(picture);
   const pair = parts.length === 2;
   return parts.map(({ region, image, cx, cy, dx, dy }, i) => {
     // Two halves move away from each other, more pieces move away from the center.
@@ -314,7 +326,7 @@ function* makePieces(
 /* ---------- Swelling, then bursting ---------- */
 
 /** In fruit units. */
-export function strokeLines(
+function strokeLines(
   c: Context,
   lines: Point[][],
   pens: [color: string, width: number][],
@@ -322,31 +334,16 @@ export function strokeLines(
 ): void {
   c.lineCap = ends;
   c.lineJoin = "round";
+  c.beginPath();
+  for (const line of lines) {
+    c.moveTo(...line[0]);
+    polyline(c, line.slice(1));
+  }
   for (const [color, width] of pens) {
     c.strokeStyle = color;
     c.lineWidth = width;
-    c.beginPath();
-    for (const line of lines) {
-      c.moveTo(...line[0]);
-      polyline(c, line.slice(1));
-    }
     c.stroke();
   }
-}
-
-/** Where a picture is not transparent, on a small grid: this is slow to read, so it is done once for each picture. */
-const masks = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
-const MASK = 150;
-
-function maskOf(picture: HTMLCanvasElement): Uint8ClampedArray {
-  let mask = masks.get(picture);
-  if (!mask) {
-    const c = context2d(makeCanvas(MASK, MASK), { willReadFrequently: true });
-    c.drawImage(picture, 0, 0, MASK, MASK);
-    mask = c.getImageData(0, 0, MASK, MASK).data.filter((_, i) => i % 4 === 3);
-    masks.set(picture, mask);
-  }
-  return mask;
 }
 
 /**
@@ -354,17 +351,17 @@ function maskOf(picture: HTMLCanvasElement): Uint8ClampedArray {
  * drawn: a mask that moves is slow.
  */
 export function drawOpenCuts(kind: Breakable, paths: Point[][]): void {
-  const mask = maskOf(kind.whole);
-  const cell = (v: number) => Math.floor(((v + 150) * MASK) / 300);
+  const copy = smallCopy(kind.whole);
   const visible: Point[][] = [];
   for (const path of paths) {
     let part: Point[] = [];
     for (const point of path) {
-      const [col, row] = [cell(point[0]), cell(point[1])];
-      const isOn = col >= 0 && row >= 0 && col < MASK && row < MASK && mask[row * MASK + col] > 128;
-      if (isOn) part.push(point);
-      if (isOn && part.length === 2) visible.push(part);
-      if (!isOn) part = [];
+      if (!isOn(copy, point)) {
+        part = [];
+        continue;
+      }
+      part.push(point);
+      if (part.length === 2) visible.push(part);
     }
   }
   if (!visible.length) return;
@@ -381,7 +378,7 @@ function drawCuts(
   fruit: Breakable,
   pens: [color: string, width: number][],
 ) {
-  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+  useFruitUnits(c, size);
   strokeLines(c, lines, pens);
   // Keep only what is on the fruit.
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -389,7 +386,7 @@ function drawCuts(
   c.drawImage(fruit.whole, 0, 0, size, size);
 }
 
-export const slitPens = (fruit: Breakable): [string, number][] => [
+const slitPens = (fruit: Breakable): [string, number][] => [
   [fruit.outline, 9.5],
   ["#fffaf0", 7.2],
   [fruit.juice, 4],
@@ -434,8 +431,32 @@ export function crackLines(starts: number[], count: number, length: number): Poi
   });
 }
 
-export function freeSwelling({ stages }: Swelling): void {
+function freeStages({ stages }: Swelling): void {
   for (const stage of stages) Object.values(stage).forEach(freeCanvas);
+}
+
+function freePieces(pieces: Piece[]): void {
+  for (const { image, shared } of pieces) if (!shared) freeCanvas(image);
+}
+
+/** Frees a swelling that will not explode, even if its pictures are not all made. */
+export function dropSwelling(swelling: Swelling): void {
+  swelling.work?.return();
+  swelling.work = null;
+  if (swelling.shared) return;
+  freeStages(swelling);
+  freePieces(swelling.pieces);
+}
+
+/** Stops the explosions, except these ones. */
+export function dropSwellings(isKept: (swelling: Swelling) => boolean = () => false): void {
+  for (const swelling of game.swellings) if (!isKept(swelling)) dropSwelling(swelling);
+  game.swellings = game.swellings.filter(isKept);
+}
+
+export function dropPieces(): void {
+  freePieces(game.pieces);
+  game.pieces = [];
 }
 
 /** How much of the lines shows at each stage. */
@@ -446,16 +467,10 @@ const shownAt = (stage: number, stages: number) => (stage + 1) / stages;
  * are slow to make: `prepareMore` does a little of this work, on each frame.
  */
 export function makeSwelling(
-  kind: Breakable,
-  { x, y }: { x: number; y: number },
-  cause: Swelling["cause"],
-  lines: Point[][],
-  onBurst: Swelling["onBurst"],
+  options: Pick<Swelling, "kind" | "x" | "y" | "cause" | "lines"> & Partial<Swelling>,
 ): Swelling {
   const swelling: Swelling = {
-    kind,
-    cause,
-    giant: null,
+    giant: false,
     drawFace: null,
     duration: SWELL_TIME,
     small: false,
@@ -463,20 +478,15 @@ export function makeSwelling(
     time: 0,
     progress: 0,
     scale: 1,
-    x,
-    y,
     vx: 0,
     vy: 0,
     angle: 0,
-    shakeX: 0,
-    shakeY: 0,
-    radius: kind.radius,
-    lines: cause === "cut" ? lines.map(smoothLine) : lines,
     pieces: [],
     stageCount: 1,
     stages: [],
     work: null,
-    onBurst,
+    onBurst: () => {},
+    ...options,
   };
   swelling.work = prepare(swelling);
   return swelling;
@@ -484,12 +494,14 @@ export function makeSwelling(
 
 function* prepare(swelling: Swelling): Generator<void, void> {
   const { kind, lines, stages } = swelling;
-  maskOf(kind.whole);
+  smallCopy(kind.whole);
   const { labels, regions, extensions } = splitFruit(kind, lines);
   yield;
   const sharp = Math.min(700, kind.whole.width);
   const count = swelling.stageCount;
-  for (let i = 0; i < count; i++) {
+  // Once it bursts, only the pieces are still useful.
+  const isLate = () => swelling.progress >= 1;
+  for (let i = 0; i < count && !isLate(); i++) {
     const shown = shownAt(i, count);
     const visible = lines.map((line) => line.slice(0, Math.max(2, Math.ceil(line.length * shown))));
     if (i === count - 1) visible.push(...extensions);
@@ -506,9 +518,11 @@ function* prepare(swelling: Swelling): Generator<void, void> {
     const stage: Swelling["stages"][number] = { slit: layer(sharp, slitPens(kind)) };
     stages.push(stage);
     yield;
+    if (isLate()) break;
     stage.core = layer(sharp, CORE_PENS);
     yield;
-    stage.halo = layer(count > 1 ? sharp / 2 : sharp, HALO_PENS);
+    if (isLate()) break;
+    stage.halo = layer(sharp / 2, HALO_PENS);
     yield;
   }
   swelling.pieces = yield* makePieces(kind, labels, regions, [...lines, ...extensions]);
@@ -536,11 +550,15 @@ const stageOf = ({ progress, stageCount }: Swelling) =>
 
 /** Several fruits can be cut at once: the work of the others waits for the next frame after this time, in ms. */
 const WORK_TIME = 2;
+/** Each one is the first in turn. */
+let turn = 0;
 
 export function updateSwellings(dt: number): void {
   const start = performance.now();
-  for (const swelling of game.swellings) {
-    prepareMore(swelling);
+  const { swellings } = game;
+  turn++;
+  for (let i = 0; i < swellings.length; i++) {
+    prepareMore(swellings[(turn + i) % swellings.length]);
     if (performance.now() - start > WORK_TIME) break;
   }
   for (const swelling of game.swellings) updateSwelling(swelling, dt);
@@ -549,7 +567,6 @@ export function updateSwellings(dt: number): void {
 
 function updateSwelling(swelling: Swelling, dt: number): void {
   const { S, R } = view;
-  const T = game.time;
   swelling.time += dt;
   const u = clamp(swelling.time / swelling.duration, 0, 1);
   // A flying fruit slows down in the air.
@@ -560,15 +577,13 @@ function updateSwelling(swelling: Swelling, dt: number): void {
   swelling.y += swelling.vy * dt;
   swelling.progress = u;
   swelling.scale = 1 + 0.2 * easeInOut(u) + 0.012 * Math.sin(swelling.time * 15) * u;
-  swelling.shakeX = Math.sin(T * 46) * R * 0.05 * u * u;
-  swelling.shakeY = Math.cos(T * 51) * R * 0.04 * u * u;
   const k = swelling.scale;
   if (u > 0.2 && Math.random() < dt * 34) {
     const line = pick(swelling.lines);
     const shown = shownAt(stageOf(swelling), swelling.stageCount);
     const [px, py] = pick(line.slice(0, Math.ceil(line.length * shown)));
     if (Math.hypot(px, py) < 96) {
-      const unit = (swelling.radius / 100) * k;
+      const unit = (swelling.kind.radius / 100) * k;
       addSprite(
         star(pick(["#f9dd88", "#fffdf3", "#fdeec0"])),
         swelling.x + px * unit,
@@ -587,7 +602,7 @@ function updateSwelling(swelling: Swelling, dt: number): void {
   }
   if (u < 1) return;
   finish(swelling);
-  if (!swelling.shared) freeSwelling(swelling);
+  if (!swelling.shared) freeStages(swelling);
   const cos = Math.cos(swelling.angle);
   const sin = Math.sin(swelling.angle);
   for (const piece of swelling.pieces) {
@@ -623,13 +638,16 @@ export function updatePieces(dt: number): void {
 export function drawSwelling(swelling: Swelling): void {
   const { kind, progress } = swelling;
   const glow = swelling.stages[stageOf(swelling)];
-  const size = swelling.radius * 3;
+  const size = kind.radius * 3;
+  const shake = view.R * progress * progress;
+  const shakeX = Math.sin(game.time * 46) * 0.05 * shake;
+  const shakeY = Math.cos(game.time * 51) * 0.04 * shake;
   const pulse = 0.5 + 0.5 * Math.sin(swelling.time * 11 - 1.2);
   const light = clamp(progress * 2.2, 0, 1);
   const drawLayer = (image?: HTMLCanvasElement) =>
     image && g.drawImage(image, -size / 2, -size / 2, size, size);
   g.save();
-  g.translate(swelling.x + swelling.shakeX, swelling.y + swelling.shakeY);
+  g.translate(swelling.x + shakeX, swelling.y + shakeY);
   g.rotate(swelling.angle);
   g.scale(swelling.scale, swelling.scale);
   drawLayer(kind.whole);

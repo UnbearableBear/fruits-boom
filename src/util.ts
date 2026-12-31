@@ -53,6 +53,17 @@ export function inCircle({ x, y, r }: Circle, px: number, py: number, margin = 1
   return Math.hypot(px - x, py - y) < r * margin;
 }
 
+/** A point of the screen, seen from something that may be turned. In hundredths of its radius. */
+export function toLocal(
+  { x, y, angle, radius }: { x: number; y: number; angle: number; radius: number },
+  px: number,
+  py: number,
+): Point {
+  const cos = (Math.cos(angle) * 100) / radius;
+  const sin = (Math.sin(angle) * 100) / radius;
+  return [(px - x) * cos + (py - y) * sin, (py - y) * cos - (px - x) * sin];
+}
+
 export function makeCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(width));
@@ -147,7 +158,7 @@ export function chordLength(
   return Math.max(0, Math.min(length, t + half) - Math.max(0, t - half));
 }
 
-/** Rounds the corners of a line drawn by a finger, in fruit units. Its ends stay in place. */
+/** Rounds the corners of a line drawn by a finger, in fruit units, and spaces its points evenly. Its ends stay. */
 export function smoothLine(line: Point[]): Point[] {
   const spacing = 3;
   const reach = 3;

@@ -24,6 +24,27 @@ afterAll(async () => {
 /** By default, Playwright checks again on each animation frame, but openGame() stops them. */
 const POLLING = { polling: 100 };
 
+/** Loads the driver in the page, and waits for the game. */
+async function loadDriver(page: Page): Promise<void> {
+  await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
+  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+}
+
+async function waitForSounds(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => window.driver.audioStatus().loaded === window.driver.audioStatus().expected,
+    undefined,
+    POLLING,
+  );
+}
+
+/** The letters of the title, once they have landed. */
+const landedLetters = (page: Page) =>
+  page.evaluate(() => {
+    window.driver.advance(2);
+    return window.driver.titleLetters();
+  });
+
 async function openGame(width: number, height: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = watchErrors(page);
@@ -32,8 +53,7 @@ async function openGame(width: number, height: number): Promise<{ page: Page; er
     window.requestAnimationFrame = () => 0;
   });
   await page.goto(url);
-  await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
-  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+  await loadDriver(page);
   return { page, errors };
 }
 
@@ -43,14 +63,7 @@ describe.concurrent.each([
 ] as const)("in %s", (name, width, height) => {
   it("loads its sounds and counts down before the first fruit", async () => {
     const { page, errors } = await openGame(width, height);
-    await page.waitForFunction(
-      () => {
-        const { loaded, expected } = window.driver.audioStatus();
-        return loaded === expected;
-      },
-      undefined,
-      POLLING,
-    );
+    await waitForSounds(page);
     const status = await page.evaluate(() => {
       window.driver.advance(1);
       window.driver.pressPlay();
@@ -256,8 +269,7 @@ describe.concurrent.each([
     await page.screenshot({ path: `screenshots/settings-${name}.png` });
     // The choice is kept for the next visit.
     await page.reload();
-    await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
-    await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+    await loadDriver(page);
     expect(await page.evaluate(() => window.driver.audioStatus().volume)).toBe(0);
     expect(errors).toEqual([]);
   });
@@ -426,10 +438,7 @@ test("the player can explode or cut the words of the title", async () => {
 
 test("a cut through a word is only over when the finger lifts or leaves it", async () => {
   const { page, errors } = await openGame(390, 844);
-  const [f, , u, , , s] = await page.evaluate(() => {
-    window.driver.advance(2);
-    return window.driver.titleLetters();
-  });
+  const [f, , u, , , s] = await landedLetters(page);
   const cuts = () =>
     page.evaluate(() => {
       window.driver.advance(0.05);
@@ -449,10 +458,7 @@ test("a cut through a word is only over when the finger lifts or leaves it", asy
 
 test("a finger that lifts after the start of a round does not cut the title", async () => {
   const { page, errors } = await openGame(390, 844);
-  const [f, , u] = await page.evaluate(() => {
-    window.driver.advance(2);
-    return window.driver.titleLetters();
-  });
+  const [f, , u] = await landedLetters(page);
   await page.mouse.move(f.x, f.y - f.r * 1.6);
   await page.mouse.down();
   await page.mouse.move(u.x, u.y, { steps: 8 });
@@ -528,11 +534,7 @@ test("no recording is almost silent", async () => {
 
 test("the music plays on the first screen after a touch, and stops when a round starts", async () => {
   const { page, errors } = await openGame(390, 844);
-  await page.waitForFunction(
-    () => window.driver.audioStatus().loaded === window.driver.audioStatus().expected,
-    undefined,
-    POLLING,
-  );
+  await waitForSounds(page);
   // In the sky, away from the buttons.
   await page.mouse.click(40, 60);
   await page.waitForFunction(

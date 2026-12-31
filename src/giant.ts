@@ -3,12 +3,12 @@ import { Button } from "./buttons.ts";
 import {
   CRACK_STAGES,
   crackLines,
-  freeSwelling,
+  drawOpenCuts,
+  dropSwelling,
+  dropSwellings,
   makeSwelling,
   prepareMore,
-  slitPens,
   startSwelling,
-  strokeLines,
 } from "./explosion.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
@@ -16,23 +16,16 @@ import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts
 import { lengthInside, outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
 import { heart, star } from "./sprites.ts";
-import {
-  type GiantFruit,
-  type Piece,
-  type Pointer,
-  type Stroke,
-  type Swelling,
-  game,
-} from "./state.ts";
+import { type GiantFruit, type Pointer, type Stroke, type Swelling, game } from "./state.ts";
 import {
   type Circle,
   type Context,
-  type Point,
   TAU,
   clamp,
   easeOutBack,
   rand,
   smoothLine,
+  toLocal,
 } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
@@ -120,7 +113,7 @@ export function resizeGiant(): void {
     giant.y = giantCenterY();
   }
   // The others are a word of the title or flying fruits: their place and their shape change too much to go on.
-  game.swellings = game.swellings.filter((swelling) => swelling.giant);
+  dropSwellings((swelling) => swelling.giant);
   for (const swelling of game.swellings) {
     swelling.x = view.W / 2;
     swelling.y = giantCenterY();
@@ -141,9 +134,9 @@ export function strokeGiant(
   const { giant } = game;
   if (!giant || giant.time < ENTRANCE_TIME || giant.leaving) return;
   const { radius, juice } = giant.kind;
-  const k = 100 / radius;
-  const from: Point = [(ax - giant.x) * k, (ay - giant.y) * k];
-  const to: Point = [(bx - giant.x) * k, (by - giant.y) * k];
+  const place = { x: giant.x, y: giant.y, angle: 0, radius };
+  const from = toLocal(place, ax, ay);
+  const to = toLocal(place, bx, by);
   pointer.stroke ??= { points: [from], inside: 0 };
   pointer.stroke.points.push(to);
   const inside = lengthInside(giant.kind, from, to);
@@ -160,9 +153,8 @@ export function strokeGiant(
 export function endStroke(pointer: Pointer): void {
   const { giant } = game;
   if (!giant || !pointer.stroke) return;
-  if (pointer.stroke.inside >= MIN_STROKE) {
-    giant.strokes.push(pointer.stroke);
-  }
+  const { points, inside } = pointer.stroke;
+  if (inside >= MIN_STROKE) giant.strokes.push({ points: smoothLine(points), inside });
   pointer.stroke = null;
 }
 
@@ -178,32 +170,35 @@ export function explosionButtonPlace(giant: GiantFruit): Circle {
 let cracks: Swelling | null = null;
 
 function dropCracks(): void {
-  if (cracks) freeSwelling(cracks);
+  if (cracks) dropSwelling(cracks);
   cracks = null;
 }
 
-function explosionOf(giant: GiantFruit, cause: Swelling["cause"], lines: Point[][]): Swelling {
-  const swelling = makeSwelling(giant.kind, giant, cause, lines, ({ pieces }) =>
-    burst(giant, lines, pieces),
-  );
-  return Object.assign(swelling, {
-    giant,
-    drawFace: (progress: number) => drawFace(giant, progress > 0.55 ? "wow" : "laugh"),
-  });
-}
+const explosionOf = (giant: GiantFruit) => ({
+  kind: giant.kind,
+  x: giant.x,
+  y: giant.y,
+  giant: true,
+  drawFace: (progress: number) => drawFace(giant, progress > 0.55 ? "wow" : "laugh"),
+  onBurst: burst,
+});
 
 function cracksOf(giant: GiantFruit): Swelling {
   // The fruit is painted again when the size of the screen changes.
   if (cracks?.kind !== giant.kind) dropCracks();
-  cracks ??= Object.assign(explosionOf(giant, "cracks", crackLines([-24, 24], 5, 165)), {
+  cracks ??= makeSwelling({
+    ...explosionOf(giant),
+    cause: "cracks",
+    lines: crackLines([-24, 24], 5, 165),
     stageCount: CRACK_STAGES,
   });
   return cracks;
 }
 
 function detonate(giant: GiantFruit): void {
-  const strokes = [...giant.strokes, ...activeStrokes().filter((s) => s.inside >= MIN_STROKE)];
-  clearStrokes();
+  // The fingers that are still cutting.
+  for (const pointer of game.pointers.values()) endStroke(pointer);
+  const { strokes } = giant;
   game.giant = null;
   if (!strokes.length) {
     startSwelling(cracksOf(giant));
@@ -212,28 +207,22 @@ function detonate(giant: GiantFruit): void {
   }
   strokes.sort((a, b) => b.inside - a.inside);
   sfx.cut(giant.kind);
-  startSwelling(
-    explosionOf(
-      giant,
-      "cut",
-      strokes.map((s) => s.points),
-    ),
-  );
+  const lines = strokes.map((s) => s.points);
+  startSwelling(makeSwelling({ ...explosionOf(giant), cause: "cut", lines }));
 }
 
 /** Between the explosion and the results, in seconds. */
 const PAUSE_AFTER_BURST = 2;
 
-function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
+function burst({ x, y, kind, lines, pieces }: Swelling): void {
   const { S, R } = view;
-  const { x, y, kind } = giant;
   const count = pieces.length;
   // Time to watch the pieces drift apart before the results.
   game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
   game.sunJoy = 3;
-  for (const line of strokes.slice(0, 8)) {
+  for (const line of lines.slice(0, 8)) {
     for (let i = 0; i < line.length; i += Math.max(1, Math.floor(line.length / 10))) {
       const [px, py] = line[i];
       if (Math.hypot(px, py) >= 100) continue;
@@ -294,23 +283,17 @@ export function drawGiant(): void {
   if (!giant) return;
   const size = giant.kind.radius * 3;
   const active = activeStrokes();
-  const strokes = [...giant.strokes, ...active];
+  const strokes = [
+    ...giant.strokes.map((s) => s.points),
+    ...active.map((s) => smoothLine(s.points)),
+  ];
   const breath = strokes.length ? 0 : 0.018 * Math.sin(game.time * 4);
   g.save();
   g.translate(giant.x, giant.y);
   g.scale(1 + breath, 1 - breath);
   g.drawImage(giant.kind.whole, -size / 2, -size / 2, size, size);
   drawFace(giant, strokes.length ? "laugh" : "smile");
-  if (strokes.length) {
-    // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
-    g.scale(size / 300, size / 300);
-    g.clip(outlinePath(giant.kind));
-    strokeLines(
-      g,
-      strokes.map((s) => smoothLine(s.points)),
-      slitPens(giant.kind),
-    );
-  }
+  drawOpenCuts(giant.kind, strokes);
   g.restore();
 }
 

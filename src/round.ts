@@ -14,6 +14,7 @@ import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
 import { type QueuedFruit, type Wave, cutShare, game } from "./state.ts";
+import { dropPieces, dropSwellings } from "./explosion.ts";
 import { forgetTitle } from "./title.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
@@ -68,6 +69,8 @@ export function startRound(): void {
   setPlaying(true);
   closePanel();
   stopParty();
+  dropSwellings();
+  dropPieces();
   forgetTitle();
   prepareGiant();
   const plan = makePlan();
@@ -85,8 +88,6 @@ export function startRound(): void {
     countdownDigit: 4,
     goFlash: 0,
     giant: null,
-    swellings: [],
-    pieces: [],
     mud: [],
     rockets: [],
     fireworks: [],

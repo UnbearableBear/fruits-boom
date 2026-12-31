@@ -59,6 +59,8 @@ export interface Fruit extends FruitShape, Sprites {
 export interface RottenFruit extends Sprites {
   rotten: true;
   source: Fruit;
+  outline: string;
+  juice: string;
   radius: number;
   scale: number;
   faceY: number;
@@ -596,12 +598,24 @@ export function fruitNamed(name: FruitName): Fruit {
   return fruit;
 }
 
+export const ROTTEN_JUICE = "#6b5a1e";
 const ROTTEN_NAMES: FruitName[] = ["apple", "orange", "banana", "strawberry"];
 
 export const ROTTEN: RottenFruit[] = ROTTEN_NAMES.map((name) => {
   const source = fruitNamed(name);
   const { scale, faceY, faceScale } = source;
-  return { rotten: true, source, scale, faceY, faceScale, radius: 0, whole: blank, inside: blank };
+  return {
+    rotten: true,
+    source,
+    outline: "#5f5c33",
+    juice: ROTTEN_JUICE,
+    scale,
+    faceY,
+    faceScale,
+    radius: 0,
+    whole: blank,
+    inside: blank,
+  };
 });
 
 const MOLD: [x: number, y: number, r: number][] = [

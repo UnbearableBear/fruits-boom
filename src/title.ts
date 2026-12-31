@@ -6,14 +6,14 @@ import {
   crackLines,
   finish,
   drawOpenCuts,
-  freeSwelling,
+  dropSwelling,
   makeSwelling,
   prepareMore,
   startSwelling,
 } from "./explosion.ts";
 import { fruitNamed } from "./fruits.ts";
 import { playButtonPlace } from "./hud.ts";
-import { followCut, openCuts } from "./slicing.ts";
+import { type Segment, endCuts, followCut, isBeingCut, openCuts } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Breakable, type Pointer, type Swelling, game } from "./state.ts";
 import {
@@ -25,6 +25,8 @@ import {
   clamp,
   context2d,
   easeInOut,
+  freeCanvas,
+  inCircle,
   makeCanvas,
   pick,
   rand,
@@ -154,11 +156,15 @@ function letterPlace({ angle, radius }: Letter, place: ReturnType<typeof titlePl
   };
 }
 
-/** The places of the letters on the screen, once they are all there. */
-export function titleLetters(): Circle[] {
-  const place = titlePlace();
-  return place.letters.map((letter) => ({ ...letterPlace(letter, place), r: place.size / 2 }));
+/** The letters of a word on the screen, once they are all there. */
+function wordSpots(word: number, place = titlePlace()): (Circle & { letter: Letter })[] {
+  return place.letters
+    .filter((letter) => letter.word === word)
+    .map((letter) => ({ letter, ...letterPlace(letter, place), r: place.size / 2 }));
 }
+
+/** For the tests. */
+export const titleLetters = (): Circle[] => WORDS.flatMap((_, word) => wordSpots(word));
 
 /** The borders go behind all the letters. */
 function paintLetter(
@@ -271,8 +277,7 @@ let painted: { screen: string; words: PaintedWord[] } | null = null;
 
 function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedWord {
   const { size } = place;
-  const letters = place.letters.filter((letter) => letter.word === word);
-  const spots = letters.map((letter) => letterPlace(letter, place));
+  const spots = wordSpots(word, place);
   const xs = spots.map((spot) => spot.x);
   const ys = spots.map((spot) => spot.y);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -283,13 +288,13 @@ function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedW
   c.scale(image.width / side, image.width / side);
   c.translate(side / 2, side / 2);
   for (const part of ["border", "face"] as const) {
-    letters.forEach((letter, i) => {
+    for (const { letter, ...spot } of spots) {
       c.save();
-      c.translate(spots[i].x - x, spots[i].y - y);
+      c.translate(spot.x - x, spot.y - y);
       c.rotate(letter.angle);
       paintLetter(c, letter, size, part);
       c.restore();
-    });
+    }
   }
   const kind = {
     whole: image,
@@ -298,24 +303,21 @@ function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedW
     juice: JUICES[word],
     radius: side / 3,
   };
-  return { kind, x, y, cracks: makeCracks(kind, { x, y }, word) };
+  return { kind, x, y, cracks: makeCracks({ kind, x, y }, word) };
 }
 
-function makeCracks(kind: Breakable, place: { x: number; y: number }, word: number): Swelling {
+function makeCracks({ kind, x, y }: Omit<PaintedWord, "cracks">, word: number): Swelling {
   const lines = crackLines([-78, -4, 72], 4, 125);
-  const cracks = makeSwelling(kind, place, "cracks", lines, () => burstWord(word));
-  return Object.assign(cracks, { stageCount: CRACK_STAGES });
+  const onBurst = () => burstWord(word);
+  return makeSwelling({ kind, x, y, cause: "cracks", lines, stageCount: CRACK_STAGES, onBurst });
 }
 
 function burstWord(word: number): void {
   const { x, y } = paintedWords()[word];
   game.sunJoy = 2;
   throwStars(x, y, 26, 0, Math.PI);
-  const place = titlePlace();
-  for (const letter of place.letters.filter((l) => l.word === word)) {
-    const spot = letterPlace(letter, place);
+  for (const { letter, ...spot } of wordSpots(word))
     addDrops(spot.x, spot.y, letter.colors[0], 9, 0.6 * view.S);
-  }
 }
 
 function paintedWords(): PaintedWord[] {
@@ -328,9 +330,12 @@ function paintedWords(): PaintedWord[] {
   return painted.words;
 }
 
-/** Frees the explosions, which are large, when they are no longer needed. */
+/** Frees the pictures, which are large, when they are no longer needed. No word may be exploding. */
 export function forgetTitle(): void {
-  for (const { cracks } of painted?.words ?? []) freeSwelling(cracks);
+  for (const { kind, cracks } of painted?.words ?? []) {
+    dropSwelling(cracks);
+    freeCanvas(kind.whole);
+  }
   painted = null;
   endSlash();
 }
@@ -339,51 +344,48 @@ function explodeWord(word: number): void {
   if (!isThere(word)) return;
   const target = paintedWords()[word];
   startSwelling(finish(target.cracks));
-  target.cracks = makeCracks(target.kind, target, word);
+  target.cracks = makeCracks(target, word);
   leave(word, SWELL_TIME + COMEBACK_DELAY);
 }
 
 /** The path is seen from the center of the word. */
 function cutWord(word: number, path: Point[]): void {
   // The finger may lift after the start of a round.
-  if (game.phase !== "home" || !isThere(word)) return;
+  if (!isThere(word)) return;
   const { kind, x, y } = paintedWords()[word];
-  const swelling = makeSwelling(kind, { x, y }, "cut", [path], () => burstWord(word));
+  const onBurst = () => burstWord(word);
   sfx.cut(fruitNamed("apple"));
-  startSwelling(Object.assign(swelling, { duration: CUT_TIME }));
+  startSwelling(
+    makeSwelling({ kind, x, y, cause: "cut", lines: [path], duration: CUT_TIME, onBurst }),
+  );
   leave(word, CUT_TIME + COMEBACK_DELAY);
 }
 
 /** What a tap here does to the title. */
 export function explodeWordAt(x: number, y: number): (() => void) | null {
-  if (game.phase !== "home") return null;
-  const place = titlePlace();
-  const touched = place.letters.find((letter) => {
-    const spot = letterPlace(letter, place);
-    return isThere(letter.word) && Math.hypot(spot.x - x, spot.y - y) < place.size * 0.65;
-  });
-  return touched ? () => explodeWord(touched.word) : null;
+  const touched = WORDS.findIndex(
+    (_, word) => isThere(word) && wordSpots(word).some((spot) => inCircle(spot, x, y, 1.3)),
+  );
+  return touched < 0 ? null : () => explodeWord(touched);
 }
 
 /** Moves a finger from a to b on the first screen: crossing one letter is enough to cut a word. */
-export function sliceTitle(pointer: Pointer, ax: number, ay: number, bx: number, by: number): void {
-  const place = titlePlace();
-  WORDS.forEach((_, word) => {
-    if (!isThere(word)) return;
-    const { kind, x, y } = paintedWords()[word];
-    const circles = place.letters
-      .filter((letter) => letter.word === word)
-      .map((letter) => ({ ...letterPlace(letter, place), r: place.size / 2 }));
-    // A finger may pass a little over or under some letters: the word is curved.
-    const target = { x, y, angle: 0, radius: kind.radius, circles, exit: 1.6 };
-    followCut(
-      pointer,
-      kind,
-      () => target,
-      [ax, ay, bx, by],
-      (path) => cutWord(word, path),
-    );
-  });
+export function sliceTitle(pointer: Pointer, ...segment: Segment): void {
+  WORDS.forEach((_, word) => sliceWord(pointer, word, segment));
+}
+
+function sliceWord(pointer: Pointer, word: number, segment: Segment): void {
+  if (!isThere(word)) return;
+  const { kind, x, y } = paintedWords()[word];
+  // A finger may pass a little over or under some letters: the word is curved.
+  const target = { x, y, angle: 0, radius: kind.radius, circles: wordSpots(word), exit: 1.6 };
+  followCut(
+    pointer,
+    kind,
+    () => target,
+    segment,
+    (path) => cutWord(word, path),
+  );
 }
 
 /** A slash made by the title itself, like the finger of a player. */
@@ -393,14 +395,13 @@ let slash: {
   from: Point;
   to: Point;
   start: number;
-  path: Point[];
 } | null = null;
 const SLASH_ID = -1;
 
 /** It follows the word from its first letter to its last one, a little tilted. */
 function startSlash(word: number): void {
   const place = titlePlace();
-  const spots = place.letters.filter((l) => l.word === word).map((l) => letterPlace(l, place));
+  const spots = wordSpots(word, place);
   const [first, last] = [spots[0], spots[spots.length - 1]];
   const x = (first.x + last.x) / 2;
   const y = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
@@ -421,7 +422,7 @@ function startSlash(word: number): void {
     stroke: null,
   };
   game.pointers.set(SLASH_ID, pointer);
-  slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime, path: [] };
+  slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime };
   sfx.swish();
 }
 
@@ -431,7 +432,7 @@ function endSlash(): void {
   slash = null;
 }
 
-function updateSlash({ pointer, word, from, to, start, path }: NonNullable<typeof slash>): void {
+function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slash>): void {
   // The player was faster, or the size of the screen has changed.
   if (!isThere(word) || !game.pointers.has(SLASH_ID)) {
     endSlash();
@@ -442,14 +443,15 @@ function updateSlash({ pointer, word, from, to, start, path }: NonNullable<typeo
   // A wave, as nobody slashes straight.
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
   const wave = Math.sin(share * TAU) * SLASH_WAVE;
+  const [ax, ay] = [pointer.x, pointer.y];
   pointer.x = from[0] + dx * share - dy * wave;
   pointer.y = from[1] + dy * share + dx * wave;
-  const { x, y, kind } = paintedWords()[word];
-  path.push([((pointer.x - x) * 100) / kind.radius, ((pointer.y - y) * 100) / kind.radius]);
   pointer.trail.push({ x: pointer.x, y: pointer.y, time: game.time });
+  // Only this word: on wide screens, the slash ends over the other one.
+  sliceWord(pointer, word, [ax, ay, pointer.x, pointer.y]);
   if (progress < 1) return;
+  endCuts(pointer);
   endSlash();
-  cutWord(word, path);
 }
 
 function updateShow(): void {
@@ -458,7 +460,7 @@ function updateShow(): void {
   if (next) prepareMore(next.cracks);
   if (slash) updateSlash(slash);
   // The player is cutting.
-  else if (paintedWords().some(({ kind }) => openCuts(kind).length)) return;
+  else if (paintedWords().some(({ kind }) => isBeingCut(kind))) return;
   else if (game.phaseTime < show.time) return;
   else if (show.explodes) explodeWord(show.word);
   else startSlash(show.word);
@@ -492,9 +494,7 @@ export function drawTitle(): void {
   const time = game.phaseTime;
   // A word that is being cut is one still picture.
   const cuts = WORDS.map((_, word) => {
-    if (!isThere(word)) return [];
-    if (slash?.word === word) return [slash.path];
-    return painted ? openCuts(painted.words[word].kind) : [];
+    return painted && isThere(word) ? openCuts(painted.words[word].kind) : [];
   });
   for (const part of ["border", "face"] as const) {
     for (const letter of place.letters) {

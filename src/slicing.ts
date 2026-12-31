@@ -2,7 +2,7 @@ import { sfx } from "./audio.ts";
 import { explodeFruit } from "./pop.ts";
 import { hardness } from "./difficulty.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
-import type { Fruit } from "./fruits.ts";
+import { type Fruit, ROTTEN_JUICE } from "./fruits.ts";
 import { star } from "./sprites.ts";
 import { type Crossing, type Pointer, game } from "./state.ts";
 import {
@@ -10,13 +10,13 @@ import {
   type Point,
   chordLength,
   clamp,
+  inCircle,
   rand,
   segmentDistance,
   smoothLine,
+  toLocal,
 } from "./util.ts";
 import { view } from "./view.ts";
-
-export const ROTTEN_JUICE = "#6b5a1e";
 
 /** Rotten fruit: mud splashes on the screen, then drips away or gets wiped with the finger. */
 export function splashMud(x: number, y: number): void {
@@ -93,7 +93,7 @@ interface Target {
   exit: number;
 }
 
-type Segment = [ax: number, ay: number, bx: number, by: number];
+export type Segment = [ax: number, ay: number, bx: number, by: number];
 
 /** A finger enters a target this far from its circles, in circle radii. */
 const ENTRY = 1.08;
@@ -119,17 +119,8 @@ export function followCut(
     const path: Point[] = [];
     const follow = (px: number, py: number) => {
       const now = target();
-      const cos = (Math.cos(now.angle) * 100) / now.radius;
-      const sin = (Math.sin(now.angle) * 100) / now.radius;
-      const [dx, dy] = [px - now.x, py - now.y];
-      const end: Point = [dx * cos + dy * sin, dy * cos - dx * sin];
-      // Straight from the last point, as seen from the target: its own move and the one of the finger are one move.
-      // The points are close: the cut is only drawn, and only shines, where they are on the fruit.
-      const [x, y] = path[path.length - 1] ?? end;
-      const steps = Math.max(1, Math.ceil(Math.hypot(end[0] - x, end[1] - y) / 4));
-      for (let i = 1; i <= steps; i++)
-        path.push([x + ((end[0] - x) * i) / steps, y + ((end[1] - y) * i) / steps]);
-      return now.circles.some((c) => Math.hypot(c.x - px, c.y - py) < c.r * now.exit);
+      path.push(toLocal(now, px, py));
+      return now.circles.some((c) => inCircle(c, px, py, now.exit));
     };
     follow(ax, ay);
     crossing = {
@@ -150,7 +141,11 @@ export function followCut(
 
 function endCrossing(pointer: Pointer, crossing: Crossing): void {
   pointer.crossings = pointer.crossings.filter((c) => c !== crossing);
-  if (crossing.length >= crossing.needed) crossing.cut(crossing.path);
+  if (crossing.length >= crossing.needed) crossing.cut(smoothLine(crossing.path));
+}
+
+export function isBeingCut(key: object): boolean {
+  return [...game.pointers.values()].some((p) => p.crossings.some((c) => c.target === key));
 }
 
 /** The cuts being made through this target, with the shape that they will have in the end. */

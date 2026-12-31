@@ -98,7 +98,8 @@ export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "
 
 export interface Swelling {
   kind: Breakable;
-  giant: GiantFruit | null;
+  /** The giant fruit: the round waits for its explosion. */
+  giant: boolean;
   /** Cracks from the inside, or cuts made by a finger. */
   cause: "cracks" | "cut";
   /** Only fruits have a face. */
@@ -117,9 +118,6 @@ export interface Swelling {
   vx: number;
   vy: number;
   angle: number;
-  shakeX: number;
-  shakeY: number;
-  radius: number;
   lines: Point[][];
   pieces: Piece[];
   /** The cuts and their light. With several stages, they spread from the start of each line. */

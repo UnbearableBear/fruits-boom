@@ -123,7 +123,7 @@ export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): vo
       trail[i],
       trail[Math.min(last, i + 1)],
     ];
-    const steps = clamp(Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / (view.R * 0.06)), 1, 12);
+    const steps = clamp(Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / (view.R * 0.12)), 1, 6);
     const hue = game.streak >= 5 ? (color + Math.floor(i / 3)) % RAINBOW.length : color;
     for (let n = i === 1 ? 0 : 1; n <= steps; n++) {
       const t = n / steps;
