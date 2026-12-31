@@ -10,7 +10,7 @@ import {
 } from "./difficulty.ts";
 import { addRocket, addSprite } from "./effects.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "./fruits.ts";
-import { launchGiant, updateGiant } from "./giant.ts";
+import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
 import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
@@ -73,6 +73,7 @@ export function startRound(): void {
   setPlaying(true);
   closePanel();
   stopParty();
+  prepareGiant();
   Object.assign(game, {
     phase: "playing",
     phaseTime: 0,

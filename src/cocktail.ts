@@ -208,7 +208,7 @@ function paintCanopy(c: Context): void {
   c.stroke();
 }
 
-/** The parasol stands in the juice, and shows a little through it. Drawn between the two sides of the glass. */
+/** The parasol stands in the juice, which hides the end of its stick. Drawn between the two sides of the glass. */
 function drawParasol(level: number, h: number): void {
   const age = parasolAge();
   if (age <= 0) return;
@@ -223,10 +223,10 @@ function drawParasol(level: number, h: number): void {
   g.translate(x * h, foot * h);
   g.rotate(lean);
   g.fillStyle = WOOD;
-  g.globalAlpha = opacity * 0.35;
-  g.fillRect(-w / 2, -sunk * h, w, sunk * h);
   g.globalAlpha = opacity;
-  g.fillRect(-w / 2, -length * h, w, (length - sunk) * h);
+  // Up to the middle of the canopy, which hides its end.
+  const end = length + PARASOL * 0.3;
+  g.fillRect(-w / 2, -end * h, w, (end - sunk) * h);
   drawStill("parasol", 0, -length * h, h * 0.26, 1, (c) => {
     c.scale(h, h);
     paintCanopy(c);

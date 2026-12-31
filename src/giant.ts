@@ -3,6 +3,7 @@ import { Button } from "./buttons.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
+import { insidePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
 import { heart, juiceSplat, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
@@ -68,13 +69,21 @@ function clearStrokes(): void {
   for (const pointer of game.pointers.values()) pointer.stroke = null;
 }
 
+const nextSource = () => fruitNamed(ORDER[nextGiant % ORDER.length]);
+
+/** Traces the giant fruit of this round during the countdown: it takes a moment on phones. */
+export function prepareGiant(): void {
+  insidePath(nextSource());
+}
+
 export function launchGiant(): void {
-  const source = fruitNamed(ORDER[nextGiant++ % ORDER.length]);
+  const source = nextSource();
+  nextGiant++;
   const kind = enlarge(source);
   game.giant = {
     kind,
     source,
-    isSolid: solidTest(kind),
+    insidePath: insidePath(kind),
     x: view.W / 2,
     y: view.H + kind.radius * 1.6,
     angle: 0,
@@ -110,32 +119,6 @@ function activeStrokes(): Stroke[] {
   return [...game.pointers.values()].flatMap((p) => p.stroke ?? []);
 }
 
-/** Adds the parts of the segment that are on the fruit. A part goes on from the last one if they touch. */
-function addVisible(
-  visible: Point[][],
-  isSolid: GiantFruit["isSolid"],
-  [ax, ay]: Point,
-  [bx, by]: Point,
-): void {
-  const steps = Math.ceil(Math.hypot(bx - ax, by - ay));
-  const last = visible.at(-1)?.at(-1);
-  let part = last && last[0] === ax && last[1] === ay ? visible.at(-1) : undefined;
-  let end: Point | null = null;
-  for (let i = 0; i <= steps; i++) {
-    const point: Point =
-      i === steps ? [bx, by] : [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps];
-    if (isSolid(...point)) {
-      if (!part) visible.push((part = [point]));
-      end = point;
-    } else {
-      if (part && end) part.push(end);
-      part = undefined;
-      end = null;
-    }
-  }
-  if (part && end) part.push(end);
-}
-
 export function strokeGiant(
   pointer: Pointer,
   ax: number,
@@ -147,11 +130,8 @@ export function strokeGiant(
   if (!giant || giant.time < ENTRANCE_TIME || giant.leaving) return;
   const { radius, juice } = giant.kind;
   const k = 100 / radius;
-  const from: Point = [(ax - giant.x) * k, (ay - giant.y) * k];
-  const to: Point = [(bx - giant.x) * k, (by - giant.y) * k];
-  pointer.stroke ??= { points: [from], visible: [], inside: 0 };
-  pointer.stroke.points.push(to);
-  addVisible(pointer.stroke.visible, giant.isSolid, from, to);
+  pointer.stroke ??= { points: [[(ax - giant.x) * k, (ay - giant.y) * k]], inside: 0 };
+  pointer.stroke.points.push([(bx - giant.x) * k, (by - giant.y) * k]);
   const inside = chordLength(giant.x, giant.y, radius, ax, ay, bx, by);
   if (!inside) return;
   pointer.stroke.inside += inside * k;
@@ -252,24 +232,17 @@ function findRegions(c: Context): { labels: Int16Array; regions: Region[] } {
   return { labels, regions: kept };
 }
 
-/** Reads the shape of a fruit once, for `isSolid`. */
-function solidTest(fruit: Fruit): GiantFruit["isSolid"] {
-  const N = GRID;
-  const c = context2d(makeCanvas(N, N), { willReadFrequently: true });
-  c.drawImage(fruit.whole, 0, 0, N, N);
-  const pixels = c.getImageData(0, 0, N, N).data;
-  return (x, y) => {
-    const col = Math.round(((x + 150) * N) / 300);
-    const row = Math.round(((y + 150) * N) / 300);
-    return col >= 0 && row >= 0 && col < N && row < N && pixels[(row * N + col) * 4 + 3] >= SOLID;
-  };
-}
-
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
-function splitFruit({ kind: fruit, isSolid }: GiantFruit, lines: Point[][]) {
+function splitFruit(fruit: Fruit, lines: Point[][]) {
   const N = GRID;
   const c = context2d(makeCanvas(N, N), { willReadFrequently: true });
   c.drawImage(fruit.inside, 0, 0, N, N);
+  const original = c.getImageData(0, 0, N, N).data;
+  const isInside = (x: number, y: number) => {
+    const col = Math.round(((x + 150) * N) / 300);
+    const row = Math.round(((y + 150) * N) / 300);
+    return col >= 0 && row >= 0 && col < N && row < N && original[(row * N + col) * 4 + 3] >= SOLID;
+  };
 
   c.globalCompositeOperation = "destination-out";
   c.setTransform(N / 300, 0, 0, N / 300, N / 2, N / 2);
@@ -284,7 +257,7 @@ function splitFruit({ kind: fruit, isSolid }: GiantFruit, lines: Point[][]) {
     const ux = (end[0] - previous[0]) / length;
     const uy = (end[1] - previous[1]) / length;
     for (let d = 0; d <= reach; d += 1.5) {
-      if (isSolid(end[0] + ux * d, end[1] + uy * d)) continue;
+      if (isInside(end[0] + ux * d, end[1] + uy * d)) continue;
       if (d === 0) return;
       const target: Point = [end[0] + ux * (d + 6), end[1] + uy * (d + 6)];
       extensions.push([end, target]);
@@ -422,13 +395,8 @@ function makePieces(giant: GiantFruit, labels: Int16Array, regions: Region[]): P
 /* ---------- Swelling, then bursting ---------- */
 
 /** In fruit units. */
-function strokeLines(
-  c: Context,
-  lines: Point[][],
-  pens: [color: string, width: number][],
-  cap: CanvasLineCap = "round",
-): void {
-  c.lineCap = cap;
+function strokeLines(c: Context, lines: Point[][], pens: [color: string, width: number][]): void {
+  c.lineCap = "round";
   c.lineJoin = "round";
   for (const [color, width] of pens) {
     c.strokeStyle = color;
@@ -446,15 +414,18 @@ function drawCuts(
   c: Context,
   size: number,
   lines: Point[][],
-  fruit: Fruit,
+  { kind, insidePath: inside }: GiantFruit,
   pens: [color: string, width: number][],
+  overBorder: boolean,
 ) {
   c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+  if (!overBorder) c.clip(inside);
   strokeLines(c, lines, pens);
+  if (!overBorder) return;
   // Keep only what is on the fruit.
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "destination-in";
-  c.drawImage(fruit.whole, 0, 0, size, size);
+  c.drawImage(kind.whole, 0, 0, size, size);
 }
 
 const slitPens = (fruit: Fruit): [string, number][] => [
@@ -472,12 +443,12 @@ const CORE_PENS: [string, number][] = [
 ];
 
 function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
-  const { labels, regions, extensions } = splitFruit(giant, strokes);
+  const { labels, regions, extensions } = splitFruit(giant.kind, strokes);
   const pieces = makePieces(giant, labels, regions);
   const lines = [...strokes, ...extensions];
-  const layer = (pens: [string, number][]) => {
+  const layer = (pens: [string, number][], overBorder = false) => {
     const canvas = makeCanvas(700, 700);
-    drawCuts(context2d(canvas), 700, lines, giant.kind, pens);
+    drawCuts(context2d(canvas), 700, lines, giant, pens, overBorder);
     return canvas;
   };
   game.giant = null;
@@ -493,7 +464,11 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
     radius: giant.kind.radius,
     lines,
     pieces,
-    glow: { slit: layer(slitPens(giant.kind)), halo: layer(HALO_PENS), core: layer(CORE_PENS) },
+    glow: {
+      slit: layer(slitPens(giant.kind)),
+      halo: layer(HALO_PENS, true),
+      core: layer(CORE_PENS),
+    },
     onBurst: () => burst(giant, strokes, pieces),
   };
   sfx.swell();
@@ -644,11 +619,11 @@ export function drawGiant(): void {
   if (strokes.length) {
     // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
     g.scale(size / 300, size / 300);
+    g.clip(giant.insidePath);
     strokeLines(
       g,
-      strokes.flatMap((s) => s.visible),
+      strokes.map((s) => s.points),
       slitPens(giant.kind),
-      "butt",
     );
   }
   g.restore();

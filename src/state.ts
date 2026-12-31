@@ -40,8 +40,6 @@ export interface FruitHalf {
 /** A finger stroke on the giant fruit, in fruit units. `inside` is its length within the fruit. */
 export interface Stroke {
   points: Point[];
-  /** The parts of it that are on the fruit. */
-  visible: Point[][];
   inside: number;
 }
 
@@ -61,8 +59,8 @@ export interface GiantFruit {
   /** The source fruit, re-rendered at giant size. */
   kind: Fruit;
   source: Fruit;
-  /** Is this point on the fruit, leaves included? In fruit units. */
-  isSolid: (x: number, y: number) => boolean;
+  /** Where cuts are drawn: the fruit and its leaves, without the border. */
+  insidePath: Path2D;
   x: number;
   y: number;
   angle: number;
