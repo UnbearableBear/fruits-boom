@@ -1,12 +1,13 @@
-import "./style.css";
-import { pauseAudio, startAudio } from "./audio.ts";
-import { listenToMouse, updateCursor } from "./cursor.ts";
-import { cancelPointers, listenToPointers } from "./input.ts";
-import { draw, resize, step } from "./loop.ts";
-import { initPlatform } from "./platform.ts";
-import { initClouds } from "./scenery.ts";
-import { buildEffectSprites } from "./sprites.ts";
-import { view } from "./view.ts";
+import "./assets/style.css";
+import { pauseAudio, startAudio } from "./engine/audio.ts";
+import { listenToMouse, updateCursor } from "./app/cursor.ts";
+import { cancelPointers, listenToPointers } from "./app/input.ts";
+import { draw, resize, step } from "./app/loop.ts";
+import { initPlatform } from "./engine/platform.ts";
+import { initClouds } from "./features/scenery/clouds.ts";
+import { buildMud } from "./features/round/mud.ts";
+import { buildStickers } from "./world/stickers.ts";
+import { view } from "./engine/view.ts";
 
 /**
  * A rotation sends many resize events. Everything is repainted once, after the last one: repainting for each fills
@@ -31,7 +32,8 @@ function frame(now: number): void {
 // The numbers are drawn on the canvas, so the font has to be there first.
 await document.fonts.load("40px Lilita").catch(() => []);
 resize();
-buildEffectSprites();
+buildStickers();
+buildMud();
 initClouds();
 startAudio();
 listenToPointers();

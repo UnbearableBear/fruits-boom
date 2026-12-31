@@ -606,12 +606,12 @@ test("a mouse shows a hand over the words of the title", async () => {
 
 test("no recording is almost silent", async () => {
   const { page } = await openGame(390, 844);
-  const names = readdirSync("src/sounds");
+  const names = readdirSync("src/assets/sounds");
   const quiet = await page.evaluate(async (names) => {
     const audio = new OfflineAudioContext(1, 1, 44100);
     const peaks = await Promise.all(
       names.map(async (name) => {
-        const response = await fetch(`/src/sounds/${name}`);
+        const response = await fetch(`/src/assets/sounds/${name}`);
         const samples = (await audio.decodeAudioData(await response.arrayBuffer())).getChannelData(
           0,
         );

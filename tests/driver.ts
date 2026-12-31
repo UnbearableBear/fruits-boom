@@ -1,18 +1,20 @@
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
-import { audioStatus, sfx } from "../src/audio.ts";
-import { hasParasol, juiceLevel } from "../src/cocktail.ts";
-import { updateCursor } from "../src/cursor.ts";
-import { difficulty } from "../src/difficulty.ts";
-import { type AnyFruit, type FruitName, ROTTEN, fruitNamed } from "../src/fruits.ts";
-import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
-import { playButtonPlace } from "../src/hud.ts";
-import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/input.ts";
-import { draw, step } from "../src/loop.ts";
-import { startRound } from "../src/round.ts";
-import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
-import { type FlyingFruit, game } from "../src/state.ts";
-import { titleLetters } from "../src/title.ts";
-import { canvas, view } from "../src/view.ts";
+import { audioStatus } from "../src/engine/audio.ts";
+import { isMusicOn, sfx } from "../src/world/sounds.ts";
+import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
+import { updateCursor } from "../src/app/cursor.ts";
+import { difficulty } from "../src/world/difficulty.ts";
+import { type AnyFruit, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
+import type { FruitName } from "../src/world/fruits/shapes.ts";
+import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
+import { playButtonPlace, startGame } from "../src/app/play-button.ts";
+import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/app/input.ts";
+import { draw, step } from "../src/app/loop.ts";
+import { panelPlaces, settingsIcon } from "../src/features/settings/layout.ts";
+import { isPanelOpen } from "../src/features/settings/panel.ts";
+import { type FlyingFruit, game } from "../src/world/state.ts";
+import { titleLetters } from "../src/features/title/letters.ts";
+import { canvas, view } from "../src/engine/view.ts";
 
 function advance(seconds: number): void {
   for (let i = 0; i < seconds * 60; i++) step(1 / 60);
@@ -60,14 +62,14 @@ export const driver = {
   swishes: () => swishes,
   /** One fruit alone, that keeps this speed. Returns its place. */
   flyFruit(y: number, vy: number) {
-    startRound();
+    startGame();
     Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
     const fruit = { ...stillFruit(fruitNamed("orange"), view.W / 2, y), vy };
     game.fruits = [fruit];
     return { x: fruit.x, y, r: fruit.kind.radius };
   },
   advance,
-  audioStatus,
+  audioStatus: () => ({ ...audioStatus(), music: isMusicOn() }),
   status: () => ({
     phase: game.phase,
     countdown: game.countdown,
@@ -105,7 +107,7 @@ export const driver = {
   stroke,
   /** Shows the results of a round where this share of the fruits was cut. */
   showResults(score: number, total: number) {
-    startRound();
+    startGame();
     Object.assign(game, { score, total, countdown: 0, plan: [], fruits: [] });
     advance(0.05);
   },
@@ -116,7 +118,7 @@ export const driver = {
   },
   /** Brings a giant fruit and slashes it. Coordinates are relative to its radius. */
   slashGiant(lines: [number, number, number, number][]) {
-    startRound();
+    startGame();
     Object.assign(game, {
       countdown: 0,
       fruits: [],
@@ -132,7 +134,7 @@ export const driver = {
   },
   /** Touches still fruits, one finger tap each, side by side. */
   tapFruits(names: (FruitName | "rotten")[]) {
-    startRound();
+    startGame();
     Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
     game.fruits = names.map((name, i) =>
       stillFruit(
@@ -178,7 +180,7 @@ export const driver = {
     return { cut: lines[0], pieces: game.pieces.length };
   },
   startRound() {
-    startRound();
+    startGame();
     Object.assign(game, { countdown: 0, goFlash: 0 });
   },
   pressExplosion() {
@@ -190,7 +192,7 @@ export const driver = {
   playRound(level: number, reaction: number) {
     difficulty.level = level;
     game.fruits = [];
-    startRound();
+    startGame();
     let steps = 0;
     let burstStep = 0;
     while (game.phase === "playing" && steps++ < 12000) {

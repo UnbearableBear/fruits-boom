@@ -1,0 +1,116 @@
+import { g } from "../../engine/view.ts";
+import { type Context, polyline } from "../../lib/canvas.ts";
+import { type Point } from "../../lib/geometry.ts";
+import { TAU, pick, rand } from "../../lib/math.ts";
+import { isOn, smallCopy, useFruitUnits } from "./grid.ts";
+import { type Breakable } from "../state.ts";
+
+/* The lines along which things break: the cuts made by a finger, and the cracks. */
+
+/** In fruit units. */
+export function strokeLines(
+  c: Context,
+  lines: Point[][],
+  pens: [color: string, width: number][],
+  ends: CanvasLineCap = "round",
+): void {
+  c.lineCap = ends;
+  c.lineJoin = "round";
+  c.beginPath();
+  for (const line of lines) {
+    c.moveTo(...line[0]);
+    polyline(c, line.slice(1));
+  }
+  for (const [color, width] of pens) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+}
+
+/**
+ * Draws cuts while the finger makes them, straight on the screen, around 0,0. Only the parts that are on the fruit are
+ * drawn: a mask that moves is slow.
+ */
+export function drawOpenCuts(kind: Breakable, paths: Point[][]): void {
+  const copy = smallCopy(kind.whole);
+  const visible: Point[][] = [];
+  for (const path of paths) {
+    let part: Point[] = [];
+    for (const point of path) {
+      if (!isOn(copy, point)) {
+        part = [];
+        continue;
+      }
+      part.push(point);
+      if (part.length === 2) visible.push(part);
+    }
+  }
+  if (!visible.length) return;
+  g.save();
+  g.scale(kind.radius / 100, kind.radius / 100);
+  strokeLines(g, visible, slitPens(kind), "butt");
+  g.restore();
+}
+
+export function drawCuts(
+  c: Context,
+  size: number,
+  lines: Point[][],
+  fruit: Breakable,
+  pens: [color: string, width: number][],
+) {
+  useFruitUnits(c, size);
+  strokeLines(c, lines, pens);
+  // Keep only what is on the fruit.
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = "destination-in";
+  c.drawImage(fruit.whole, 0, 0, size, size);
+}
+
+export const slitPens = (fruit: Breakable): [string, number][] => [
+  [fruit.outline, 9.5],
+  ["#fffaf0", 7.2],
+  [fruit.juice, 4],
+];
+export const HALO_PENS = [42, 38, 34, 31, 28, 25, 22, 19, 16, 13, 11].map(
+  (width, i): [string, number] => [
+    `rgba(255,${226 + i},${130 + i * 4},${(0.05 + i * 0.012).toFixed(3)})`,
+    width,
+  ],
+);
+export const CORE_PENS: [string, number][] = [
+  ["#ffe9a0", 8.4],
+  ["#fffdf0", 5],
+];
+
+/** Cracks spread in this many snaps. */
+export const CRACK_STAGES = 5;
+
+/**
+ * Jagged cracks that start inside a picture and run to its edges, each point in order. `count` of them, of this
+ * length, start around each place, given from left to right. The picture is 300 wide.
+ */
+export function crackLines(starts: number[], count: number, length: number): Point[][] {
+  return starts.flatMap((from) => {
+    const start: Point = [from + rand(-12, 12), rand(-14, 14)];
+    const turn = rand(0, TAU);
+    return Array.from({ length: count }, (_, i) => {
+      const angle = turn + ((i + rand(-0.25, 0.25)) * TAU) / count;
+      const line = [start];
+      let side = pick([-1, 1]);
+      let [x, y] = start;
+      for (let done = 0; done < length;) {
+        const stride = rand(7, 19);
+        // Mostly zigzags.
+        const direction = angle + side * rand(0.25, 0.95);
+        if (Math.random() < 0.8) side = -side;
+        x += Math.cos(direction) * stride;
+        y += Math.sin(direction) * stride;
+        done += stride;
+        line.push([x, y]);
+      }
+      return line;
+    });
+  });
+}
