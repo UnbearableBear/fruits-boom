@@ -1,3 +1,4 @@
+import { keepMusicOn, sfx } from "./audio.ts";
 import { addDrops, addSprite } from "./effects.ts";
 import { CRACK_STAGES, SWELL_TIME, crackLines, finish, prepareSwelling } from "./giant.ts";
 import { playButtonPlace } from "./hud.ts";
@@ -227,8 +228,7 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
 }
 
 /**
- * "BOOM" cracks from the inside, then explodes like a giant fruit. Silent: browsers refuse sounds before the first
- * tap.
+ * "BOOM" cracks from the inside, then explodes like a giant fruit.
  */
 function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void, Swelling> {
   const { size } = place;
@@ -261,6 +261,7 @@ function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void,
   };
   return prepareSwelling(kind, { x, y }, crackLines([-78, -4, 72], 4, 125), CRACK_STAGES, () => {
     freeCanvas(image);
+    sfx.titleExplodes();
     game.shake = 0.16;
     game.sunJoy = 2;
     throwStars(x, y, 26, 0, Math.PI);
@@ -283,6 +284,7 @@ function updateExplosion(time: number, dt: number): void {
   if (explodes) {
     game.swelling = preparation.ready ?? finish(preparation.work);
     preparation = null;
+    sfx.titleSwells();
   } else if (!preparation.ready) {
     const { done, value } = preparation.work.next();
     if (done) preparation.ready = value;
@@ -292,6 +294,7 @@ function updateExplosion(time: number, dt: number): void {
 /** Stars and hearts fly out as each letter lands, and now and then as it jumps. */
 export function updateTitle(dt: number): void {
   if (game.phase !== "home") return;
+  keepMusicOn();
   const place = titlePlace();
   const now = game.phaseTime;
   const before = now - dt;

@@ -114,16 +114,6 @@ export interface Swelling {
   onBurst: () => void;
 }
 
-export interface Splat {
-  image: HTMLCanvasElement;
-  x: number;
-  y: number;
-  angle: number;
-  size: number;
-  life: number;
-  time: number;
-}
-
 export interface Mud {
   sprite: number;
   x: number;
@@ -210,7 +200,6 @@ export const game = {
   giant: null as GiantFruit | null,
   swelling: null as Swelling | null,
   pieces: [] as Piece[],
-  splats: [] as Splat[],
   mud: [] as Mud[],
   particles: [] as Particle[],
   rockets: [] as Rocket[],

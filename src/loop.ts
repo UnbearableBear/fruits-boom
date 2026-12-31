@@ -75,12 +75,11 @@ function updateFruits(dt: number): void {
 }
 
 function updateStains(dt: number): void {
-  for (const stain of [...game.mud, ...game.splats]) {
+  for (const stain of game.mud) {
     stain.time += dt;
     if (stain.time > 0) stain.life -= dt;
   }
   game.mud = game.mud.filter((m) => m.life > 0);
-  game.splats = game.splats.filter((s) => s.life > 0);
 }
 
 /** Advances the game by `dt` seconds. */
@@ -104,19 +103,6 @@ export function step(dt: number): void {
   updateParticles(dt);
   updateStains(dt);
   updateFireworks(dt);
-}
-
-function drawSplats(): void {
-  for (const splat of game.splats) {
-    if (splat.time < 0) continue;
-    const size = splat.size * Math.min(1, 0.4 + splat.time * 7);
-    g.save();
-    g.globalAlpha = 0.75 * clamp(splat.life / 1.4, 0, 1);
-    g.translate(splat.x, splat.y + Math.max(0, splat.time - 0.4) * view.H * 0.025);
-    g.rotate(splat.angle);
-    g.drawImage(splat.image, -size / 2, -size / 2, size, size);
-    g.restore();
-  }
 }
 
 /** Its side of the cut fruit, painted once: a tilted mask on every frame is slow. */
@@ -193,7 +179,6 @@ export function draw(): void {
   // Fireworks stay behind the landscape.
   drawFireworks();
   drawGround();
-  drawSplats();
   game.halves.forEach(drawHalf);
   // Rotten fruits go in front.
   game.fruits.sort((a, b) => Number(a.kind.rotten) - Number(b.kind.rotten));
@@ -234,16 +219,8 @@ export function resize(): void {
     queued.height *= ky;
     queued.vx *= kx;
   }
-  const { fruits, halves, particles, splats, mud, fireworks, pieces } = game;
-  for (const thing of [
-    ...fruits,
-    ...halves,
-    ...particles,
-    ...splats,
-    ...mud,
-    ...fireworks,
-    ...pieces,
-  ]) {
+  const { fruits, halves, particles, mud, fireworks, pieces } = game;
+  for (const thing of [...fruits, ...halves, ...particles, ...mud, ...fireworks, ...pieces]) {
     thing.x *= kx;
     thing.y *= ky;
   }

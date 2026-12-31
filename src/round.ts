@@ -87,7 +87,6 @@ export function startRound(): void {
     giant: null,
     swelling: null,
     pieces: [],
-    splats: [],
     mud: [],
     rockets: [],
     fireworks: [],

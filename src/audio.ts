@@ -71,10 +71,17 @@ export function pauseAudio(paused: boolean): void {
   else void context?.resume();
 }
 
+/**
+ * Is sound allowed yet? Before the first touch, sounds would wait and then all play at once. A button may still play
+ * its own sound: its touch is what allows it.
+ */
+const isAllowed = () => context?.state === "running";
+
 /** For the tests. */
 export function audioStatus() {
   return {
     state: context?.state,
+    music: party.length > 0,
     volume: output?.gain.value,
     loaded: buffers.size,
     expected: Object.keys(files).length,
@@ -115,7 +122,7 @@ function fadeIn(name: string, delay: number, fade: number, volume: number): Voic
   return voice;
 }
 
-/** The music and the cheering of the final party. */
+/** The music of the first screen, or the music and the cheering of the final party. */
 let party: Voice[] = [];
 
 export function stopParty(): void {
@@ -129,6 +136,17 @@ export function stopParty(): void {
     }
   }
   party = [];
+}
+
+/** Plays the music of the first screen, again and again, as soon as sound is allowed. */
+export function keepMusicOn(): void {
+  if (party.length || !isAllowed()) return;
+  const voice = fadeIn("finale", 0, 1.5, 0.5);
+  if (!voice) return;
+  party = [voice];
+  voice.source.onended = () => {
+    party = party.filter((other) => other !== voice);
+  };
 }
 
 const CHOP = ["chop1", "chop2", "chop3"];
@@ -208,6 +226,18 @@ export const sfx = {
       play(CRUNCH, 0.05 + i * 0.07, rand(0.7, 1.1), 0.22);
       play(PULP, 0.3 + i * 0.12, rand(0.7, 1), 0.18);
     }
+  },
+  titleSwells: () => {
+    if (isAllowed()) sfx.swell();
+  },
+  /** The word "BOOM": a deep blow, then debris. */
+  titleExplodes: () => {
+    if (!isAllowed()) return;
+    play("drum", 0, 0.5, 0.9);
+    play("thud", 0, 0.55, 0.9);
+    play("tear", 0.02, 0.6, 0.4);
+    play("melon", 0.02, 0.6, 0.5);
+    for (let i = 0; i < 6; i++) play(CRUNCH, 0.08 + i * 0.08, rand(0.6, 0.9), 0.2);
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);

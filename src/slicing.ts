@@ -2,10 +2,10 @@ import { sfx } from "./audio.ts";
 import { hardness } from "./difficulty.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import type { Fruit } from "./fruits.ts";
-import { juiceSplat, star } from "./sprites.ts";
+import { star } from "./sprites.ts";
 import { type FlyingFruit, type Pointer, game } from "./state.ts";
 import { cutSilhouette } from "./silhouette.ts";
-import { type Circle, type Point, TAU, chordLength, clamp, rand, segmentDistance } from "./util.ts";
+import { type Circle, type Point, chordLength, clamp, rand, segmentDistance } from "./util.ts";
 import { view } from "./view.ts";
 
 type Sliceable = Pick<FlyingFruit, "kind" | "x" | "y" | "vx" | "angle">;
@@ -93,16 +93,6 @@ export function burstFruit(
       spin: rand(-5, 5),
     });
   }
-  if (game.splats.length > 4) game.splats.shift();
-  game.splats.push({
-    image: juiceSplat(kind.name),
-    x,
-    y,
-    angle: rand(0, TAU),
-    size: kind.radius * 2.4,
-    life: 2,
-    time: 0,
-  });
   sfx.cut(kind);
 }
 

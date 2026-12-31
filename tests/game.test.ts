@@ -414,6 +414,33 @@ test("BOOM explodes again and again in the title", async () => {
   expect([...errors, ...other.errors]).toEqual([]);
 });
 
+test("the music plays on the first screen after a touch, and stops when a round starts", async () => {
+  const { page, errors } = await openGame(390, 844);
+  await page.waitForFunction(
+    () => window.driver.audioStatus().loaded === window.driver.audioStatus().expected,
+    undefined,
+    POLLING,
+  );
+  // In the sky, away from the buttons.
+  await page.mouse.click(40, 60);
+  await page.waitForFunction(
+    () => {
+      window.driver.advance(0.05);
+      const { state, music } = window.driver.audioStatus();
+      return state === "running" && music;
+    },
+    undefined,
+    POLLING,
+  );
+  const status = await page.evaluate(() => {
+    window.driver.pressPlay();
+    window.driver.advance(0.3);
+    return { ...window.driver.status(), ...window.driver.audioStatus() };
+  });
+  expect(status).toMatchObject({ phase: "playing", music: false });
+  expect(errors).toEqual([]);
+});
+
 test("the title stays in proportion with the play button on any screen", async () => {
   const sizes = [[360, 800], [768, 1024], [800, 820], [1024, 768], [1280, 800], [1920, 1080], [1400, 600]]; // prettier-ignore
   await Promise.all(

@@ -1,4 +1,3 @@
-import { FRUITS, type FruitName } from "./fruits.ts";
 import {
   type Context,
   RAINBOW,
@@ -19,7 +18,6 @@ export const CONFETTI_COLORS = [...RAINBOW, "#fffdf3", "#f5b3cf", "#fdeec0"];
 
 const stars = new Map<string, Sprite>();
 const hearts = new Map<string, Sprite>();
-const juiceSplats = new Map<FruitName, Sprite[]>();
 export const mudSprites: Sprite[] = [];
 
 /** Sprites painted when first needed, at the current screen size. */
@@ -87,7 +85,6 @@ function required<K, V>(map: Map<K, V>, key: K): V {
 
 export const star = (color: string = pick(CONFETTI_COLORS)): Sprite => required(stars, color);
 export const heart = (): Sprite => required(hearts, pick(CONFETTI_COLORS));
-export const juiceSplat = (name: FruitName): Sprite => pick(required(juiceSplats, name));
 
 function makeStar(color: string): Sprite {
   const sprite = makeCanvas(48, 48);
@@ -123,28 +120,6 @@ function makeHeart(color: string): Sprite {
   c.lineWidth = 3;
   c.strokeStyle = "rgba(255,255,255,.9)";
   c.stroke();
-  return sprite;
-}
-
-function makeJuiceSplat(color: string): Sprite {
-  const sprite = makeCanvas(256, 256);
-  const c = context2d(sprite);
-  c.translate(128, 128);
-  fillEllipse(c, color, 0, 0, 44, 40);
-  for (let i = 0; i < 13; i++) {
-    const angle = (i * TAU) / 13 + rand(-0.2, 0.2);
-    const length = rand(48, 104);
-    const width = rand(6, 15);
-    c.save();
-    c.rotate(angle);
-    c.beginPath();
-    c.moveTo(20, -width);
-    c.quadraticCurveTo(length * 0.6, -width * 0.3, length, -width * 0.5);
-    c.arc(length, 0, width * 0.7, -Math.PI / 2, Math.PI / 2);
-    c.quadraticCurveTo(length * 0.6, width * 0.3, 20, width);
-    c.fill();
-    c.restore();
-  }
   return sprite;
 }
 
@@ -193,7 +168,5 @@ export function buildEffectSprites(): void {
     stars.set(color, makeStar(color));
     hearts.set(color, makeHeart(color));
   }
-  for (const fruit of FRUITS)
-    juiceSplats.set(fruit.name, [makeJuiceSplat(fruit.juice), makeJuiceSplat(fruit.juice)]);
   mudSprites.splice(0, mudSprites.length, makeMud(), makeMud());
 }
