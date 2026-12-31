@@ -13,6 +13,8 @@ const buffers = new Map<string, AudioBuffer>();
 
 let context: AudioContext | null = null;
 let output: GainNode | null = null;
+/** Most sounds go through it: it makes them softer. */
+let softener: BiquadFilterNode | null = null;
 const VOLUME = 0.8;
 let soundOn = readNumber("sound") !== 0;
 
@@ -55,14 +57,14 @@ export function startAudio(): void {
   }
   output = context.createGain();
   output.gain.value = soundOn ? VOLUME : 0;
-  const softener = context.createBiquadFilter();
+  softener = context.createBiquadFilter();
   softener.type = "lowpass";
   softener.frequency.value = 4200;
   softener.Q.value = 0.3;
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -12;
   compressor.ratio.value = 6;
-  output.connect(softener).connect(compressor).connect(context.destination);
+  softener.connect(output).connect(compressor).connect(context.destination);
   for (const [path, url] of Object.entries(files)) void loadSound(context, path, url);
 }
 
@@ -93,18 +95,25 @@ export function play(
   delay: number,
   rate: number,
   volume: number,
+  { sharp = false, from = 0 } = {},
 ): Voice | null {
   const name = Array.isArray(names) ? pick(names) : names;
   const buffer = buffers.get(name);
-  if (!context || !output || !buffer) return null;
+  if (!context || !output || !softener || !buffer) return null;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   gain.gain.value = volume;
-  source.connect(gain).connect(output);
-  source.start(context.currentTime + delay);
+  source.connect(gain).connect(sharp ? output : softener);
+  source.start(context.currentTime + delay, from);
   return { source, gain };
+}
+
+/** The bang of a firework, close and dry: without its first silence, and with its echo cut short. */
+function bang(delay: number, rate: number, volume: number): void {
+  const voice = play("boom", delay, rate, volume, { sharp: true, from: 0.045 });
+  if (context) voice?.gain.gain.setTargetAtTime(0, context.currentTime + delay + 0.1, 0.13);
 }
 
 /** Plays a sound after a delay, with a fade-in. */
@@ -230,14 +239,13 @@ export const sfx = {
   titleSwells: () => {
     if (isAllowed()) sfx.swell();
   },
-  /** The word "BOOM": a deep blow, then debris. */
+  /** The word "BOOM": a crack and a deeper bang at the same instant, then debris. */
   titleExplodes: () => {
     if (!isAllowed()) return;
-    play("drum", 0, 0.5, 0.9);
-    play("thud", 0, 0.55, 0.9);
-    play("tear", 0.02, 0.6, 0.4);
-    play("melon", 0.02, 0.6, 0.5);
-    for (let i = 0; i < 6; i++) play(CRUNCH, 0.08 + i * 0.08, rand(0.6, 0.9), 0.2);
+    bang(0.013, 1, 1.7);
+    bang(0, 0.7, 1.5);
+    for (let i = 0; i < 5; i++)
+      play(CRUNCH, 0.09 + i * 0.055, rand(0.9, 1.1), 0.3, { sharp: true });
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);
