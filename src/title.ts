@@ -63,8 +63,8 @@ const COMEBACK_DELAY = 0.75;
 /** The two halves of a word are out of sight, or almost. */
 const FALL_TIME = 0.9;
 /** The slash that cuts a word by itself is slow, so that children can follow it. */
-const SLASH_TIME = 1;
-const SLASH_TRAIL_TIME = 0.6;
+const SLASH_TIME = 0.7;
+const SLASH_TRAIL_TIME = 0.45;
 /** Then there is another show, after this pause. */
 const SHOW_PAUSE = 5;
 
