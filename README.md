@@ -27,6 +27,8 @@ npm run dev
 
 `npm run build` produces a static site: put the contents of `dist/` on any web host, in any folder. HTTPS is required to install the game and to play offline.
 
+The official version is on Cloudflare Workers, at [fruits-boom.com](https://fruits-boom.com). GitHub Actions puts each change of `main` online once the tests pass (`.github/workflows/ci.yml`). To host your own copy the same way, change the domain in `wrangler.jsonc` and add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets to your repository.
+
 ## For parents
 
 - Add the game to the home screen, then start it from there to play in full screen.

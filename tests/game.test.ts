@@ -20,6 +20,9 @@ afterAll(async () => {
   await server?.close();
 });
 
+/** By default, Playwright checks again on each animation frame, but openGame() stops them. */
+const POLLING = { polling: 100 };
+
 async function openGame(width: number, height: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = watchErrors(page);
@@ -29,7 +32,7 @@ async function openGame(width: number, height: number): Promise<{ page: Page; er
   });
   await page.goto(url);
   await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
-  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0);
+  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
   return { page, errors };
 }
 
@@ -39,10 +42,14 @@ describe.concurrent.each([
 ] as const)("in %s", (name, width, height) => {
   it("loads its sounds and counts down before the first fruit", async () => {
     const { page, errors } = await openGame(width, height);
-    await page.waitForFunction(() => {
-      const { loaded, expected } = window.driver.audioStatus();
-      return loaded === expected;
-    });
+    await page.waitForFunction(
+      () => {
+        const { loaded, expected } = window.driver.audioStatus();
+        return loaded === expected;
+      },
+      undefined,
+      POLLING,
+    );
     const status = await page.evaluate(() => {
       window.driver.advance(1);
       window.driver.pressPlay();
@@ -213,7 +220,7 @@ describe.concurrent.each([
 
     await page.evaluate(() => window.driver.slashGiant([[-1.3, 0, 1.3, 0]]));
     await page.setViewportSize({ width: height, height: width });
-    await page.waitForFunction((w) => window.innerWidth === w, height);
+    await page.waitForFunction((w) => window.innerWidth === w, height, POLLING);
     const rotated = await page.evaluate(() => {
       window.driver.advance(0.2);
       window.driver.pressExplosion();
