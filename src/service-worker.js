@@ -3,7 +3,7 @@
  * The build replaces __VERSION__ and __FILES__ (see vite.config.ts). New content gets a new cache,
  * used once every page of the game is closed.
  */
-const PREFIX = "fruits-boum-";
+const PREFIX = "fruits-boom-";
 const CACHE = PREFIX + "__VERSION__";
 const FILES = "__FILES__";
 

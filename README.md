@@ -1,4 +1,4 @@
-# Fruits Boum
+# Fruits Boom
 
 A fruit-slicing web game for young children (3 to 6 years old). No account, no ads, no tracking, and nothing to read during the game.
 

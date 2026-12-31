@@ -1,7 +1,7 @@
 {
   // Hosting on Cloudflare Workers: only static files, no server code.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "fruits-boum",
+  "name": "fruits-boom",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
   "routes": [{ "pattern": "fruits-boom.com", "custom_domain": true }],

@@ -9,7 +9,7 @@ import { launchChrome, watchErrors } from "./browser.ts";
 
 /* Checks the built game: install, sound, Back button and offline mode. */
 
-const outDir = mkdtempSync(join(tmpdir(), "fruits-boum-"));
+const outDir = mkdtempSync(join(tmpdir(), "fruits-boom-"));
 let server: PreviewServer;
 let browser: Browser;
 
