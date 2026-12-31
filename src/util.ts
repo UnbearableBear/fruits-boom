@@ -60,6 +60,12 @@ export function makeCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas;
 }
 
+/** Frees the memory of an image at once: browsers can take long to do it. It must not be drawn again. */
+export function freeCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 export function context2d(
   canvas: HTMLCanvasElement,
   options?: CanvasRenderingContext2DSettings,

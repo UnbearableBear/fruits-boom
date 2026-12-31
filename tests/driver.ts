@@ -153,6 +153,8 @@ export const driver = {
 declare global {
   interface Window {
     driver: typeof driver;
+    /** Counted by the rotation test. */
+    repaints: number;
   }
 }
 window.driver = driver;

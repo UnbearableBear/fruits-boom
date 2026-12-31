@@ -6,6 +6,7 @@ import {
   context2d,
   ellipse,
   fillEllipse,
+  freeCanvas,
   makeCanvas,
   pick,
   rand,
@@ -70,6 +71,7 @@ export function drawDisc(color: string, x: number, y: number, rx: number, ry = r
 }
 
 export function forgetSizedSprites(): void {
+  sized.forEach(freeCanvas);
   sized.clear();
 }
 
