@@ -1,7 +1,7 @@
 import type { Fruit, FruitName } from "./fruits.ts";
-import { type Point, context2d, makeCanvas, simplify } from "./util.ts";
+import { type Point, context2d, makeCanvas, polyline, simplify } from "./util.ts";
 
-/* The exact shape of a giant fruit, leaves and border included, as a path: cuts are only drawn there. */
+/* The exact shape of a giant fruit, leaves and border included, as a path: cuts only count, and show, there. */
 
 const GRID = 300;
 const HALF = GRID / 2;
@@ -31,8 +31,8 @@ function trace(fruit: Fruit): Path2D {
   c.imageSmoothingQuality = "high";
   c.drawImage(fruit.whole, 0, 0, GRID, GRID);
   const { data } = c.getImageData(0, 0, GRID, GRID);
-  const pixels = Uint8Array.from({ length: GRID * GRID }, (_, i) => data[i * 4 + 3]);
-  const alpha = (x: number, y: number) => pixels[y * GRID + x];
+  const alpha = (x: number, y: number) => data[(y * GRID + x) * 4 + 3];
+  const isInside = (x: number, y: number) => alpha(x, y) >= THRESHOLD;
   const points = new Map<string, Point>();
   const next = new Map<string, string>();
   /** The point of the edge between two neighbors, one inside and one outside. */
@@ -45,13 +45,12 @@ function trace(fruit: Fruit): Path2D {
   };
   for (let y = 0; y < GRID - 1; y++) {
     for (let x = 0; x < GRID - 1; x++) {
-      const i = y * GRID + x;
-      const inside = pixels[i] >= THRESHOLD;
+      const inside = isInside(x, y);
       // Most cells are not on the edge.
       if (
-        inside === pixels[i + 1] >= THRESHOLD &&
-        inside === pixels[i + GRID] >= THRESHOLD &&
-        inside === pixels[i + GRID + 1] >= THRESHOLD
+        inside === isInside(x + 1, y) &&
+        inside === isInside(x, y + 1) &&
+        inside === isInside(x + 1, y + 1)
       )
         continue;
       const corners = [
@@ -59,7 +58,7 @@ function trace(fruit: Fruit): Path2D {
         [x + 1, y],
         [x + 1, y + 1],
         [x, y + 1],
-      ].map(([cx, cy]) => ({ cx, cy, inside: alpha(cx, cy) >= THRESHOLD }));
+      ].map(([cx, cy]) => ({ cx, cy, inside: isInside(cx, cy) }));
       // Going around the cell, an edge goes from where one enters the fruit to where one leaves it.
       let entries: string[] = [];
       const exits: string[] = [];
@@ -90,7 +89,8 @@ function trace(fruit: Fruit): Path2D {
     // In two halves: a closed line has no ends to simplify between.
     const half = loop.length >> 1;
     const outline = [...simplify(loop.slice(0, half), 0.15), ...simplify(loop.slice(half), 0.15)];
-    outline.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+    path.moveTo(...outline[0]);
+    polyline(path, outline.slice(1));
     path.closePath();
   }
   return path;
@@ -103,4 +103,19 @@ export function outlinePath(fruit: Fruit): Path2D {
   let path = paths.get(fruit.name);
   if (!path) paths.set(fruit.name, (path = trace(fruit)));
   return path;
+}
+
+const tester = context2d(makeCanvas(1, 1));
+
+/** Length of the part of segment a-b that is on the fruit, leaves included. In fruit units, from its center. */
+export function lengthInside(fruit: Fruit, [ax, ay]: Point, [bx, by]: Point): number {
+  const path = outlinePath(fruit);
+  const length = Math.hypot(bx - ax, by - ay);
+  const steps = Math.ceil(length / 3);
+  let inside = 0;
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    if (tester.isPointInPath(path, ax + (bx - ax) * t, ay + (by - ay) * t)) inside++;
+  }
+  return steps ? (length * inside) / steps : 0;
 }

@@ -3,7 +3,7 @@ import { Button } from "./buttons.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
-import { outlinePath } from "./outline.ts";
+import { lengthInside, outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
 import { heart, juiceSplat, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
@@ -12,7 +12,6 @@ import {
   type Context,
   type Point,
   TAU,
-  chordLength,
   clamp,
   context2d,
   easeInOut,
@@ -71,7 +70,7 @@ function clearStrokes(): void {
 
 const nextSource = () => fruitNamed(ORDER[nextGiant % ORDER.length]);
 
-/** Traces the giant fruit of this round during the countdown: it takes a moment on phones. */
+/** Traces the giant fruit of this round before the countdown: it takes a moment on phones. */
 export function prepareGiant(): void {
   outlinePath(nextSource());
 }
@@ -83,7 +82,6 @@ export function launchGiant(): void {
   game.giant = {
     kind,
     source,
-    outline: outlinePath(kind),
     x: view.W / 2,
     y: view.H + kind.radius * 1.6,
     angle: 0,
@@ -130,11 +128,13 @@ export function strokeGiant(
   if (!giant || giant.time < ENTRANCE_TIME || giant.leaving) return;
   const { radius, juice } = giant.kind;
   const k = 100 / radius;
-  pointer.stroke ??= { points: [[(ax - giant.x) * k, (ay - giant.y) * k]], inside: 0 };
-  pointer.stroke.points.push([(bx - giant.x) * k, (by - giant.y) * k]);
-  const inside = chordLength(giant.x, giant.y, radius, ax, ay, bx, by);
+  const from: Point = [(ax - giant.x) * k, (ay - giant.y) * k];
+  const to: Point = [(bx - giant.x) * k, (by - giant.y) * k];
+  pointer.stroke ??= { points: [from], inside: 0 };
+  pointer.stroke.points.push(to);
+  const inside = lengthInside(giant.kind, from, to);
   if (!inside) return;
-  pointer.stroke.inside += inside * k;
+  pointer.stroke.inside += inside;
   giant.lastTouched = giant.time;
   if (game.time - giant.lastSound > 0.13) {
     giant.lastSound = game.time;
@@ -287,6 +287,26 @@ function splitFruit(fruit: Fruit, lines: Point[][]) {
     const n = s.length;
     extend(s[0], s[1], 300);
     extend(s[n - 1], s[n - 2], 300);
+    result = findRegions(c);
+  }
+  if (result.regions.length < 2) {
+    // The stroke only took a sliver off the edge: crack the fruit from there, through its center.
+    const [x, y] = lines[0][lines[0].length >> 1];
+    const k = 200 / (Math.hypot(x, y) || 1);
+    const crack: Point[] =
+      k < 200
+        ? [
+            [x * k, y * k],
+            [-x * k, -y * k],
+          ]
+        : [
+            [0, -200],
+            [0, 200],
+          ];
+    extensions.push(crack);
+    c.beginPath();
+    polyline(c, crack);
+    c.stroke();
     result = findRegions(c);
   }
   return { ...result, extensions };
@@ -616,7 +636,7 @@ export function drawGiant(): void {
   if (strokes.length) {
     // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
     g.scale(size / 300, size / 300);
-    g.clip(giant.outline);
+    g.clip(outlinePath(giant.kind));
     strokeLines(
       g,
       strokes.map((s) => s.points),

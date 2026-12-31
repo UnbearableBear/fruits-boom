@@ -59,8 +59,6 @@ export interface GiantFruit {
   /** The source fruit, re-rendered at giant size. */
   kind: Fruit;
   source: Fruit;
-  /** Where cuts are drawn: the fruit and its leaves. */
-  outline: Path2D;
   x: number;
   y: number;
   angle: number;
@@ -223,3 +221,8 @@ export const game = {
   disgust: 0,
   shake: 0,
 };
+
+/** The share of the good fruits of the round that were cut. */
+export function cutShare(): number {
+  return game.total ? game.score / game.total : 0;
+}

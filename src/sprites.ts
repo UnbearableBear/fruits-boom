@@ -34,6 +34,7 @@ export function sizedSprite(key: string, paint: () => Sprite): Sprite {
 /**
  * Draws something that does not change from an image, painted once: moving shapes are slow, in Firefox above all.
  * `half` is half the side of the image, and `scale` the current scale of the drawing, so that it stays sharp.
+ * `halfWidth` is for images that are not square.
  */
 export function drawStill(
   key: string,
@@ -42,19 +43,22 @@ export function drawStill(
   half: number,
   scale: number,
   paint: (c: Context) => void,
+  halfWidth = half,
 ): void {
   const density = scale * view.D;
-  const pixels = Math.ceil(half * 2 * density);
-  const sprite = sizedSprite(`${key} ${pixels}`, () => {
-    const canvas = makeCanvas(pixels, pixels);
+  const width = Math.ceil(halfWidth * 2 * density);
+  const height = Math.ceil(half * 2 * density);
+  const sprite = sizedSprite(`${key} ${width} ${height}`, () => {
+    const canvas = makeCanvas(width, height);
     const c = context2d(canvas);
-    c.translate(pixels / 2, pixels / 2);
+    c.translate(width / 2, height / 2);
     c.scale(density, density);
     paint(c);
     return canvas;
   });
-  const size = pixels / density;
-  g.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+  const w = width / density;
+  const h = height / density;
+  g.drawImage(sprite, x - w / 2, y - h / 2, w, h);
 }
 
 /** A plain ellipse, from an image of a disc. Discs double from one image to the next, so few are needed. */

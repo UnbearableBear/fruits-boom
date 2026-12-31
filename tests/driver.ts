@@ -52,6 +52,7 @@ export const driver = {
   },
   playButton: playButtonPlace,
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
+  giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
   dancerPositions,
   isPanelOpen,
   settingsIcon,

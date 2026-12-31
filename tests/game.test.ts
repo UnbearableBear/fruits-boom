@@ -109,6 +109,29 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("keeps the cuts made on the leaves, and always breaks the giant fruit", async () => {
+    const { page, errors } = await openGame(width, height);
+    const results = await page.evaluate(() => {
+      const { driver } = window;
+      // Each of the 7 giant fruits: the crown of the pineapple, then a sliver at the top of all of them.
+      return [-1.2, -0.95].map((y) =>
+        Array.from({ length: 7 }, () => {
+          driver.slashGiant([[-1.4, y, 1.4, y - 0.03]]);
+          const { name, cuts } = driver.giantCuts();
+          driver.pressExplosion();
+          driver.advance(1.3);
+          return { name, cuts, pieces: driver.status().pieces };
+        }),
+      );
+    });
+    const [crown, sliver] = results;
+    expect(crown.filter(({ cuts }) => cuts)).toEqual([{ name: "pineapple", cuts: 1, pieces: 2 }]);
+    const cut = sliver.filter(({ cuts }) => cuts);
+    expect(cut.length).toBeGreaterThan(3);
+    for (const { name, pieces } of cut) expect(pieces, name).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  });
+
   it("shows a hand over what can be clicked", async () => {
     const { page, errors } = await openGame(width, height);
     const cursorAt = async ({ x, y }: { x: number; y: number }) => {

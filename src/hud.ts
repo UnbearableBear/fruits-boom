@@ -3,16 +3,7 @@ import { goFullscreen } from "./platform.ts";
 import { COUNTDOWN_BEAT, startRound } from "./round.ts";
 import { drawStill } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
-import {
-  type Circle,
-  INK,
-  RAINBOW,
-  clamp,
-  easeOutBack,
-  ellipse,
-  fillEllipse,
-  type Context,
-} from "./util.ts";
+import { type Circle, INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 export function playButtonPlace(): Circle {
@@ -46,29 +37,26 @@ export const playButton = new Button({
   onPress: startRound,
 });
 
-function setNumberFont(c: Context, size: number): void {
-  c.font = `${size}px Lilita, sans-serif`;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.lineJoin = "round";
-}
-
-/** The outlines (with their width) and the fill (without) of a number, from back to front. */
-type NumberLayers = [color: string, outline?: number][];
-
 /**
- * Draws a digit centered on (x, 0), from an image painted once. Large text that changes size on every frame is
- * slow, and flashes as a dark square on some phones.
+ * Draws a digit centered on 0,0, from an image painted once. Large text that changes size on every frame is slow,
+ * and flashes as a dark square on some phones.
  */
-function drawDigit(digit: string, x: number, size: number, layers: NumberLayers): void {
-  drawStill(`digit ${digit} ${layers.join()}`, x, 0, size * 0.65, 1, (c) => {
-    setNumberFont(c, size);
-    for (const [color, outline] of layers) {
-      c.strokeStyle = c.fillStyle = color;
-      c.lineWidth = size * (outline ?? 0);
-      if (outline) c.strokeText(digit, 0, 0);
-      else c.fillText(digit, 0, 0);
+function drawDigit(digit: string, size: number, color: string): void {
+  drawStill(`digit ${digit}`, 0, 0, size * 0.65, 1, (c) => {
+    c.font = `${size}px Lilita, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    for (const [outline, width] of [
+      ["#fffaf0", 0.2],
+      [INK, 0.1],
+    ] as const) {
+      c.strokeStyle = outline;
+      c.lineWidth = size * width;
+      c.strokeText(digit, 0, 0);
     }
+    c.fillStyle = color;
+    c.fillText(digit, 0, 0);
   });
 }
 
@@ -101,7 +89,7 @@ export function drawCountdown(): void {
   g.globalAlpha = 1 - exit;
   g.rotate((1 - entrance) * -0.5 + wobble * 0.16);
   g.scale(scale * (1 + wobble * 0.14), scale * (1 - wobble * 0.14));
-  drawDigit(String(digit), 0, size, [["#fffaf0", 0.2], [INK, 0.1], [color]]);
+  drawDigit(String(digit), size, color);
   g.restore();
 }
 

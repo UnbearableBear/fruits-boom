@@ -95,7 +95,7 @@ export function fillEllipse(
 }
 
 /** Adds a polyline to the current path. */
-export function polyline(c: Context, points: readonly Point[]): void {
+export function polyline(c: CanvasPath, points: readonly Point[]): void {
   for (const [x, y] of points) c.lineTo(x, y);
 }
 

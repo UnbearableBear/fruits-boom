@@ -21,6 +21,8 @@ export function saveDifficulty(): void {
 /** The first levels, shown in green. */
 export const EASY_LEVELS = 3;
 
+const levelsAboveEasy = (level: number) => Math.max(0, level + 1 - EASY_LEVELS);
+
 /** Faster rounds have more fruits, so that they all last about as long. */
 export function fruitsPerRound(level = difficulty.level): number {
   return 40 + 4 * level;
@@ -28,12 +30,12 @@ export function fruitsPerRound(level = difficulty.level): number {
 
 /** None on the easy levels, then one more on each level. */
 export function rottenPerRound(level = difficulty.level): number {
-  return Math.max(0, level + 1 - EASY_LEVELS);
+  return levelsAboveEasy(level);
 }
 
 /** How scattered the fruits of a wave are, from 0 on the easy levels to 1: a single stroke then misses many. */
 export function scatter(level = difficulty.level): number {
-  return rottenPerRound(level) / rottenPerRound(MAX_LEVEL);
+  return levelsAboveEasy(level) / levelsAboveEasy(MAX_LEVEL);
 }
 
 /** The level on a 0-10 scale, as used by the speed and grouping formulas. */

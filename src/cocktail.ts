@@ -1,6 +1,6 @@
 import { sfx } from "./audio.ts";
 import { drawDisc, drawStill, sizedSprite } from "./sprites.ts";
-import { game } from "./state.ts";
+import { cutShare, game } from "./state.ts";
 import { type Context, TAU, clamp, context2d, easeOutBack, makeCanvas, mixColors } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
@@ -26,11 +26,7 @@ const JUICE_BOTTOM = -0.07;
 const JUICE_TOP = -0.92;
 
 const halfWidth = (y: number) => FOOT + (TOP - FOOT) * -y;
-
-/** The share of the fruits that were cut. */
-export function cutShare(): number {
-  return game.total ? game.score / game.total : 0;
-}
+const surfaceY = (level: number) => JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
 
 const pouredAt = (time: number) => clamp((time - FILL_START) / FILL_TIME, 0, cutShare());
 
@@ -113,7 +109,7 @@ const JUICE = ["#ee7081", "#f9a662", "#ffd873"];
 
 /** The color of the surface at some level: like the juice there, but lighter. */
 function surfaceColor(level: number): string {
-  const step = Math.round(level * 12) / 6;
+  const step = Math.round(level * 6) / 3;
   const i = step < 1 ? 0 : 1;
   const light = ["#f7a3ae", "#fcc795", "#ffe9a8"];
   return mixColors(light[i], light[i + 1], step - i);
@@ -139,7 +135,7 @@ function drawJuice(level: number, h: number): void {
     c.fill();
     return canvas;
   });
-  const y = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const y = surfaceY(level);
   const hidden = Math.min(height - 1, Math.round((y - JUICE_TOP) * unit));
   const shown = height - hidden;
   g.drawImage(image, 0, hidden, width, shown, -width / 2 / D, y * h, width / D, shown / D);
@@ -159,7 +155,7 @@ function drawJuice(level: number, h: number): void {
 /** Drops of juice falling into the glass while it fills. */
 function drawDrips(level: number, h: number): void {
   if (game.phaseTime < 0.1 || level >= cutShare()) return;
-  const surface = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const surface = surfaceY(level);
   const from = -1.28;
   for (let i = 0; i < 6; i++) {
     const fall = (game.phaseTime * 2.2 + i / 6) % 1;
@@ -171,7 +167,7 @@ function drawDrips(level: number, h: number): void {
 
 const PARASOL = 0.23;
 /** Its stick goes from the lower right of the juice to the canopy, on the left above the rim. */
-const STICK: { x: number; y: number; length: number; lean: number } = {
+const STICK = {
   x: 0.115,
   y: -0.26,
   length: 0.92,
@@ -215,7 +211,7 @@ function drawParasol(level: number, h: number): void {
   const { x, y, length, lean } = STICK;
   // It comes from above.
   const foot = y - 0.5 * (1 - easeOutBack(clamp(age / 0.45, 0, 1)));
-  const surface = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const surface = surfaceY(level);
   const sunk = clamp((foot - surface) / Math.cos(lean), 0, length);
   const opacity = clamp(age / 0.12, 0, 1);
   const w = STICK_WIDTH * h;
@@ -239,11 +235,19 @@ export function drawCocktail(): void {
   const { x, bottom, h } = glassPlace();
   const level = juiceLevel();
   const layer = (name: string, paint: (c: Context) => void) =>
-    drawStill(name, 0, -h / 2, h * 0.56, 1, (c) => {
-      c.translate(0, h / 2);
-      c.scale(h, h);
-      paint(c);
-    });
+    drawStill(
+      name,
+      0,
+      -h / 2,
+      h * 0.56,
+      1,
+      (c) => {
+        c.translate(0, h / 2);
+        c.scale(h, h);
+        paint(c);
+      },
+      h * (TOP + GLASS_LINE),
+    );
   const entrance = easeOutBack(clamp(game.phaseTime / 0.3, 0, 1));
   g.save();
   g.translate(x, bottom);

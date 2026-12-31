@@ -1,5 +1,4 @@
 import { sfx, stopParty } from "./audio.ts";
-import { cutShare } from "./cocktail.ts";
 import { chooseDancers } from "./dancers.ts";
 import {
   adjustDifficulty,
@@ -15,7 +14,7 @@ import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
 import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
-import { type QueuedFruit, type Wave, game } from "./state.ts";
+import { type QueuedFruit, type Wave, cutShare, game } from "./state.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
@@ -51,13 +50,8 @@ export function makePlan(level = difficulty.level): Wave[] {
     wave(1, "giant"),
   ];
   // The rotten ones are spread out, and never in the opening waves.
-  let rotten = rottenPerRound(level);
-  while (rotten > 0) {
-    for (const spoiled of shuffled(plan.slice(2, -1)).slice(0, rotten)) {
-      spoiled.rotten++;
-      rotten--;
-    }
-  }
+  for (const spoiled of shuffled(plan.slice(2, -1)).slice(0, rottenPerRound(level)))
+    spoiled.rotten = 1;
   return plan;
 }
 
@@ -75,14 +69,15 @@ export function startRound(): void {
   closePanel();
   stopParty();
   prepareGiant();
+  const plan = makePlan();
   Object.assign(game, {
     phase: "playing",
     phaseTime: 0,
     score: 0,
-    total: fruitsPerRound(),
+    total: plan.reduce((sum, wave) => sum + wave.count, 0),
     streak: 0,
     launched: 0,
-    plan: makePlan(),
+    plan,
     queue: [],
     waitTime: 0,
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
