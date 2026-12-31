@@ -5,7 +5,6 @@ import { cancelPointers, listenToPointers } from "./input.ts";
 import { draw, resize, step } from "./loop.ts";
 import { initPlatform } from "./platform.ts";
 import { initClouds } from "./scenery.ts";
-import { measureFruits } from "./silhouette.ts";
 import { buildEffectSprites } from "./sprites.ts";
 import { view } from "./view.ts";
 
@@ -32,7 +31,6 @@ function frame(now: number): void {
 // The numbers are drawn on the canvas, so the font has to be there first.
 await document.fonts.load("40px Lilita").catch(() => []);
 resize();
-measureFruits();
 buildEffectSprites();
 initClouds();
 startAudio();

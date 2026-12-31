@@ -4,23 +4,9 @@ import { hardness } from "./difficulty.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import type { Fruit } from "./fruits.ts";
 import { star } from "./sprites.ts";
-import { type FlyingFruit, type Pointer, game } from "./state.ts";
-import { cutLine, shapeOf } from "./silhouette.ts";
-import { type Circle, type Point, chordLength, clamp, rand, segmentDistance } from "./util.ts";
+import { type Crossing, type Pointer, game } from "./state.ts";
+import { type Circle, chordLength, clamp, rand, segmentDistance } from "./util.ts";
 import { view } from "./view.ts";
-
-/** A fruit, or a word of the title. */
-interface Sliceable extends Pick<FlyingFruit, "x" | "y" | "angle"> {
-  shape: Point[];
-  radius: number;
-}
-
-/** The cut made by a finger that went through (px, py) at this angle. */
-export function cutThrough(target: Sliceable, angle: number, px: number, py: number): Point[] {
-  const { x, y, radius, shape } = target;
-  const offset = ((py - y) * Math.cos(angle) - (px - x) * Math.sin(angle)) / radius;
-  return cutLine(shape, angle - target.angle, offset);
-}
 
 export const ROTTEN_JUICE = "#6b5a1e";
 
@@ -88,45 +74,92 @@ function celebrateCombo(count: number): void {
   }
 }
 
+/** What a finger can go through: a fruit, or a word of the title, whose letters are circles. */
+interface Target {
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  circles: Circle[];
+}
+
+type Segment = [ax: number, ay: number, bx: number, by: number];
+
+/** A finger that stops inside a target has finished its cut after this time, in seconds. */
+const PATIENCE = 0.12;
+/** So has a finger that scribbles inside it, after this many times the needed length. */
+const SCRIBBLE = 5;
+
 /**
- * Follows a stroke from a to b through a round target. Returns the angle of the cut once the stroke has
- * really crossed it (a simple tap does nothing), else null.
+ * Follows a finger from a to b through a target. The target is cut exactly along this path once the finger has really
+ * crossed it and leaves it, lifts or stops. A simple tap does nothing.
  */
-export function crossTarget(
+export function followCut(
   pointer: Pointer,
-  target: object,
-  { x, y, r }: Circle,
-  [ax, ay, bx, by]: [ax: number, ay: number, bx: number, by: number],
-): number | null {
-  let crossing = pointer.crossings.find((c) => c.target === target);
-  const length = chordLength(x, y, r * 1.08, ax, ay, bx, by);
-  if (length <= 0) {
-    if (crossing) crossing.target = null;
-    return null;
-  }
+  key: object,
+  { x, y, angle, radius, circles }: Target,
+  [ax, ay, bx, by]: Segment,
+  cut: Crossing["cut"],
+): void {
+  const reach = 1.08;
+  let crossing = pointer.crossings.find((c) => c.target === key);
+  const length = Math.max(
+    ...circles.map((c) => chordLength(c.x, c.y, c.r * reach, ax, ay, bx, by)),
+  );
   if (!crossing) {
-    crossing = { target, x: ax, y: ay, length: 0 };
+    if (length <= 0) return;
+    const needed = circles[0].r * 0.95;
+    crossing = { target: key, path: [], length: 0, needed, lastMove: 0, cut };
     pointer.crossings.push(crossing);
   }
   crossing.length += length;
-  if (crossing.length < r * 0.95) return null;
-  crossing.target = null;
-  return Math.atan2(by - crossing.y, bx - crossing.x);
+  crossing.lastMove = game.time;
+  const cos = (Math.cos(angle) * 100) / radius;
+  const sin = (Math.sin(angle) * 100) / radius;
+  const { path } = crossing;
+  // Light shines from points all along the cut, even when the finger is fast.
+  const steps = Math.ceil((Math.hypot(bx - ax, by - ay) * 100) / radius / 12);
+  for (let i = path.length ? 1 : 0; i <= steps; i++) {
+    const dx = ax + ((bx - ax) * i) / steps - x;
+    const dy = ay + ((by - ay) * i) / steps - y;
+    path.push([dx * cos + dy * sin, dy * cos - dx * sin]);
+  }
+  const inside = circles.some((c) => Math.hypot(c.x - bx, c.y - by) < c.r * reach);
+  if (!inside || crossing.length > crossing.needed * SCRIBBLE) endCrossing(pointer, crossing);
+}
+
+function endCrossing(pointer: Pointer, crossing: Crossing): void {
+  pointer.crossings = pointer.crossings.filter((c) => c !== crossing);
+  if (crossing.length >= crossing.needed) crossing.cut(crossing.path);
+}
+
+/** The finger has lifted. */
+export function endCuts(pointer: Pointer): void {
+  for (const crossing of pointer.crossings) endCrossing(pointer, crossing);
+}
+
+/** Ends the cuts of the fingers that have stopped. */
+export function updateCuts(): void {
+  for (const pointer of game.pointers.values()) {
+    for (const crossing of pointer.crossings) {
+      if (crossing.length >= crossing.needed && game.time - crossing.lastMove > PATIENCE)
+        endCrossing(pointer, crossing);
+    }
+  }
 }
 
 /** Moves a finger from a to b during a round. */
-export function slice(pointer: Pointer, ax: number, ay: number, bx: number, by: number): void {
+export function slice(pointer: Pointer, ...segment: Segment): void {
   for (const fruit of game.fruits) {
-    const { kind, x, y } = fruit;
-    const r = kind.radius;
-    if (fruit.dead || y > view.H + r * 0.5) continue;
-    const angle = crossTarget(pointer, fruit, { x, y, r }, [ax, ay, bx, by]);
-    if (angle === null) continue;
-    explodeFruit(
-      fruit,
-      cutThrough({ x, y, angle: fruit.angle, radius: r, shape: shapeOf(kind) }, angle, bx, by),
-    );
-    if (!kind.rotten) celebrateCombo(++pointer.cuts);
+    const { kind, x, y, angle } = fruit;
+    const { radius } = kind;
+    if (fruit.dead || y > view.H + radius * 0.5) continue;
+    const target = { x, y, angle, radius, circles: [{ x, y, r: radius }] };
+    followCut(pointer, fruit, target, segment, (path) => {
+      if (fruit.dead) return;
+      explodeFruit(fruit, path);
+      if (!kind.rotten) celebrateCombo(++pointer.cuts);
+    });
   }
 }
 

@@ -24,6 +24,18 @@ export interface Stroke {
   inside: number;
 }
 
+/** A finger that goes through something. */
+export interface Crossing {
+  target: object;
+  /** The path of the finger, seen from the target: it moves too. In hundredths of its radius. */
+  path: Point[];
+  /** On the screen, inside the target. It must reach `needed` to be a cut. */
+  length: number;
+  needed: number;
+  lastMove: number;
+  cut: (path: Point[]) => void;
+}
+
 export interface Pointer {
   x: number;
   y: number;
@@ -31,8 +43,8 @@ export interface Pointer {
   /** How long the trail stays, in seconds, when it is not the usual time. */
   trailTime?: number;
   color: number;
-  /** What the stroke is going through: a flying fruit, or a letter of the title. */
-  crossings: { target: object | null; x: number; y: number; length: number }[];
+  /** What the finger is going through: flying fruits, or words of the title. */
+  crossings: Crossing[];
   cuts: number;
   /** Until the finger moves. `explode` is for the fruit, or the word of the title, that was touched. */
   tap: { x: number; y: number; time: number; explode: (() => void) | null } | null;

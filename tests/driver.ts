@@ -139,6 +139,24 @@ export const driver = {
     const pieces = game.pieces.slice(before).map((piece) => (piece.y - swelling.y) / r);
     return { cuts: lines.length, heights, pieces: pieces.sort((a, b) => a - b) };
   },
+  /** Slashes a flying fruit along a wave, while it rises. Returns the cut, in hundredths of its radius. */
+  cutRisingFruit() {
+    const kind = fruitNamed("orange");
+    const r = kind.radius;
+    const fruit = { ...stillFruit(kind, view.W / 2, view.H * 0.6), vy: -r * 3 };
+    game.fruits = [fruit];
+    const wave = (t: number) => Math.sin(t * Math.PI * 2) * r * 0.35;
+    const [left, top] = [fruit.x - r * 1.4, fruit.y - r * 0.4];
+    pointerDown(2, left, top);
+    for (let i = 1; i <= 20; i++) {
+      step(1 / 60);
+      pointerMove(2, left + (r * 2.8 * i) / 20, top + wave(i / 20));
+    }
+    pointerUp(2);
+    const { lines } = game.swellings[game.swellings.length - 1];
+    advance(0.36);
+    return { cut: lines[0], pieces: game.pieces.length };
+  },
   startRound() {
     startRound();
     Object.assign(game, { countdown: 0, goFlash: 0 });

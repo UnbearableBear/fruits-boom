@@ -20,6 +20,7 @@ import {
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { drawTitle, updateTitle } from "./title.ts";
+import { updateCuts } from "./slicing.ts";
 import { type FlyingFruit, game } from "./state.ts";
 import { clamp } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
@@ -74,6 +75,7 @@ export function step(dt: number): void {
   updateMoods(dt);
   updatePanel(dt);
   for (const button of buttons) button.update(dt);
+  updateCuts();
   updateSwellings(dt);
   updateScenery(dt);
   game.shake = Math.max(0, game.shake - dt);

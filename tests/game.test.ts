@@ -78,7 +78,23 @@ describe.concurrent.each([
     // A stroke past the flesh of a thin fruit still leaves two real pieces.
     const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
     expect(banana.pieces.length).toBeGreaterThan(1);
-    expect(banana.heights[0]).toBeLessThan(0.9);
+    expect(errors).toEqual([]);
+  });
+
+  it("cuts a moving fruit along the path of the finger", async () => {
+    const { page, errors } = await openGame(width, height);
+    const { cut, pieces } = await page.evaluate(() => {
+      window.driver.startRound();
+      return window.driver.cutRisingFruit();
+    });
+    await page.screenshot({ path: `screenshots/wave-${name}.png` });
+    expect(pieces).toBe(2);
+    // The path starts at the edge. The finger went down, then up, while the fruit rose: the cut also goes down.
+    const heightAt = (x: number) =>
+      cut.reduce((best, p) => (Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best))[1];
+    expect(heightAt(-70) - heightAt(-130)).toBeGreaterThan(15);
+    expect(heightAt(65) - heightAt(-65)).toBeLessThan(20);
+    expect(heightAt(130) - heightAt(-130)).toBeGreaterThan(25);
     expect(errors).toEqual([]);
   });
 
@@ -405,6 +421,28 @@ test("the player can explode or cut the words of the title", async () => {
   expect(seen.twice.cuts).toBe(1);
   expect(seen.back).toMatchObject({ swelling: false, pieces: 0 });
   expect(seen.again).toMatchObject({ swelling: true, cuts: 1 });
+  expect(errors).toEqual([]);
+});
+
+test("a mouse or a finger that stops inside a word still cuts it", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f, , u] = await page.evaluate(() => {
+    window.driver.advance(2);
+    return window.driver.titleLetters();
+  });
+  const cuts = () =>
+    page.evaluate(() => {
+      window.driver.advance(0.05);
+      return window.driver.status().cuts;
+    });
+  await page.mouse.move(f.x, f.y - f.r * 1.6);
+  await page.mouse.down();
+  await page.mouse.move(u.x, u.y, { steps: 8 });
+  expect(await cuts()).toBe(0);
+  await page.evaluate(() => window.driver.advance(0.1));
+  expect(await cuts()).toBe(1);
+  await page.mouse.up();
+  expect(await cuts()).toBe(1);
   expect(errors).toEqual([]);
 });
 

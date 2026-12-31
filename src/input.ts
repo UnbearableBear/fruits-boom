@@ -4,7 +4,7 @@ import { endStroke, strokeGiant } from "./giant.ts";
 import { tapSkyBody } from "./scenery.ts";
 import { popAt } from "./pop.ts";
 import { cancelPanelPress, dragPanel, pressPanel, releasePanel } from "./settings-panel.ts";
-import { slice, wipeMud } from "./slicing.ts";
+import { endCuts, slice, wipeMud } from "./slicing.ts";
 import { type Pointer, game } from "./state.ts";
 import { explodeWordAt, sliceTitle } from "./title.ts";
 import { RAINBOW } from "./util.ts";
@@ -55,7 +55,10 @@ export function pointerMove(id: number, x: number, y: number): void {
     pointer.tap = null;
   pointer.x = x;
   pointer.y = y;
-  pointer.trail.push({ x, y, time: game.time });
+  // One point for each frame is enough to draw the trail.
+  const { trail } = pointer;
+  if (trail.length > 1 && trail[trail.length - 1].time === game.time) trail.pop();
+  trail.push({ x, y, time: game.time });
   if (pointer.trail.length > 26) pointer.trail.shift();
 }
 
@@ -65,6 +68,7 @@ export function pointerUp(id: number): void {
   const pointer = game.pointers.get(id);
   if (!pointer) return;
   endStroke(pointer);
+  endCuts(pointer);
   const { tap } = pointer;
   if (tap?.explode) tap.explode();
   else if (tap && game.phase === "playing" && game.time - tap.time < 0.4) tapSkyBody(tap.x, tap.y);
@@ -87,7 +91,10 @@ export function listenToPointers(): void {
   });
   canvas.addEventListener("pointermove", (e) => {
     e.preventDefault();
-    pointerMove(e.pointerId, e.clientX, e.clientY);
+    // Every point between two frames, so that a fast cut keeps its curve.
+    const all = e.getCoalescedEvents?.() ?? [];
+    for (const { clientX, clientY } of all.length ? all : [e])
+      pointerMove(e.pointerId, clientX, clientY);
   });
   window.addEventListener("pointerup", (e) => pointerUp(e.pointerId));
   window.addEventListener("pointercancel", (e) => {

@@ -12,12 +12,12 @@ import {
 } from "./explosion.ts";
 import { fruitNamed } from "./fruits.ts";
 import { playButtonPlace } from "./hud.ts";
-import { readShape } from "./silhouette.ts";
-import { crossTarget, cutThrough } from "./slicing.ts";
+import { followCut } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Breakable, type Pointer, type Swelling, game } from "./state.ts";
 import {
   RAINBOW,
+  TAU,
   type Circle,
   type Context,
   type Point,
@@ -64,6 +64,8 @@ const CUT_TIME = 0.6;
 /** The slash that cuts a word by itself is slow, so that children can follow it. */
 const SLASH_TIME = 0.7;
 const SLASH_TRAIL_TIME = 0.45;
+/** How far it waves, as a share of its length. */
+const SLASH_WAVE = 0.035;
 /** Then there is another show, after this pause. */
 const SHOW_PAUSE = 5;
 
@@ -257,7 +259,6 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
 /** A word painted as one picture, that can be cut or explode like a fruit. */
 interface PaintedWord {
   kind: Breakable;
-  shape: Point[];
   x: number;
   y: number;
   /** Its next cracks, always ready so that a tap does not wait. */
@@ -296,7 +297,7 @@ function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedW
     juice: JUICES[word],
     radius: side / 3,
   };
-  return { kind, shape: readShape(image), x, y, cracks: makeCracks(kind, { x, y }, word) };
+  return { kind, x, y, cracks: makeCracks(kind, { x, y }, word) };
 }
 
 function makeCracks(kind: Breakable, place: { x: number; y: number }, word: number): Swelling {
@@ -341,11 +342,11 @@ function explodeWord(word: number): void {
   leave(word, SWELL_TIME + COMEBACK_DELAY);
 }
 
-function cutWord(word: number, angle: number, px: number, py: number): void {
+/** The path is seen from the center of the word. */
+function cutWord(word: number, path: Point[]): void {
   if (!isThere(word)) return;
-  const { kind, shape, x, y } = paintedWords()[word];
-  const line = cutThrough({ x, y, shape, angle: 0, radius: kind.radius }, angle, px, py);
-  const swelling = makeSwelling(kind, { x, y }, "cut", [line], () => burstWord(word));
+  const { kind, x, y } = paintedWords()[word];
+  const swelling = makeSwelling(kind, { x, y }, "cut", [path], () => burstWord(word));
   sfx.cut(fruitNamed("apple"));
   startSwelling(Object.assign(swelling, { duration: CUT_TIME }));
   leave(word, CUT_TIME + COMEBACK_DELAY);
@@ -362,19 +363,29 @@ export function explodeWordAt(x: number, y: number): (() => void) | null {
   return touched ? () => explodeWord(touched.word) : null;
 }
 
-/** Moves a finger from a to b on the first screen: crossing one letter cuts the whole word. */
+/** Moves a finger from a to b on the first screen: crossing one letter is enough to cut a word. */
 export function sliceTitle(pointer: Pointer, ax: number, ay: number, bx: number, by: number): void {
   const place = titlePlace();
-  for (const letter of place.letters) {
-    if (!isThere(letter.word)) continue;
-    const circle = { ...letterPlace(letter, place), r: place.size / 2 };
-    const angle = crossTarget(pointer, letter, circle, [ax, ay, bx, by]);
-    if (angle !== null) cutWord(letter.word, angle, bx, by);
-  }
+  WORDS.forEach((_, word) => {
+    if (!isThere(word)) return;
+    const { kind, x, y } = paintedWords()[word];
+    const circles = place.letters
+      .filter((letter) => letter.word === word)
+      .map((letter) => ({ ...letterPlace(letter, place), r: place.size / 2 }));
+    const target = { x, y, angle: 0, radius: kind.radius, circles };
+    followCut(pointer, kind, target, [ax, ay, bx, by], (path) => cutWord(word, path));
+  });
 }
 
 /** A slash made by the title itself, like the finger of a player. */
-let slash: { pointer: Pointer; word: number; from: Point; to: Point; start: number } | null = null;
+let slash: {
+  pointer: Pointer;
+  word: number;
+  from: Point;
+  to: Point;
+  start: number;
+  path: Point[];
+} | null = null;
 const SLASH_ID = -1;
 
 /** It follows the word from its first letter to its last one, a little tilted. */
@@ -401,7 +412,7 @@ function startSlash(word: number): void {
     stroke: null,
   };
   game.pointers.set(SLASH_ID, pointer);
-  slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime };
+  slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime, path: [] };
   sfx.swish();
 }
 
@@ -411,7 +422,7 @@ function endSlash(): void {
   slash = null;
 }
 
-function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slash>): void {
+function updateSlash({ pointer, word, from, to, start, path }: NonNullable<typeof slash>): void {
   // The player was faster, or the size of the screen has changed.
   if (!isThere(word) || !game.pointers.has(SLASH_ID)) {
     endSlash();
@@ -419,12 +430,17 @@ function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slas
   }
   const progress = clamp((game.phaseTime - start) / SLASH_TIME, 0, 1);
   const share = easeInOut(progress);
-  pointer.x = from[0] + (to[0] - from[0]) * share;
-  pointer.y = from[1] + (to[1] - from[1]) * share;
+  // A wave, as nobody slashes straight.
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const wave = Math.sin(share * TAU) * SLASH_WAVE;
+  pointer.x = from[0] + dx * share - dy * wave;
+  pointer.y = from[1] + dy * share + dx * wave;
+  const { x, y, kind } = paintedWords()[word];
+  path.push([((pointer.x - x) * 100) / kind.radius, ((pointer.y - y) * 100) / kind.radius]);
   pointer.trail.push({ x: pointer.x, y: pointer.y, time: game.time });
   if (progress < 1) return;
   endSlash();
-  cutWord(word, Math.atan2(to[1] - from[1], to[0] - from[0]), ...to);
+  cutWord(word, path);
 }
 
 function updateShow(): void {
