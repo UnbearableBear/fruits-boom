@@ -15,13 +15,13 @@ npm install
 npm run dev
 ```
 
-| Command           | What it does                                  |
-| ----------------- | --------------------------------------------- |
-| `npm run dev`     | Starts the development server                 |
-| `npm run check`   | Checks the formatting, the code and the types |
-| `npm test`        | Runs the tests (needs Google Chrome)          |
-| `npm run build`   | Builds the game in `dist/`                    |
-| `npm run preview` | Serves the built game, including offline mode |
+| Command           | What it does                                                       |
+| ----------------- | ------------------------------------------------------------------ |
+| `npm run dev`     | Starts the development server                                      |
+| `npm run check`   | Checks the formatting, the types, the architecture and unused code |
+| `npm test`        | Runs the tests (needs Google Chrome)                               |
+| `npm run build`   | Builds the game in `dist/`                                         |
+| `npm run preview` | Serves the built game, including offline mode                      |
 
 ## Hosting
 
@@ -39,26 +39,11 @@ The official version is on Cloudflare Workers, at [fruits-boom.com](https://frui
 
 TypeScript and a single canvas, without a framework or any runtime dependency. The toolchain is [Vite+](https://viteplus.dev).
 
-| Files in `src/`                                                  | Role                                                                     |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `main.ts`, `loop.ts`                                             | Startup, then the `step()` and `draw()` loop, and resizing               |
-| `state.ts`, `view.ts`                                            | Game state, and screen metrics                                           |
-| `round.ts`                                                       | A round: plan, countdown, launches, speed and results                    |
-| `slicing.ts`, `giant.ts`, `outline.ts`, `pop.ts`, `explosion.ts` | Cutting the fruits along the stroke, the giant fruit, and the explosions |
-| `input.ts`, `cursor.ts`                                          | Fingers and mouse                                                        |
-| `fruits.ts`, `faces.ts`                                          | Fruits and their faces                                                   |
-| `scenery.ts`                                                     | Landscape, clouds, and the sun and moon, which cast stars                |
-| `title.ts`                                                       | The name of the game, on the home and results screens                    |
-| `cocktail.ts`                                                    | The glass of juice of the results                                        |
-| `effects.ts`, `sprites.ts`                                       | Particles and fireworks                                                  |
-| `hud.ts`, `buttons.ts`, `settings-panel.ts`                      | Countdown, buttons and settings panel                                    |
-| `difficulty.ts`, `storage.ts`                                    | Levels, automatic adjustment, and saved settings                         |
-| `audio.ts`                                                       | Which sound is played, when and how loud                                 |
-| `platform.ts`, `service-worker.js`                               | Full screen, screen always on, Back button and offline mode              |
+The code is sorted into layers, from the game loop in `src/app/` down to the math in `src/lib/`, and its look comes from a small design system. [ARCHITECTURE.md](ARCHITECTURE.md) explains both, and the checks that enforce them. With `npm run dev`, `/styleguide/` shows the colors, the buttons and the fruits.
 
 ## Contributing
 
-Changes go through a pull request to `main`, merged by the maintainer. Run `npm run check` and `npm test` first. [AGENTS.md](AGENTS.md) sums up the code conventions and the design choices.
+Changes go through a pull request to `main`, merged by the maintainer. `npm run check` runs before each commit; run `npm test` too. [AGENTS.md](AGENTS.md) sums up the code conventions and the design choices.
 
 ## License
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+
 import { type Plugin, defineConfig } from "vite-plus";
 
 /** Writes dist/sw.js with the list of built files, so that the game works offline. */
@@ -43,13 +44,23 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: {},
+  fmt: { sortImports: {} },
   lint: {
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
       "vite-plus/vitest-matcher-types": "error",
+      "import/no-cycle": "error",
+      "game/layers": "error",
+      "game/colors": "error",
+      "game/fonts": "error",
+      "game/sizes": "error",
+      "game/motion": "error",
     },
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
+    jsPlugins: [
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      "./lint/architecture.ts",
+    ],
     options: { typeAware: true, typeCheck: true },
   },
 });

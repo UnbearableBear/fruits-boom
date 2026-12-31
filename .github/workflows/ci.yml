@@ -21,6 +21,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # Format, types, layers, design system and unused code: the same as the pre-commit hook.
       - run: npm run check
       - run: npm run build
       # Uses the Google Chrome already installed on the runner.

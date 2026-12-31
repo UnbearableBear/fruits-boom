@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+
 import { type Browser, type Page, chromium } from "playwright";
 
 mkdirSync("screenshots", { recursive: true });

@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { chordLength, segmentDistance, simplify, smoothLine } from "../src/util.ts";
+
+import { chordLength, segmentDistance, simplify, smoothLine } from "../src/lib/geometry.ts";
 
 // These modules draw on a canvas when loaded: give them a minimal page.
 vi.stubGlobal("document", {
   querySelector: () => ({ getContext: () => ({}) }),
   createElement: () => ({ getContext: () => ({}) }),
 });
-const { makePlan } = await import("../src/round.ts");
+const { makePlan } = await import("../src/features/round/round.ts");
 const { fruitsPerRound, levelChange, rottenPerRound, scatter } =
-  await import("../src/difficulty.ts");
+  await import("../src/world/difficulty.ts");
 
 describe("difficulty", () => {
   it.each([
