@@ -1,4 +1,4 @@
-import { RAINBOW } from "../design/tokens.ts";
+import { RAINBOW, color } from "../design/tokens.ts";
 import { g, view } from "../engine/view.ts";
 import { TAU, clamp } from "../lib/math.ts";
 import { type Pointer, game } from "../world/state.ts";
@@ -10,7 +10,7 @@ const curve = (a: number, b: number, c: number, d: number, t: number) =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
 /** The colored ribbon behind a finger: a rainbow during a streak. One curve, that gets thinner little by little. */
-export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): void {
+export function drawTrail({ trail, color: start, trailTime = TRAIL_TIME }: Pointer): void {
   const T = game.time;
   while (trail.length && T - trail[0].time > trailTime) trail.shift();
   if (trail.length < 2) return;
@@ -25,7 +25,7 @@ export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): vo
       trail[Math.min(last, i + 1)],
     ];
     const steps = clamp(Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / (view.R * 0.12)), 1, 6);
-    const hue = game.streak >= 5 ? (color + Math.floor(i / 3)) % RAINBOW.length : color;
+    const hue = game.streak >= 5 ? (start + Math.floor(i / 3)) % RAINBOW.length : start;
     for (let n = i === 1 ? 0 : 1; n <= steps; n++) {
       const t = n / steps;
       spots.push({
@@ -56,7 +56,7 @@ export function drawTrail({ trail, color, trailTime = TRAIL_TIME }: Pointer): vo
         g.closePath();
       }
       if (next && (core || next.hue === hue)) return;
-      g.fillStyle = core ? "#fff" : RAINBOW[hue];
+      g.fillStyle = core ? color.onAccent : RAINBOW[hue];
       g.fill();
       g.beginPath();
     });

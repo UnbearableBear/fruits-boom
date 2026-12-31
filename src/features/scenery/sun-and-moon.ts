@@ -1,3 +1,5 @@
+import { skyColors } from "../../design/scenery.ts";
+import { SPARKLES } from "../../design/tokens.ts";
 import { easeInOut } from "../../design/motion.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
@@ -12,8 +14,6 @@ import { star } from "../../world/stickers.ts";
 /** The only thing in the scenery that reacts to a tap: the sun or the moon swells, then casts stars. */
 const SWELL = 0.7;
 let castTime = 9;
-const SUN_INK = "#8a6048";
-const MOON_INK = "#6a6296";
 
 /** Where the sun and the moon stand when they are up. */
 function skySpot(): Circle {
@@ -50,7 +50,7 @@ function paintSkyFace(c: Context, joy: number, ink: string): void {
     if (joy > 0.3) drawClosedEye(c, x);
     else fillEllipse(c, ink, x, -9, 6, 9);
   }
-  for (const x of [-38, 38]) fillEllipse(c, "rgba(240,130,110,.5)", x, 10, 10, 7);
+  for (const x of [-38, 38]) fillEllipse(c, skyColors.cheeks, x, 10, 10, 7);
   c.beginPath();
   if (game.disgust > 0) {
     c.arc(0, 34, 16, Math.PI * 1.15, Math.PI * 1.85);
@@ -62,7 +62,7 @@ function paintSkyFace(c: Context, joy: number, ink: string): void {
   c.quadraticCurveTo(0, 14, 20, 10);
   c.quadraticCurveTo(16, mouth, 0, mouth);
   c.quadraticCurveTo(-16, mouth, -20, 10);
-  c.fillStyle = "#a8566a";
+  c.fillStyle = skyColors.mouth;
   c.fill();
 }
 
@@ -77,7 +77,7 @@ function drawSunDisc(r: number, joy: number): void {
     g.translate(0, -r * 1.08);
     g.scale(1, length / longest);
     drawStill("ray", 0, 0, longest, 1, (c) => {
-      c.fillStyle = "#f9c971";
+      c.fillStyle = skyColors.ray;
       c.beginPath();
       c.moveTo(-r * 0.2, 0);
       c.lineTo(0, -longest);
@@ -87,24 +87,24 @@ function drawSunDisc(r: number, joy: number): void {
     g.restore();
   }
   g.restore();
-  drawDisc("#fbdc85", 0, 0, r);
+  drawDisc(skyColors.sun, 0, 0, r);
 }
 
 function drawMoonDisc(r: number, joy: number): void {
   const glow = 1 + 0.04 * Math.sin(game.time * 2) * (0.4 + joy);
-  drawDisc("rgba(255,246,220,.13)", 0, 0, r * 1.55 * glow);
-  drawDisc("rgba(255,246,220,.2)", 0, 0, r * 1.27 * glow);
+  drawDisc(skyColors.halo, 0, 0, r * 1.55 * glow);
+  drawDisc(skyColors.haloInner, 0, 0, r * 1.27 * glow);
   drawStill("moon", 0, 0, r * 1.05, 1, (c) => paintMoon(c, r));
 }
 
 function paintMoon(c: Context, r: number): void {
   // A shaded edge, then the lit side.
-  fillEllipse(c, "#d9d0ea", 0, 0, r, r);
+  fillEllipse(c, skyColors.moonShade, 0, 0, r, r);
   c.save();
   c.beginPath();
   c.arc(0, 0, r, 0, TAU);
   c.clip();
-  fillEllipse(c, "#fbf4e2", -r * 0.16, -r * 0.1, r * 0.98, r * 0.98);
+  fillEllipse(c, skyColors.moon, -r * 0.16, -r * 0.1, r * 0.98, r * 0.98);
   c.restore();
   for (const [dx, dy, size] of [
     [-0.42, -0.62, 0.15],
@@ -113,7 +113,7 @@ function paintMoon(c: Context, r: number): void {
     [-0.62, 0.5, 0.11],
     [0.46, 0.66, 0.14],
   ])
-    fillEllipse(c, "#e3d9e6", dx * r, dy * r, size * r, size * r * 0.88);
+    fillEllipse(c, skyColors.crater, dx * r, dy * r, size * r, size * r * 0.88);
 }
 
 export function drawSunAndMoon(): void {
@@ -133,7 +133,9 @@ export function drawSunAndMoon(): void {
   // A few steps of joy are enough.
   const step = Math.round(joy * 8) / 8;
   const face = `sky face ${isMoon} ${step} ${game.disgust > 0}`;
-  drawStill(face, 0, 0, 52, r / 62, (c) => paintSkyFace(c, step, isMoon ? MOON_INK : SUN_INK));
+  drawStill(face, 0, 0, 52, r / 62, (c) =>
+    paintSkyFace(c, step, isMoon ? skyColors.moonInk : skyColors.sunInk),
+  );
   g.restore();
 }
 
@@ -142,7 +144,7 @@ function castStars(): void {
   const { S, R } = view;
   for (let i = 0; i < 16; i++) {
     const a = (i * TAU) / 16;
-    addSprite(star("#f9dd88"), x + Math.cos(a) * r, y + Math.sin(a) * r, {
+    addSprite(star(SPARKLES[0]), x + Math.cos(a) * r, y + Math.sin(a) * r, {
       vx: Math.cos(a) * 0.5 * S,
       vy: Math.sin(a) * 0.5 * S,
       life: 0.9,

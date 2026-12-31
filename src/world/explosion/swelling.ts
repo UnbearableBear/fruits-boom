@@ -1,3 +1,4 @@
+import { SPARKLES } from "../../design/tokens.ts";
 import { easeInOut } from "../../design/motion.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
@@ -171,20 +172,15 @@ function updateSwelling(swelling: Swelling, dt: number): void {
     const [px, py] = pick(line.slice(0, Math.ceil(line.length * shown)));
     if (Math.hypot(px, py) < 96) {
       const unit = (swelling.kind.radius / 100) * k;
-      addSprite(
-        star(pick(["#f9dd88", "#fffdf3", "#fdeec0"])),
-        swelling.x + px * unit,
-        swelling.y + py * unit,
-        {
-          vx: rand(-0.16, 0.16) * S,
-          vy: rand(-0.3, -0.05) * S,
-          life: rand(0.5, 0.9),
-          size: rand(0.2, 0.36) * R,
-          gravity: 0.12 * S,
-          drag: 0.5,
-          spin: rand(-4, 4),
-        },
-      );
+      addSprite(star(pick(SPARKLES)), swelling.x + px * unit, swelling.y + py * unit, {
+        vx: rand(-0.16, 0.16) * S,
+        vy: rand(-0.3, -0.05) * S,
+        life: rand(0.5, 0.9),
+        size: rand(0.2, 0.36) * R,
+        gravity: 0.12 * S,
+        drag: 0.5,
+        spin: rand(-4, 4),
+      });
     }
   }
   if (u < 1) return;

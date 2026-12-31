@@ -1,4 +1,6 @@
-import { INK } from "../../design/tokens.ts";
+import { rottenColors } from "../../design/fruits.ts";
+import { faceColors } from "../../design/pictures.ts";
+import { color } from "../../design/tokens.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { g } from "../../engine/view.ts";
 import { type Context, ellipse, fillEllipse } from "../../lib/canvas.ts";
@@ -43,8 +45,8 @@ export function drawFace(owner: FaceOwner, expression: Expression): void {
   if (!closed) {
     for (const side of [-1, 1]) {
       drawStill("pupil", side * 13 + lookX * 1.1, -12 + lookY * 1.2, 12, k, (c) => {
-        fillEllipse(c, INK, 0, 0, 8.6, 10.4);
-        fillEllipse(c, "#fff", 3, -4, 2.8, 3.2);
+        fillEllipse(c, color.ink, 0, 0, 8.6, 10.4);
+        fillEllipse(c, faceColors.eye, 3, -4, 2.8, 3.2);
       });
     }
   }
@@ -58,18 +60,18 @@ function paintFace(c: Context, kind: Fruit, expression: Expression, closed: bool
   c.lineCap = "round";
   for (const side of [-1, 1]) {
     if (closed) {
-      c.strokeStyle = INK;
+      c.strokeStyle = color.ink;
       c.lineWidth = 6.5;
       c.beginPath();
       c.arc(side * 17 * 1.1, -8, 12, Math.PI * 1.08, Math.PI * 1.92);
       c.stroke();
     } else {
-      fillEllipse(c, "#fff", side * 17, -15, 16.5, 21);
+      fillEllipse(c, faceColors.eye, side * 17, -15, 16.5, 21);
       c.lineWidth = 3;
       c.strokeStyle = kind.outline;
       c.stroke();
     }
-    c.strokeStyle = INK;
+    c.strokeStyle = color.ink;
     c.lineWidth = 7.5;
     c.beginPath();
     c.moveTo(side * 15, -45 - lift * 5);
@@ -86,10 +88,10 @@ function paintFace(c: Context, kind: Fruit, expression: Expression, closed: bool
     c.quadraticCurveTo(-17, 38, -20, 14);
     c.closePath();
   }
-  c.fillStyle = "#6d3f58";
+  c.fillStyle = faceColors.mouth;
   c.fill();
   c.clip();
-  fillEllipse(c, "#f08f9c", 0, 39, 13, 9);
+  fillEllipse(c, faceColors.tongue, 0, 39, 13, 9);
 }
 
 /* ---------- Rotten fruit ---------- */
@@ -101,7 +103,7 @@ export function drawStink({ kind, x, y }: FlyingFruit): void {
     const a = (i * TAU) / 6 + T * 0.5;
     const size = r * (0.62 + 0.06 * Math.sin(T * 4 + i));
     drawDisc(
-      "rgba(168,190,104,.36)",
+      rottenColors.stink,
       x + Math.cos(a) * r * 0.8,
       y + Math.sin(a) * r * 0.75,
       size,
@@ -110,7 +112,7 @@ export function drawStink({ kind, x, y }: FlyingFruit): void {
   }
   g.lineCap = "round";
   g.lineWidth = r * 0.09;
-  g.strokeStyle = "#9db663";
+  g.strokeStyle = rottenColors.fumes;
   [-0.55, 0, 0.55].forEach((offset, i) => {
     g.beginPath();
     for (let k = 0; k <= 8; k++) {
@@ -136,9 +138,9 @@ export function drawFlies(fruit: FlyingFruit): void {
     drawStill(`fly ${flap}`, x, y, z * 2.4, 1, (c) => {
       for (const side of [-1, 1]) {
         const wing = z * (0.4 + flap * 0.7);
-        fillEllipse(c, "rgba(255,255,255,.85)", side * z * 0.7, -z, z * 0.9, wing, side * -0.6);
+        fillEllipse(c, faceColors.wing, side * z * 0.7, -z, z * 0.9, wing, side * -0.6);
       }
-      fillEllipse(c, "#241a26", 0, 0, z * 1.15, z * 0.9);
+      fillEllipse(c, faceColors.fly, 0, 0, z * 1.15, z * 0.9);
     });
   }
 }
@@ -156,15 +158,15 @@ function paintSickFace(c: Context): void {
   c.lineCap = "round";
   c.lineJoin = "round";
   for (const x of [-27, 27]) {
-    fillEllipse(c, "#f3f2c4", x, -10, 16, 18);
+    fillEllipse(c, faceColors.sickEye, x, -10, 16, 18);
     c.lineWidth = 4;
-    c.strokeStyle = INK;
+    c.strokeStyle = color.ink;
     c.stroke();
-    fillEllipse(c, INK, x, -3, 6, 7);
+    fillEllipse(c, color.ink, x, -3, 6, 7);
     c.save();
     ellipse(c, x, -10, 16, 18);
     c.clip();
-    c.fillStyle = "#56651f";
+    c.fillStyle = faceColors.eyelid;
     c.fillRect(x - 18, -30, 36, 18);
     c.restore();
     c.beginPath();
@@ -179,7 +181,7 @@ function paintSickFace(c: Context): void {
   c.quadraticCurveTo(5, 38, 12, 27);
   c.quadraticCurveTo(18, 19, 25, 31);
   c.stroke();
-  fillEllipse(c, "#9ccf3a", 12, 39, 8, 12);
+  fillEllipse(c, faceColors.drool, 12, 39, 8, 12);
   c.lineWidth = 4;
   c.stroke();
 }

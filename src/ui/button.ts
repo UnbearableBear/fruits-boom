@@ -1,3 +1,5 @@
+import { type ButtonColors, color } from "../design/tokens.ts";
+import { alpha } from "../lib/color.ts";
 import { play } from "../engine/audio.ts";
 import { drawStill } from "../engine/sprites.ts";
 import { g } from "../engine/view.ts";
@@ -5,7 +7,7 @@ import { type Context, fillEllipse } from "../lib/canvas.ts";
 import { type Circle, inCircle } from "../lib/geometry.ts";
 import { TAU } from "../lib/math.ts";
 
-/* Round buttons that sink into a white base while pressed, and work once released. */
+/* Thick buttons, for children. They sink into a white base while pressed, and work once released. */
 
 /** Shortest time a button stays down, so that a quick tap shows too. */
 const PRESS_TIME = 0.12;
@@ -13,10 +15,7 @@ const PRESS_TIME = 0.12;
 interface ButtonOptions {
   /** Where the button is, or null while it cannot be pressed: it is not drawn either. */
   place: () => Circle | null;
-  /** Colors of the face when up and when down, from top to bottom, and of the side. */
-  up: [string, string];
-  down: [string, string];
-  side: string;
+  colors: ButtonColors;
   /** From 0 to 1, for a button that fades in. */
   opacity?: () => number;
   /** Draws the symbol, centered on 0,0. A `shadow` color replaces its own colors. */
@@ -106,7 +105,7 @@ export class Button {
     g.save();
     g.globalAlpha = this.options.opacity?.() ?? 1;
     if (this.sink < 0.01) {
-      drawStill(`button ${this.options.side}`, x, y, r * 1.3, 1, (c) => this.paint(c, r, 0));
+      drawStill(`button ${this.options.colors.side}`, x, y, r * 1.3, 1, (c) => this.paint(c, r, 0));
     } else {
       g.translate(x, y);
       this.paint(g, r, this.sink);
@@ -115,19 +114,20 @@ export class Button {
   }
 
   private paint(c: Context, r: number, sink: number): void {
-    const { up, down, side, symbol } = this.options;
+    const { symbol } = this.options;
+    const { up, down, side } = this.options.colors;
     const base = r * 0.08;
     const top = base - r * (0.14 - 0.1 * sink);
     const face = r * 0.82;
     // The shadow and the white base stay still: only the colored part goes down into it.
-    fillEllipse(c, "rgba(74,64,102,.28)", 0, base + r * 0.11, r * 1.03, r * 1.01);
-    drawThickDisc(c, "#d9d0c4", r, base, base + r * 0.06);
-    fillEllipse(c, "#fffaf0", 0, base, r, r);
+    fillEllipse(c, color.shadow, 0, base + r * 0.11, r * 1.03, r * 1.01);
+    drawThickDisc(c, color.surfaceSunken, r, base, base + r * 0.06);
+    fillEllipse(c, color.surface, 0, base, r, r);
     drawThickDisc(c, side, face, top, base);
     const light = c.createLinearGradient(0, top - face, 0, top + face);
-    const colors = sink > 0.5 ? down : up;
-    light.addColorStop(0, colors[0]);
-    light.addColorStop(1, colors[1]);
+    const shades = sink > 0.5 ? down : up;
+    light.addColorStop(0, shades[0]);
+    light.addColorStop(1, shades[1]);
     c.fillStyle = light;
     c.beginPath();
     c.arc(0, top, face, 0, TAU);
@@ -135,7 +135,7 @@ export class Button {
     // Light along the upper edge.
     c.lineCap = "round";
     c.lineWidth = r * 0.05;
-    c.strokeStyle = `rgba(255,255,255,${0.65 - 0.4 * sink})`;
+    c.strokeStyle = alpha(color.onAccent, 0.65 - 0.4 * sink);
     c.beginPath();
     c.arc(0, top, face * 0.91, Math.PI * 1.15, Math.PI * 1.85);
     c.stroke();

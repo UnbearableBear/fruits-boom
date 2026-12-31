@@ -1,3 +1,5 @@
+import { EXPLOSION_COLORS } from "../../design/pictures.ts";
+import { color, explosionColors } from "../../design/tokens.ts";
 import { easeOutBack } from "../../design/motion.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
 import { drawFace } from "./faces.ts";
@@ -315,10 +317,10 @@ function starPath(
 
 const EXPLOSION: [color: string, size: number, points: number, inner: number, rotation: number][] =
   [
-    ["#ee5f55", 0.6, 11, 0.6, 0.2],
-    ["#fb9a3c", 0.45, 11, 0.6, 0.42],
-    ["#ffd84d", 0.32, 9, 0.58, 0.1],
-    ["#fffdf0", 0.18, 8, 0.6, 0.3],
+    [EXPLOSION_COLORS[0], 0.6, 11, 0.6, 0.2],
+    [EXPLOSION_COLORS[1], 0.45, 11, 0.6, 0.42],
+    [EXPLOSION_COLORS[2], 0.32, 9, 0.58, 0.1],
+    [EXPLOSION_COLORS[3], 0.18, 8, 0.6, 0.3],
   ];
 
 /** The explosion button fades in shortly after the giant fruit has arrived, in seconds. */
@@ -333,18 +335,16 @@ export const explosionButton = new Button({
       : null;
   },
   opacity: () => clamp(((game.giant?.buttonTime ?? 0) - BUTTON_DELAY) / BUTTON_FADE, 0, 1),
-  up: ["#c3cefa", "#93a5e8"],
-  down: ["#a5b3ec", "#8394d9"],
-  side: "#6070b8",
+  colors: explosionColors,
   symbol: (c, r, shadow) => {
-    EXPLOSION.forEach(([color, size, points, inner, rotation], i) => {
+    EXPLOSION.forEach(([shade, size, points, inner, rotation], i) => {
       starPath(c, r * size, points, inner, rotation);
       if (i === 0) {
         c.lineWidth = r * 0.1;
-        c.strokeStyle = shadow ?? "#fff";
+        c.strokeStyle = shadow ?? color.onAccent;
         c.stroke();
       }
-      c.fillStyle = shadow ?? color;
+      c.fillStyle = shadow ?? shade;
       c.fill();
     });
   },

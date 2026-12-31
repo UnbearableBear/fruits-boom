@@ -1,3 +1,4 @@
+import { GLASS_JUICE, GLASS_SURFACE, glassColors, parasolColors } from "../../design/pictures.ts";
 import { easeOutBack } from "../../design/motion.ts";
 import { drawDisc, drawStill, sizedSprite } from "../../engine/sprites.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
@@ -23,7 +24,6 @@ const FOOT = 0.15;
 /** Height of the circles seen from the side. */
 const FLAT = 0.17;
 const WALL = 0.022;
-const GLASS_EDGE = "rgba(255,255,255,.95)";
 const GLASS_LINE = 0.016;
 const JUICE_BOTTOM = -0.07;
 const JUICE_TOP = -0.92;
@@ -69,14 +69,14 @@ function sides(c: Context, top: number, bottom: number, inset: number): void {
 function paintBack(c: Context): void {
   sides(c, -1, 0, 0);
   c.ellipse(0, -1, TOP, TOP * FLAT, 0, 0, Math.PI, true);
-  c.fillStyle = "rgba(255,255,255,.3)";
+  c.fillStyle = glassColors.back;
   c.fill();
   // The thick foot
   sides(c, JUICE_BOTTOM + 0.015, 0, 0);
-  c.fillStyle = "rgba(255,255,255,.45)";
+  c.fillStyle = glassColors.foot;
   c.fill();
   // The far side of the rim: what is in the glass passes in front of it.
-  c.strokeStyle = GLASS_EDGE;
+  c.strokeStyle = glassColors.edge;
   c.lineWidth = GLASS_LINE;
   c.beginPath();
   c.ellipse(0, -1, TOP, TOP * FLAT, 0, Math.PI, TAU);
@@ -86,7 +86,7 @@ function paintBack(c: Context): void {
 function paintFront(c: Context): void {
   c.lineCap = "round";
   c.lineJoin = "round";
-  c.strokeStyle = GLASS_EDGE;
+  c.strokeStyle = glassColors.edge;
   c.lineWidth = GLASS_LINE;
   sides(c, -1, 0, 0);
   c.stroke();
@@ -99,7 +99,7 @@ function paintFront(c: Context): void {
     [-0.72, -0.22, -0.16, 0.026],
     [0.78, -0.86, -0.6, 0.014],
   ]) {
-    c.strokeStyle = "rgba(255,255,255,.55)";
+    c.strokeStyle = glassColors.shine;
     c.lineWidth = width;
     c.beginPath();
     c.moveTo(x * halfWidth(top), top);
@@ -108,14 +108,11 @@ function paintFront(c: Context): void {
   }
 }
 
-const JUICE = ["#ee7081", "#f9a662", "#ffd873"];
-
 /** The color of the surface at some level: like the juice there, but lighter. */
 function surfaceColor(level: number): string {
   const step = Math.round(level * 6) / 3;
   const i = step < 1 ? 0 : 1;
-  const light = ["#f7a3ae", "#fcc795", "#ffe9a8"];
-  return mixColors(light[i], light[i + 1], step - i);
+  return mixColors(GLASS_SURFACE[i], GLASS_SURFACE[i + 1], step - i);
 }
 
 /** Draws the juice from one image of a full glass, cropped at its level. */
@@ -132,7 +129,7 @@ function drawJuice(level: number, h: number): void {
     c.scale(unit, unit);
     c.translate(0, -JUICE_TOP);
     const colors = c.createLinearGradient(0, JUICE_BOTTOM, 0, JUICE_TOP);
-    JUICE.forEach((color, i) => colors.addColorStop(i / (JUICE.length - 1), color));
+    GLASS_JUICE.forEach((color, i) => colors.addColorStop(i / (GLASS_JUICE.length - 1), color));
     c.fillStyle = colors;
     sides(c, JUICE_TOP, JUICE_BOTTOM, WALL);
     c.fill();
@@ -147,7 +144,7 @@ function drawJuice(level: number, h: number): void {
   for (let i = 0; i < 5; i++) {
     const rise = (game.time * (0.1 + 0.02 * i) + i * 0.37) % 1;
     const x = Math.sin(i * 2.4 + rise * 5) * FOOT * 0.62;
-    if (depth > 0.08) drawDisc("rgba(255,255,255,.4)", x * h, (JUICE_BOTTOM - depth * rise) * h, h * (0.006 + 0.002 * (i % 3))); // prettier-ignore
+    if (depth > 0.08) drawDisc(glassColors.bubble, x * h, (JUICE_BOTTOM - depth * rise) * h, h * (0.006 + 0.002 * (i % 3))); // prettier-ignore
   }
   const a = (halfWidth(y) - WALL) * h;
   const pouring = level < cutShare();
@@ -164,7 +161,7 @@ function drawDrips(level: number, h: number): void {
     const fall = (game.phaseTime * 2.2 + i / 6) % 1;
     const y = from + (surface - from) * fall * fall;
     const r = h * (0.016 + 0.006 * (i % 3));
-    drawDisc(JUICE[i % 3], Math.sin(i * 2.1) * 0.05 * h, y * h, r, r * (1 + fall * 0.7));
+    drawDisc(GLASS_JUICE[i % 3], Math.sin(i * 2.1) * 0.05 * h, y * h, r, r * (1 + fall * 0.7));
   }
 }
 
@@ -177,7 +174,6 @@ const STICK = {
   lean: -0.36,
 };
 const STICK_WIDTH = 0.018;
-const WOOD = "#a87850";
 
 /** The canopy of a paper parasol, from the middle of its lower edge. */
 function paintCanopy(c: Context): void {
@@ -186,7 +182,7 @@ function paintCanopy(c: Context): void {
   c.lineCap = "round";
   c.lineJoin = "round";
   const edges = [-1, -0.68, -0.24, 0.24, 0.68, 1].map((x) => x * a);
-  c.strokeStyle = "#d9687a";
+  c.strokeStyle = parasolColors.outline;
   c.lineWidth = 0.007;
   for (let i = 0; i < edges.length - 1; i++) {
     const [left, right] = [edges[i], edges[i + 1]];
@@ -195,11 +191,11 @@ function paintCanopy(c: Context): void {
     c.quadraticCurveTo(left * 0.85, top + a * 0.16, left, 0);
     c.quadraticCurveTo((left + right) / 2, -0.028, right, 0);
     c.quadraticCurveTo(right * 0.85, top + a * 0.16, 0, top);
-    c.fillStyle = i % 2 ? "#fff3cf" : "#f58a9b";
+    c.fillStyle = parasolColors.stripes[i % 2];
     c.fill();
     c.stroke();
   }
-  c.strokeStyle = c.fillStyle = WOOD;
+  c.strokeStyle = c.fillStyle = parasolColors.stick;
   c.lineWidth = STICK_WIDTH;
   c.beginPath();
   c.moveTo(0, top);
@@ -221,7 +217,7 @@ function drawParasol(level: number, h: number): void {
   g.save();
   g.translate(x * h, foot * h);
   g.rotate(lean);
-  g.fillStyle = WOOD;
+  g.fillStyle = parasolColors.stick;
   g.globalAlpha = opacity;
   // Up to the middle of the canopy, which hides its end.
   const end = length + PARASOL * 0.3;

@@ -6,3 +6,9 @@ export function mixColors(a: string, b: string, amount: number): string {
   );
   return `rgb(${mixed.join(",")})`;
 }
+
+/** A see-through #rrggbb color, from 0 to 1. */
+export function alpha(color: string, opacity: number): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${opacity})`;
+}

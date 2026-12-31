@@ -1,3 +1,4 @@
+import { FIREWORKS, fireworkColors } from "../design/pictures.ts";
 import { drawDisc, drawStill, sizedSprite } from "../engine/sprites.ts";
 import { g, view } from "../engine/view.ts";
 import { context2d, fillEllipse, makeCanvas } from "../lib/canvas.ts";
@@ -7,15 +8,6 @@ import { type Rocket, game } from "./state.ts";
 
 /* ---------- Fireworks: thin, silent, and always behind the scenery ---------- */
 
-const COLOR_PAIRS = [
-  ["#ef5777", "#ffc857"],
-  ["#ff8c42", "#ffe08a"],
-  ["#e0a100", "#ff7aa2"],
-  ["#2fae6d", "#c6e86b"],
-  ["#2f9be0", "#9be7ff"],
-  ["#6a6fe8", "#f78fd0"],
-  ["#b257d6", "#ffd166"],
-];
 const FLIGHT_TIME = 0.85;
 
 export function addRocket(
@@ -43,7 +35,7 @@ export function celebrate(count: number, gap: number, reason: keyof typeof skipN
 function openFirework(x: number, y: number): void {
   const { S } = view;
   const shape = pick(["peony", "peony", "double", "willow", "heart", "palm"]);
-  let colors = pick(COLOR_PAIRS);
+  let colors = pick(FIREWORKS);
   const size = S * rand(0.25, 0.34);
   const drag = shape === "willow" ? 1.5 : 2.3;
   const sparks: { vx: number; vy: number; color: number; phase: number }[] = [];
@@ -75,7 +67,7 @@ function openFirework(x: number, y: number): void {
       addAt(rand(0, TAU), Math.sqrt(1 - z * z) * rand(0.92, 1.05), i % 3 === 0 ? 1 : 0);
     }
   }
-  if (shape === "willow") colors = ["#e9a820", "#ffe59a"];
+  if (shape === "willow") colors = fireworkColors.willow;
   const trails: Record<string, number> = { willow: 0.6, palm: 0.42, peony: 0.34 };
   game.fireworks.push({
     x,
@@ -83,7 +75,7 @@ function openFirework(x: number, y: number): void {
     time: 0,
     duration: shape === "willow" ? 2.9 : rand(1.9, 2.3),
     colors,
-    nightColors: colors.map((color) => mixColors(color, "#ffffff", 0.38)),
+    nightColors: colors.map((color) => mixColors(color, fireworkColors.night, 0.38)),
     sparks,
     drag,
     gravity: (shape === "willow" ? 0.34 : 0.17) * S,
@@ -121,7 +113,18 @@ function drawRocket(rocket: Rocket, line: number, night: boolean): void {
   const [x, y] = rocketPosition(rocket, progress);
   const [tailX, tailY] = rocketPosition(rocket, Math.max(0, progress - 0.27));
   g.globalAlpha = 0.85;
-  drawStreak(x, y, x - tailX, y - tailY, night ? "#ffe9a8" : "#e9a23b", 9, 0, line * 1.4, 0, base);
+  drawStreak(
+    x,
+    y,
+    x - tailX,
+    y - tailY,
+    night ? fireworkColors.rocketNight : fireworkColors.rocket,
+    9,
+    0,
+    line * 1.4,
+    0,
+    base,
+  );
   g.setTransform(base);
   for (let k = 0; k < 14; k++) {
     const p = progress - 0.02 - k * 0.028;
@@ -130,7 +133,7 @@ function drawRocket(rocket: Rocket, line: number, night: boolean): void {
     const drift = Math.sin(k * 12.9 + rocket.endY) * 0.5;
     g.globalAlpha = 0.55 * (1 - k / 14);
     drawDisc(
-      night ? "#fff3c4" : "#efb04f",
+      night ? fireworkColors.emberNight : fireworkColors.ember,
       emberX + drift * k * S * 0.0028,
       emberY + k * S * 0.0016,
       line * 0.6,
@@ -234,8 +237,8 @@ export function drawFireworks(): void {
       g.scale(k, k);
       drawStill("flash", 0, 0, size, 1, (c) => {
         const gradient = c.createRadialGradient(0, 0, 0, 0, 0, size);
-        gradient.addColorStop(0, "rgba(255,248,215,.7)");
-        gradient.addColorStop(1, "rgba(255,240,190,0)");
+        gradient.addColorStop(0, fireworkColors.flash);
+        gradient.addColorStop(1, fireworkColors.flashEnd);
         c.fillStyle = gradient;
         c.fillRect(-size, -size, size * 2, size * 2);
       });
@@ -243,7 +246,7 @@ export function drawFireworks(): void {
     }
 
     const colors = night ? f.nightColors : f.colors;
-    const headColor = night ? "#fffdf0" : f.colors[1];
+    const headColor = night ? fireworkColors.headNight : f.colors[1];
     const glow = night ? 0.24 : 0.15;
     const tailTime = Math.max(0, f.time - f.trail);
     const spread = reach(f.time);

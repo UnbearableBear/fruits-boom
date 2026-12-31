@@ -1,3 +1,4 @@
+import { skyColors } from "../../design/scenery.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { TAU, rand } from "../../lib/math.ts";
@@ -20,7 +21,7 @@ export function drawClouds(): void {
     g.translate(cloud.x * view.W, cloud.y * view.H);
     g.scale(cloud.scale / 1.25, cloud.scale / 1.25);
     drawStill("cloud", 0, 0, s * 1.5, 1, (c) => {
-      c.fillStyle = "#fffaf0";
+      c.fillStyle = skyColors.cloud;
       c.beginPath();
       c.arc(-s * 0.9, 0, s * 0.55, 0, TAU);
       c.arc(-s * 0.2, -s * 0.35, s * 0.75, 0, TAU);

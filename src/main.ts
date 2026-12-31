@@ -1,4 +1,5 @@
 import "./assets/style.css";
+import { FONT } from "./design/type.ts";
 import { pauseAudio, startAudio } from "./engine/audio.ts";
 import { listenToMouse, updateCursor } from "./app/cursor.ts";
 import { cancelPointers, listenToPointers } from "./app/input.ts";
@@ -30,7 +31,7 @@ function frame(now: number): void {
 }
 
 // The numbers are drawn on the canvas, so the font has to be there first.
-await document.fonts.load("40px Lilita").catch(() => []);
+await document.fonts.load(`40px ${FONT}`).catch(() => []);
 resize();
 buildStickers();
 buildMud();

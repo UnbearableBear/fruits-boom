@@ -1,3 +1,4 @@
+import { fruitColors, fruitLight, rottenColors } from "../../design/fruits.ts";
 import { view } from "../../engine/view.ts";
 import { context2d, fillEllipse, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
@@ -11,6 +12,10 @@ export interface Sprites {
 
 export interface Fruit extends FruitShape, Sprites {
   rotten: false;
+  outline: string;
+  skin: string;
+  juice: string;
+  /** Of the cheeks. */
   light: string;
   radius: number;
 }
@@ -30,7 +35,7 @@ export type AnyFruit = Fruit | RottenFruit;
 
 const highlightY: Partial<Record<FruitName, number>> = { pear: 20, pineapple: -14 };
 
-function render(fruit: FruitShape, radius: number, draw: Draw): HTMLCanvasElement {
+function render(fruit: Fruit, radius: number, draw: Draw): HTMLCanvasElement {
   const k = (radius * view.D) / 100;
   const sprite = makeCanvas(300 * k, 300 * k);
   const c = context2d(sprite);
@@ -54,21 +59,21 @@ function render(fruit: FruitShape, radius: number, draw: Draw): HTMLCanvasElemen
 }
 
 /** Renders the cut face of a fruit at a given radius. */
-function renderInside(fruit: FruitShape, radius: number): HTMLCanvasElement {
+function renderInside(fruit: Fruit, radius: number): HTMLCanvasElement {
   return render(fruit, radius, fruit.drawFlesh);
 }
 
 /** Renders a fruit at a given radius: the whole fruit and its cut face. */
-export function renderFruit(fruit: FruitShape, radius: number): Sprites {
+export function renderFruit(fruit: Fruit, radius: number): Sprites {
   const whole = render(fruit, radius, (c) => {
     fruit.drawSkin?.(c);
-    c.fillStyle = "rgba(80,60,140,.13)";
+    c.fillStyle = fruitLight.shade;
     c.beginPath();
     c.rect(-150, -150, 300, 300);
     c.ellipse(-16, -20, 103, 100, 0, 0, TAU, true);
     c.fill();
     if (fruit.name !== "banana") {
-      fillEllipse(c, "rgba(255,255,255,.2)", -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
+      fillEllipse(c, fruitLight.shine, -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
     }
   });
   return { whole, inside: renderInside(fruit, radius) };
@@ -76,14 +81,12 @@ export function renderFruit(fruit: FruitShape, radius: number): Sprites {
 
 const blank = makeCanvas(1, 1);
 
-export const FRUITS: Fruit[] = SHAPES.map((shape) => ({
-  ...shape,
-  rotten: false,
-  light: mixColors(shape.skin, "#fffaf0", 0.62),
-  radius: 0,
-  whole: blank,
-  inside: blank,
-}));
+export const FRUITS: Fruit[] = SHAPES.map((shape) => {
+  const { outline, skin, juice } = fruitColors[shape.name];
+  const light = mixColors(skin, fruitLight.cheeks, 0.62);
+  const sprites = { radius: 0, whole: blank, inside: blank };
+  return { ...shape, ...sprites, rotten: false, outline, skin, juice, light };
+});
 
 export function fruitNamed(name: FruitName): Fruit {
   const fruit = FRUITS.find((f) => f.name === name);
@@ -91,7 +94,6 @@ export function fruitNamed(name: FruitName): Fruit {
   return fruit;
 }
 
-export const ROTTEN_JUICE = "#6b5a1e";
 const ROTTEN_NAMES: FruitName[] = ["apple", "orange", "banana", "strawberry"];
 
 export const ROTTEN: RottenFruit[] = ROTTEN_NAMES.map((name) => {
@@ -100,8 +102,8 @@ export const ROTTEN: RottenFruit[] = ROTTEN_NAMES.map((name) => {
   return {
     rotten: true,
     source,
-    outline: "#5f5c33",
-    juice: ROTTEN_JUICE,
+    outline: rottenColors.outline,
+    juice: rottenColors.juice,
     scale,
     faceY,
     faceScale,
@@ -126,13 +128,13 @@ function spoil(image: HTMLCanvasElement): HTMLCanvasElement {
   const k = image.width / 300;
   c.drawImage(image, 0, 0);
   c.globalCompositeOperation = "source-atop";
-  c.fillStyle = "rgba(126,136,72,.74)";
+  c.fillStyle = rottenColors.skin;
   c.fillRect(0, 0, sprite.width, sprite.height);
   c.scale(k, k);
   c.translate(150, 150);
   for (const [x, y, r] of MOLD) {
-    fillEllipse(c, "rgba(88,80,50,.75)", x, y, r, r * 0.8);
-    fillEllipse(c, "rgba(200,212,150,.85)", x - 2, y - 2, r * 0.45, r * 0.35);
+    fillEllipse(c, rottenColors.mold, x, y, r, r * 0.8);
+    fillEllipse(c, rottenColors.moldLight, x - 2, y - 2, r * 0.45, r * 0.35);
   }
   return sprite;
 }

@@ -1,3 +1,4 @@
+import { color } from "../design/tokens.ts";
 import { drawDisc } from "../engine/sprites.ts";
 import { g, view } from "../engine/view.ts";
 import { TAU, clamp, rand } from "../lib/math.ts";
@@ -83,7 +84,7 @@ export function drawParticles(): void {
     if (p.image) {
       g.drawImage(p.image, -p.size / 2, -p.size / 2, p.size, p.size);
     } else {
-      drawDisc(p.color ?? "#fff", 0, 0, p.size);
+      drawDisc(p.color ?? color.onAccent, 0, 0, p.size);
     }
   }
   g.setTransform(D, 0, 0, D, 0, 0);

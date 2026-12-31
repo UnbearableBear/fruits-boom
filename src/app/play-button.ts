@@ -1,3 +1,4 @@
+import { color, playColors } from "../design/tokens.ts";
 import { goFullscreen } from "../engine/platform.ts";
 import { isPortrait, isWide, view } from "../engine/view.ts";
 import { startRound } from "../features/round/round.ts";
@@ -27,10 +28,8 @@ export function startGame(): void {
 
 export const playButton = new Button({
   place: () => (game.phase === "playing" ? null : playButtonPlace()),
-  up: ["#a5e2b3", "#74c48b"],
-  down: ["#86cc98", "#66b27d"],
-  side: "#4a9463",
-  symbol: (c, r, shadow = "#fff") => {
+  colors: playColors,
+  symbol: (c, r, shadow = color.onAccent) => {
     c.lineWidth = r * 0.18;
     c.beginPath();
     c.moveTo(-r * 0.21, -r * 0.35);

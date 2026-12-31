@@ -1,3 +1,4 @@
+import { titleColors } from "../../design/pictures.ts";
 import { easeInOut } from "../../design/motion.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { g, view } from "../../engine/view.ts";
@@ -29,8 +30,6 @@ import { keepMusicOn, sfx } from "../../world/sounds.ts";
 import { type Breakable, type Pointer, type Swelling, game } from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
 
-/** Of each word, when it opens. */
-const JUICES = ["#ea8aa8", "#f2a04a"];
 const FIRST_POP = 0.25;
 /** Between two letters, in seconds. */
 const POP_GAP = 0.13;
@@ -156,8 +155,8 @@ function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedW
   const kind = {
     whole: image,
     inside: image,
-    outline: "#ffffff",
-    juice: JUICES[word],
+    outline: titleColors.border,
+    juice: titleColors.juices[word],
     radius: side / 3,
   };
   return { kind, x, y, cracks: makeCracks({ kind, x, y }, word) };

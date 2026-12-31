@@ -48,8 +48,16 @@ export default defineConfig({
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
       "vite-plus/vitest-matcher-types": "error",
+      "import/no-cycle": "error",
+      "game/layers": "error",
+      "game/colors": "error",
+      "game/fonts": "error",
     },
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
+    jsPlugins: [
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      "./lint/architecture.ts",
+    ],
     options: { typeAware: true, typeCheck: true },
   },
 });

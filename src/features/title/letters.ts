@@ -1,3 +1,5 @@
+import { LETTER_COLORS, titleColors } from "../../design/pictures.ts";
+import { setFont } from "../../design/type.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { isWide, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
@@ -10,16 +12,6 @@ import { type Circle } from "../../lib/geometry.ts";
  */
 
 export const WORDS = ["FRUITS", "BOOM"];
-/** Of the letters, then of their outlines. */
-const COLORS = [
-  ["#ffb8cb", "#ea8aa8"],
-  ["#ffcfa8", "#efa673"],
-  ["#fff0a8", "#e8c455"],
-  ["#bdeec9", "#7fcb97"],
-  ["#b5e3fb", "#7dbfe8"],
-  ["#d9c6f7", "#ad95e0"],
-];
-
 export interface Letter {
   char: string;
   colors: string[];
@@ -49,12 +41,6 @@ const LINE_HEIGHT = 1.14;
 const WORD_GAP = 0.38;
 const SPACING = 0.05;
 
-const setFont = (c: Context, size: number) => {
-  c.font = `${size}px Lilita, sans-serif`;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-};
-
 /** Each line is an arc, and they share the same center, like the bands of a rainbow. */
 function makeLayout(lines: string[], radius: number): Layout {
   const c = context2d(makeCanvas(1, 1));
@@ -68,7 +54,7 @@ function makeLayout(lines: string[], radius: number): Layout {
     let x = -widths.reduce((a, b) => a + b, 0) / 2;
     Array.from(line).forEach((char, j) => {
       const turn = letters.length;
-      const colors = COLORS[turn % COLORS.length];
+      const colors = LETTER_COLORS[turn % LETTER_COLORS.length];
       const angle = (x + widths[j] / 2) / arc;
       if (char !== " ") letters.push({ char, colors, angle, radius: arc, turn, ...position(turn) });
       x += widths[j];
@@ -124,7 +110,7 @@ export function paintLetter(
   setFont(c, size);
   c.lineJoin = "round";
   if (part === "border") {
-    c.strokeStyle = "#ffffff";
+    c.strokeStyle = titleColors.border;
     c.lineWidth = size * 0.27;
     c.strokeText(char, 0, 0);
     return;

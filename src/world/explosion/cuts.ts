@@ -1,3 +1,5 @@
+import { lightColors } from "../../design/pictures.ts";
+import { alpha } from "../../lib/color.ts";
 import { g } from "../../engine/view.ts";
 import { type Context, polyline } from "../../lib/canvas.ts";
 import { type Point } from "../../lib/geometry.ts";
@@ -70,18 +72,15 @@ export function drawCuts(
 
 export const slitPens = (fruit: Breakable): [string, number][] => [
   [fruit.outline, 9.5],
-  ["#fffaf0", 7.2],
+  [lightColors.core, 7.2],
   [fruit.juice, 4],
 ];
 export const HALO_PENS = [42, 38, 34, 31, 28, 25, 22, 19, 16, 13, 11].map(
-  (width, i): [string, number] => [
-    `rgba(255,${226 + i},${130 + i * 4},${(0.05 + i * 0.012).toFixed(3)})`,
-    width,
-  ],
+  (width, i): [string, number] => [alpha(lightColors.edge, 0.05 + i * 0.012), width],
 );
 export const CORE_PENS: [string, number][] = [
-  ["#ffe9a0", 8.4],
-  ["#fffdf0", 5],
+  [lightColors.edge, 8.4],
+  [lightColors.core, 5],
 ];
 
 /** Cracks spread in this many snaps. */

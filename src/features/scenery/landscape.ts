@@ -1,6 +1,12 @@
 import { g, isPortrait, view } from "../../engine/view.ts";
 import { drawClouds } from "./clouds.ts";
-import { DAY, NIGHT, type Palette, type TreeColors } from "./colors.ts";
+import {
+  DAY,
+  NIGHT,
+  type SceneryColors,
+  type TreeColors,
+  skyColors,
+} from "../../design/scenery.ts";
 import {
   type Context,
   context2d,
@@ -62,7 +68,13 @@ function drawTree(c: Context, x: number, y: number, size: number, colors: TreeCo
     fillEllipse(c, colors.light, x + dx * size, y + dy * size, r * size, r * size * 0.8);
 }
 
-function drawHouse(c: Context, x: number, y: number, size: number, colors: Palette["house"]): void {
+function drawHouse(
+  c: Context,
+  x: number,
+  y: number,
+  size: number,
+  colors: SceneryColors["house"],
+): void {
   const shape = (color: string, points: Point[]) => {
     c.fillStyle = color;
     c.beginPath();
@@ -97,7 +109,7 @@ function drawHouse(c: Context, x: number, y: number, size: number, colors: Palet
   box(colors.wall, -0.3, -1.3, -0.14, -1.02);
   box(colors.door, -0.1, -0.42, 0.14, 0);
   for (const left of [-0.44, 0.32]) {
-    box("#fffaf0", left - 0.03, -0.47, left + 0.23, -0.18);
+    box(colors.frame, left - 0.03, -0.47, left + 0.23, -0.18);
     box(colors.glass, left, -0.44, left + 0.2, -0.21);
   }
 }
@@ -117,30 +129,30 @@ function groundTop(): number {
   return Math.max(0, Math.floor(Math.min(H * 0.84 - S * 0.46, H * 0.72 - S * 0.07)));
 }
 
-function paintSky(palette: Palette): HTMLCanvasElement {
+function paintSky(colors: SceneryColors): HTMLCanvasElement {
   const { W, H } = view;
   const [layer, c] = screenCanvas(0, false);
   const gradient = c.createLinearGradient(0, 0, 0, H);
-  palette.sky.forEach((color, i) => gradient.addColorStop(i / (palette.sky.length - 1), color));
+  colors.sky.forEach((color, i) => gradient.addColorStop(i / (colors.sky.length - 1), color));
   c.fillStyle = gradient;
   c.fillRect(0, 0, W, H);
-  if (palette.night) {
+  if (colors === NIGHT) {
     for (let i = 0; i < 60; i++) {
       c.globalAlpha = rand(0.35, 0.9);
-      fillEllipse(c, "#fff6dc", rand(0, W), rand(0, H * 0.55), rand(0.8, 2), rand(0.8, 2));
+      fillEllipse(c, skyColors.star, rand(0, W), rand(0, H * 0.55), rand(0.8, 2), rand(0.8, 2));
     }
   }
   return layer;
 }
 
-function paintGround(palette: Palette): HTMLCanvasElement {
+function paintGround(colors: SceneryColors): HTMLCanvasElement {
   const { W, H, S } = view;
   const [layer, c] = screenCanvas(groundTop(), true);
   const size = S * 0.2;
   const groundY = (x: number) => hillY(x, H * 0.84, S * 0.035, 0.6);
 
-  drawHill(c, H * 0.72, S * 0.06, 2.1, palette.farHill);
-  drawHill(c, H * 0.78, S * 0.04, 4.4, palette.nearHill);
+  drawHill(c, H * 0.72, S * 0.06, 2.1, colors.farHill);
+  drawHill(c, H * 0.78, S * 0.04, 4.4, colors.nearHill);
 
   const houseX = W * 0.17;
   const trees: Point[] = [
@@ -153,14 +165,14 @@ function paintGround(palette: Palette): HTMLCanvasElement {
   trees.forEach(([u, scale], i) => {
     const x = W * u;
     const treeSize = size * scale;
-    const colors = i % 2 ? palette.mauveTree : palette.greenTree;
-    drawTree(c, x, groundY(x) + 4, treeSize, colors);
+    const tree = i % 2 ? colors.mauveTree : colors.greenTree;
+    drawTree(c, x, groundY(x) + 4, treeSize, tree);
   });
-  drawHouse(c, houseX, groundY(houseX) + 5, size * 1.02, palette.house);
-  drawTree(c, W * 0.86, groundY(W * 0.86) + 4, size * 0.85, palette.mauveTree);
-  drawHill(c, H * 0.84, S * 0.035, 0.6, palette.meadow);
+  drawHouse(c, houseX, groundY(houseX) + 5, size * 1.02, colors.house);
+  drawTree(c, W * 0.86, groundY(W * 0.86) + 4, size * 0.85, colors.mauveTree);
+  drawHill(c, H * 0.84, S * 0.035, 0.6, colors.meadow);
 
-  c.fillStyle = palette.fence;
+  c.fillStyle = colors.fence;
   const fenceY = H * 0.885;
   const posts = Math.round(W / (S * 0.065));
   const gap = W / posts;
@@ -177,7 +189,7 @@ function paintGround(palette: Palette): HTMLCanvasElement {
     c.fill();
   }
 
-  drawHill(c, H * 0.95, S * 0.018, 3, palette.grass);
+  drawHill(c, H * 0.95, S * 0.018, 3, colors.grass);
   const tufts = isPortrait() ? 14 : 26;
   const k = S * 0.011;
   for (let i = 0; i < tufts; i++) {
@@ -188,16 +200,16 @@ function paintGround(palette: Palette): HTMLCanvasElement {
         const a = (j * TAU) / 5;
         fillEllipse(
           c,
-          palette.petals[i % 2],
+          colors.petals[i % 2],
           x + Math.cos(a) * k,
           y + Math.sin(a) * k,
           k * 0.75,
           k * 0.75,
         );
       }
-      fillEllipse(c, palette.flowerCenter, x, y, k * 0.6, k * 0.6);
+      fillEllipse(c, colors.flowerCenter, x, y, k * 0.6, k * 0.6);
     } else {
-      c.strokeStyle = palette.blade;
+      c.strokeStyle = colors.blade;
       c.lineWidth = k * 0.4;
       c.lineCap = "round";
       c.beginPath();

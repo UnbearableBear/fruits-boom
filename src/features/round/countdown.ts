@@ -1,5 +1,6 @@
+import { outlinedText } from "../../ui/text.ts";
 import { easeOutBack } from "../../design/motion.ts";
-import { INK } from "../../design/tokens.ts";
+import { color, levelColors } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { ellipse, fillEllipse } from "../../lib/canvas.ts";
@@ -51,22 +52,12 @@ export function updateCountdown(dt: number): void {
  * Draws a digit centered on 0,0, from an image painted once. Large text that changes size on every frame is slow,
  * and flashes as a dark square on some phones.
  */
-function drawDigit(digit: string, size: number, color: string): void {
+function drawDigit(digit: string, size: number, shade: string): void {
   drawStill(`digit ${digit}`, 0, 0, size * 0.65, 1, (c) => {
-    c.font = `${size}px Lilita, sans-serif`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.lineJoin = "round";
-    for (const [outline, width] of [
-      ["#fffaf0", 0.2],
-      [INK, 0.1],
-    ] as const) {
-      c.strokeStyle = outline;
-      c.lineWidth = size * width;
-      c.strokeText(digit, 0, 0);
-    }
-    c.fillStyle = color;
-    c.fillText(digit, 0, 0);
+    outlinedText(c, digit, 0, 0, size, shade, [
+      [color.surface, 0.2],
+      [color.ink, 0.1],
+    ]);
   });
 }
 
@@ -76,7 +67,7 @@ export function drawCountdown(): void {
   if (game.goFlash > 0) {
     const u = 1 - game.goFlash / 0.5;
     g.globalAlpha = 1 - u;
-    g.strokeStyle = "#fffaf0";
+    g.strokeStyle = color.surface;
     g.lineWidth = S * 0.09 * (1 - u);
     ellipse(g, W / 2, H * 0.5, S * (0.25 + u * 0.8), S * (0.25 + u * 0.8));
     g.stroke();
@@ -90,15 +81,15 @@ export function drawCountdown(): void {
   const wobble = Math.sin(age * 13) * Math.exp(-age * 4);
   const scale = (easeOutBack(entrance) + exit * 0.7) * (1 + 0.03 * Math.sin(age * 9));
   const size = S * 0.66;
-  const color = ["#8fd3a0", "#f9d36b", "#f28b8b"][digit - 1];
+  const shade = [levelColors.easy, levelColors.medium, levelColors.hardest][digit - 1];
   const halo = S * (0.3 + age * 0.55);
   g.save();
   g.translate(W / 2, H * 0.52);
   g.globalAlpha = 0.32 * (1 - age / COUNTDOWN_BEAT);
-  fillEllipse(g, color, 0, 0, halo, halo);
+  fillEllipse(g, shade, 0, 0, halo, halo);
   g.globalAlpha = 1 - exit;
   g.rotate((1 - entrance) * -0.5 + wobble * 0.16);
   g.scale(scale * (1 + wobble * 0.14), scale * (1 - wobble * 0.14));
-  drawDigit(String(digit), size, color);
+  drawDigit(String(digit), size, shade);
   g.restore();
 }

@@ -1,0 +1,3 @@
+vp staged
+# The architecture concerns the whole project, not only the files of this commit.
+npm run check

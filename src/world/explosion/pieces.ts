@@ -1,3 +1,4 @@
+import { color } from "../../design/tokens.ts";
 import { view } from "../../engine/view.ts";
 import { type Context, context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Point, simplify } from "../../lib/geometry.ts";
@@ -66,7 +67,8 @@ function findRegions(c: Context, N: number): { labels: Int16Array; regions: Regi
 }
 
 /** Opens these lines in a picture: the gaps between the pieces. */
-const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [["#000", CUT_WIDTH]]);
+/** Any solid color does it: it erases. */
+const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [[color.ink, CUT_WIDTH]]);
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
 export function splitFruit(fruit: Breakable, lines: Point[][]) {

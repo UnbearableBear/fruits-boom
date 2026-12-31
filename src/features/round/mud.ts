@@ -1,10 +1,11 @@
+import { mudColors } from "../../design/pictures.ts";
+import { rottenColors } from "../../design/fruits.ts";
 import { type Sprite } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, ellipse, fillEllipse, makeCanvas } from "../../lib/canvas.ts";
 import { segmentDistance } from "../../lib/geometry.ts";
 import { TAU, clamp, rand } from "../../lib/math.ts";
 import { hardness } from "../../world/difficulty.ts";
-import { ROTTEN_JUICE } from "../../world/fruits/fruits.ts";
 import { addDrops } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { game } from "../../world/state.ts";
@@ -46,19 +47,19 @@ function makeMud(): Sprite {
       c.fill();
     });
   };
-  blob("#5d4a33", 6);
-  blob("#94794f", 0);
-  fillEllipse(c, "rgba(176,152,104,.85)", -26, -30, 34, 22, -0.5);
-  fillEllipse(c, "rgba(108,86,56,.7)", 34, 26, 20, 14);
-  fillEllipse(c, "rgba(108,86,56,.7)", -34, 34, 10, 8);
-  fillEllipse(c, "rgba(244,234,206,.6)", -44, -46, 12, 7, -0.6);
+  blob(mudColors.outline, 6);
+  blob(mudColors.mud, 0);
+  fillEllipse(c, mudColors.light, -26, -30, 34, 22, -0.5);
+  fillEllipse(c, mudColors.dark, 34, 26, 20, 14);
+  fillEllipse(c, mudColors.dark, -34, 34, 10, 8);
+  fillEllipse(c, mudColors.shine, -44, -46, 12, 7, -0.6);
   return sprite;
 }
 
 /** Rotten fruit: mud splashes on the screen, then drips away or gets wiped with the finger. */
 export function splashMud(x: number, y: number): void {
   const { W, H, S, R } = view;
-  addDrops(x, y, ROTTEN_JUICE, 22, 0.7 * S);
+  addDrops(x, y, rottenColors.juice, 22, 0.7 * S);
   sfx.yuck();
   game.sunJoy = 0;
   game.disgust = 2;

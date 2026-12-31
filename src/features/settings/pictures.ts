@@ -1,4 +1,5 @@
-import { INK } from "../../design/tokens.ts";
+import { rabbitColors, turtleColors } from "../../design/pictures.ts";
+import { color } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g } from "../../engine/view.ts";
 import { type Context, fillEllipse } from "../../lib/canvas.ts";
@@ -9,11 +10,11 @@ export function drawTurtle(x: number, y: number, size: number): void {
   g.save();
   g.translate(x, y);
   g.scale(size / 50, size / 50);
-  fillEllipse(g, "#9bd4a0", -22, 20, 9, 8);
-  fillEllipse(g, "#9bd4a0", 20, 20, 9, 8);
-  fillEllipse(g, "#9bd4a0", 42, -2, 13, 12);
-  fillEllipse(g, INK, 46, -5, 2.4, 3);
-  g.strokeStyle = INK;
+  fillEllipse(g, turtleColors.skin, -22, 20, 9, 8);
+  fillEllipse(g, turtleColors.skin, 20, 20, 9, 8);
+  fillEllipse(g, turtleColors.skin, 42, -2, 13, 12);
+  fillEllipse(g, color.ink, 46, -5, 2.4, 3);
+  g.strokeStyle = color.ink;
   g.lineWidth = 2.5;
   g.lineCap = "round";
   g.beginPath();
@@ -22,28 +23,28 @@ export function drawTurtle(x: number, y: number, size: number): void {
   g.beginPath();
   g.arc(0, 16, 34, Math.PI, TAU);
   g.closePath();
-  g.fillStyle = "#66b37c";
+  g.fillStyle = turtleColors.shell;
   g.fill();
-  fillEllipse(g, "#8dcb95", -14, -1, 8, 6.8);
-  fillEllipse(g, "#8dcb95", 8, -6, 9, 7.65);
-  fillEllipse(g, "#8dcb95", 21, 6, 6, 5.1);
+  fillEllipse(g, turtleColors.spots, -14, -1, 8, 6.8);
+  fillEllipse(g, turtleColors.spots, 8, -6, 9, 7.65);
+  fillEllipse(g, turtleColors.spots, 21, 6, 6, 5.1);
   g.restore();
 }
 
 export function drawRabbit(x: number, y: number, size: number): void {
-  const fur = "#d9c8ee";
+  const { fur, ear, tail, nose } = rabbitColors;
   g.save();
   g.translate(x, y);
   g.scale(size / 50, size / 50);
-  fillEllipse(g, "#fffaf0", -32, 8, 9, 9);
+  fillEllipse(g, tail, -32, 8, 9, 9);
   fillEllipse(g, fur, -6, 8, 27, 17);
   fillEllipse(g, fur, -20, 20, 17, 7);
   fillEllipse(g, fur, 18, 22, 12, 5.5);
-  fillEllipse(g, "#c5a0dc", 10, -28, 6.5, 20, -0.5);
+  fillEllipse(g, ear, 10, -28, 6.5, 20, -0.5);
   fillEllipse(g, fur, 19, -30, 6.5, 20, -0.25);
   fillEllipse(g, fur, 25, -6, 16, 14);
-  fillEllipse(g, INK, 30, -9, 2.4, 3.2);
-  fillEllipse(g, "#f5a9b8", 40, -4, 3, 2.4);
+  fillEllipse(g, color.ink, 30, -9, 2.4, 3.2);
+  fillEllipse(g, nose, 40, -4, 3, 2.4);
   g.restore();
 }
 
@@ -51,13 +52,13 @@ export function drawRabbit(x: number, y: number, size: number): void {
 export function paintWrench(c: Context, r: number, background: string): void {
   c.rotate(Math.PI / 4);
   c.lineCap = "round";
-  c.strokeStyle = INK;
+  c.strokeStyle = color.ink;
   c.lineWidth = r * 0.28;
   c.beginPath();
   c.moveTo(0, -r * 0.2);
   c.lineTo(0, r * 0.5);
   c.stroke();
-  fillEllipse(c, INK, 0, -r * 0.36, r * 0.33, r * 0.33);
+  fillEllipse(c, color.ink, 0, -r * 0.36, r * 0.33, r * 0.33);
   c.strokeStyle = background;
   c.lineWidth = r * 0.24;
   c.beginPath();
@@ -75,7 +76,7 @@ export function drawGithubLink({ x, y, r }: Circle): void {
   drawStill("github", x, y, r * 1.05, 1, (c) => {
     c.scale(r / 8, r / 8);
     c.translate(-8, -8);
-    c.fillStyle = INK;
+    c.fillStyle = color.ink;
     c.fill(new Path2D(GITHUB_LOGO));
   });
 }
