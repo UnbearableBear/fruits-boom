@@ -5,15 +5,9 @@ import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
 import { type Segment, followCut, openCuts } from "../../world/cutting.ts";
 import { crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
-import {
-  dropSwelling,
-  finish,
-  makeSwelling,
-  prepareMore,
-  startSwelling,
-} from "../../world/explosion/swelling.ts";
+import { makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
-import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fruits.ts";
+import { type Fruit } from "../../world/fruits/fruits.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { type FlyingFruit, type Pointer, type Swelling, game } from "../../world/state.ts";
@@ -82,32 +76,6 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
 /** Fingers are large and fruits move: a touch this close counts, in fruit radii. */
 const REACH = 1.25;
 
-/** The cracks of each kind of fruit, used again and again: preparing them takes too long for a tap. */
-const prepared = new Map<AnyFruit, Swelling>();
-
-function cracksOf(kind: AnyFruit): Swelling {
-  let cracks = prepared.get(kind);
-  if (!cracks) {
-    const lines = crackLines([0], 5, 165);
-    cracks = makeSwelling({ kind, x: 0, y: 0, cause: "cracks", lines });
-    prepared.set(kind, cracks);
-  }
-  return cracks;
-}
-
-/** Does a little of the work, on each frame of a round. */
-export function preparePops(): void {
-  const next = [...FRUITS, ...ROTTEN].find((kind) => cracksOf(kind).work);
-  if (next) prepareMore(cracksOf(next));
-}
-
-/** The fruits are painted again when the size of the screen changes. */
-export function forgetPops(): void {
-  game.pieces = game.pieces.filter((piece) => !piece.shared);
-  prepared.forEach(dropSwelling);
-  prepared.clear();
-}
-
 /** What a tap here does to the closest flying fruit. */
 export function popAt(x: number, y: number): (() => void) | null {
   let closest: FlyingFruit | undefined;
@@ -148,12 +116,9 @@ function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
   if (cut) {
     sfx.cut(kind);
     addDrops(x, y, kind.juice, 6, 0.4 * view.S);
-    startSwelling(makeSwelling({ kind, cause: "cut", lines: [cut], ...motion }));
-  } else {
-    const cracks = finish(cracksOf(kind));
-    const pieces = cracks.pieces.map((piece) => ({ ...piece, shared: true }));
-    startSwelling({ ...cracks, ...motion, shared: true, pieces });
   }
+  const lines = cut ? [cut] : crackLines([0], 5, 165);
+  startSwelling(makeSwelling({ kind, cause: cut ? "cut" : "cracks", lines, ...motion }));
 }
 
 export function updateFruits(dt: number): void {

@@ -2,7 +2,7 @@ import { forgetSizedSprites } from "../engine/sprites.ts";
 import { fitToWindow, g, view } from "../engine/view.ts";
 import { drawCocktail, updateCocktail } from "../features/results/cocktail.ts";
 import { drawCountdown, updateCountdown } from "../features/round/countdown.ts";
-import { drawFruit, forgetPops, preparePops, updateFruits } from "../features/round/flying.ts";
+import { drawFruit, updateFruits } from "../features/round/flying.ts";
 import { drawGiant, explosionButton, resizeGiant } from "../features/round/giant.ts";
 import { drawMud, updateStains } from "../features/round/mud.ts";
 import { updateSpawner } from "../features/round/round.ts";
@@ -59,7 +59,6 @@ export function step(dt: number): void {
   if (game.phase === "results") updateCocktail(dt);
   updateTitle(dt);
   if (game.phase === "playing") {
-    preparePops();
     if (game.countdown > 0) updateCountdown(dt);
     else updateSpawner(dt);
   }
@@ -110,7 +109,6 @@ export function resize(): void {
   if (!change) return;
   const { kx, ky } = change;
   buildFruitSprites();
-  forgetPops();
   forgetSizedSprites();
   buildScenery();
   for (const fruit of game.fruits) {

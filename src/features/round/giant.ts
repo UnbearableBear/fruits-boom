@@ -11,13 +11,7 @@ import { Button } from "../../ui/button.ts";
 import { fallSpeed } from "../../world/difficulty.ts";
 import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
 import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
-import {
-  dropSwelling,
-  dropSwellings,
-  makeSwelling,
-  prepareMore,
-  startSwelling,
-} from "../../world/explosion/swelling.ts";
+import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit, freeFruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
 import { type FruitName } from "../../world/fruits/shapes.ts";
@@ -98,7 +92,6 @@ export function launchGiant(): void {
 export function resizeGiant(): void {
   const { giant } = game;
   if (giant) {
-    dropCracks();
     freeFruit(giant.kind);
     giant.kind = enlarge(giant.kind.name);
     giant.x = view.W / 2;
@@ -159,14 +152,6 @@ export function explosionButtonPlace(giant: GiantFruit): Circle {
   return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(size, margin * 0.33) };
 }
 
-/** The cracks of a giant fruit that explodes without any cut, prepared a little on each frame. */
-let cracks: Swelling | null = null;
-
-function dropCracks(): void {
-  if (cracks) dropSwelling(cracks);
-  cracks = null;
-}
-
 const explosionOf = (giant: GiantFruit) => ({
   kind: giant.kind,
   x: giant.x,
@@ -176,24 +161,15 @@ const explosionOf = (giant: GiantFruit) => ({
   onBurst: burst,
 });
 
-function cracksOf(giant: GiantFruit): Swelling {
-  cracks ??= makeSwelling({
-    ...explosionOf(giant),
-    cause: "cracks",
-    lines: crackLines([-24, 24], 5, 165),
-    stageCount: CRACK_STAGES,
-  });
-  return cracks;
-}
-
 function detonate(giant: GiantFruit): void {
   // The fingers that are still cutting.
   for (const pointer of game.pointers.values()) endStroke(pointer);
   const { strokes } = giant;
   game.giant = null;
   if (!strokes.length) {
-    startSwelling(cracksOf(giant));
-    cracks = null;
+    const lines = crackLines([-24, 24], 5, 165);
+    const cracks = { cause: "cracks", lines, stageCount: CRACK_STAGES } as const;
+    startSwelling(makeSwelling({ ...explosionOf(giant), ...cracks }));
     return;
   }
   strokes.sort((a, b) => b.inside - a.inside);
@@ -257,13 +233,7 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
   const start = H + radius * 1.6;
   giant.y = start + (giantCenterY() - start) * easeOutBack(entrance);
   if (entrance < 1) return;
-  if (giant.strokes.length) {
-    dropCracks();
-    return;
-  }
-  prepareMore(cracksOf(giant));
-  if (giant.time - giant.lastTouched > PATIENCE) {
-    dropCracks();
+  if (!giant.strokes.length && giant.time - giant.lastTouched > PATIENCE) {
     giant.leaving = true;
     giant.vy = -0.2 * H;
   }

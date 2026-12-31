@@ -22,14 +22,13 @@ function freeStages({ stages }: Swelling): void {
 }
 
 function freePieces(pieces: Piece[]): void {
-  for (const { image, shared } of pieces) if (!shared) freeCanvas(image);
+  for (const { image } of pieces) freeCanvas(image);
 }
 
 /** Frees a swelling that will not explode, even if its pictures are not all made. */
-export function dropSwelling(swelling: Swelling): void {
+function dropSwelling(swelling: Swelling): void {
   swelling.work?.return();
   swelling.work = null;
-  if (swelling.shared) return;
   freeStages(swelling);
   freePieces(swelling.pieces);
 }
@@ -60,7 +59,6 @@ export function makeSwelling(
     drawFace: null,
     duration: swellTime.large,
     small: false,
-    shared: false,
     time: 0,
     progress: 0,
     scale: 1,
@@ -114,12 +112,12 @@ function* prepare(swelling: Swelling): Generator<void, void> {
   swelling.pieces = yield* makePieces(kind, labels, regions, [...lines, ...extensions]);
 }
 
-export function prepareMore(swelling: Swelling): void {
+function prepareMore(swelling: Swelling): void {
   if (swelling.work?.next().done) swelling.work = null;
 }
 
 /** Does all the work that is left. */
-export function finish(swelling: Swelling): Swelling {
+function finish(swelling: Swelling): Swelling {
   while (swelling.work) prepareMore(swelling);
   return swelling;
 }
@@ -182,7 +180,7 @@ function updateSwelling(swelling: Swelling, dt: number): void {
   }
   if (u < 1) return;
   finish(swelling);
-  if (!swelling.shared) freeStages(swelling);
+  freeStages(swelling);
   const cos = Math.cos(swelling.angle);
   const sin = Math.sin(swelling.angle);
   for (const piece of swelling.pieces) {
@@ -210,14 +208,14 @@ export function updatePieces(dt: number): void {
   }
   game.pieces = game.pieces.filter((p) => {
     const visible = p.y < view.H + p.size;
-    if (!visible && !p.shared) freeCanvas(p.image);
+    if (!visible) freeCanvas(p.image);
     return visible;
   });
 }
 
 export function drawSwelling(swelling: Swelling): void {
   const { kind, progress } = swelling;
-  const glow = swelling.stages[stageOf(swelling)];
+  const glow = swelling.stages[Math.min(stageOf(swelling), swelling.stages.length - 1)];
   const size = kind.radius * 3;
   const shake = view.R * progress * progress;
   const shakeX = Math.sin(game.time * 46) * 0.05 * shake;
