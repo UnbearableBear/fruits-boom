@@ -1,3 +1,4 @@
+import type { FaceOwner } from "./faces.ts";
 import type { AnyFruit, Fruit } from "./fruits.ts";
 import type { Point } from "./util.ts";
 
@@ -51,7 +52,8 @@ export interface Pointer {
   /** What the stroke is going through: a flying fruit or a dancer. */
   crossings: { target: object | null; x: number; y: number; length: number }[];
   cuts: number;
-  tap: { x: number; y: number; time: number } | null;
+  /** Until the finger moves. `fruit` is the flying fruit that was touched. */
+  tap: { x: number; y: number; time: number; fruit: FlyingFruit | null } | null;
   stroke: Stroke | null;
 }
 
@@ -90,20 +92,30 @@ export interface Piece {
   angle: number;
   spin: number;
   size: number;
+  /** Its image is used by other explosions. */
+  shared?: boolean;
 }
 
-/** What can explode: a giant fruit, or a word of the title. Its pictures are three radii wide. */
+/** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
 export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
 
 export interface Swelling {
   kind: Breakable;
-  /** Only fruits have a face. */
   giant: GiantFruit | null;
+  /** Only fruits have a face. */
+  face: FaceOwner | null;
+  /** From the first crack to the explosion, in seconds. */
+  duration: number;
+  /** Its images are used by other explosions. */
+  shared: boolean;
   time: number;
   progress: number;
   scale: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
+  angle: number;
   shakeX: number;
   shakeY: number;
   radius: number;
@@ -111,7 +123,7 @@ export interface Swelling {
   pieces: Piece[];
   /** The cuts and their light. With several stages, they spread from the start of each line. */
   stages: Record<"slit" | "halo" | "core", HTMLCanvasElement>[];
-  onBurst: () => void;
+  onBurst: (swelling: Swelling) => void;
 }
 
 export interface Mud {
@@ -198,7 +210,7 @@ export const game = {
   fruits: [] as FlyingFruit[],
   halves: [] as FruitHalf[],
   giant: null as GiantFruit | null,
-  swelling: null as Swelling | null,
+  swellings: [] as Swelling[],
   pieces: [] as Piece[],
   mud: [] as Mud[],
   particles: [] as Particle[],

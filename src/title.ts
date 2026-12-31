@@ -5,6 +5,7 @@ import {
   type Preparation,
   SWELL_TIME,
   crackLines,
+  finish,
   prepareMore,
   prepareSwelling,
   startSwelling,
@@ -281,7 +282,7 @@ function updateExplosion(time: number, dt: number): void {
   if (preparation?.size !== place.size) preparation = null;
   preparation ??= { size: place.size, work: prepareExplosion(place), ready: null };
   if (explodes) {
-    startSwelling(preparation, null);
+    startSwelling(finish(preparation));
     preparation = null;
   } else {
     prepareMore(preparation);

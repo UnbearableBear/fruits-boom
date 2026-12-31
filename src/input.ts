@@ -3,6 +3,7 @@ import { buttons } from "./buttons.ts";
 import { sliceDancers } from "./dancers.ts";
 import { endStroke, strokeGiant } from "./giant.ts";
 import { tapSkyBody } from "./scenery.ts";
+import { fruitAt, popFruit } from "./pop.ts";
 import { cancelPanelPress, dragPanel, pressPanel, releasePanel } from "./settings-panel.ts";
 import { slice, wipeMud } from "./slicing.ts";
 import { type Pointer, game } from "./state.ts";
@@ -24,7 +25,7 @@ export function pointerDown(id: number, x: number, y: number): void {
     color: (nextColor++ * 3) % RAINBOW.length,
     crossings: [],
     cuts: 0,
-    tap: playing ? { x, y, time: game.time } : null,
+    tap: playing ? { x, y, time: game.time, fruit: fruitAt(x, y) } : null,
     stroke: null,
   };
   game.pointers.set(id, pointer);
@@ -64,8 +65,9 @@ export function pointerUp(id: number): void {
   if (!pointer) return;
   endStroke(pointer);
   const { tap } = pointer;
-  if (tap && game.phase === "playing" && game.time - tap.time < 0.4) {
-    tapSkyBody(tap.x, tap.y);
+  if (tap && game.phase === "playing") {
+    if (tap.fruit) popFruit(tap.fruit);
+    else if (game.time - tap.time < 0.4) tapSkyBody(tap.x, tap.y);
   }
   game.fadingTrails.push(pointer);
   game.pointers.delete(id);

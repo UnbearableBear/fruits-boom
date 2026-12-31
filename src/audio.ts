@@ -214,16 +214,19 @@ export const sfx = {
   slit: () => {
     play(PULP, 0, rand(0.6, 0.8), 0.45);
   },
-  /** Slowed twigs, while the cracks of "BOOM" or of a giant fruit spread. */
-  crackle: () => {
+  /** Slowed twigs, while the cracks spread for `duration` seconds. */
+  crackle: (duration: number) => {
     if (!isAllowed()) return;
-    for (let i = 0; i < 5; i++) play(CRACKLE, i * 0.13, rand(0.5, 0.65), 0.45 + i * 0.08);
+    const snaps = Math.max(2, Math.round(duration * 4.4));
+    for (let i = 0; i < snaps; i++)
+      play(CRACKLE, (i / snaps) * duration * 0.57, rand(0.5, 0.65), 0.45 + i * 0.08);
   },
-  /** A real shot, slowed until it sounds like a cannon, with its long echo cut short. */
-  explode: () => {
+  /** A real shot, slowed until it sounds like a cannon, with its long echo cut short. Lighter for a small fruit. */
+  explode: (small: boolean) => {
     if (!context || !isAllowed()) return;
-    const voice = play("boom", 0, 0.5, 1.6);
-    voice?.gain.gain.setTargetAtTime(0, context.currentTime + 0.35, 0.25);
+    const voice = play("boom", 0, small ? 0.75 : 0.6, small ? 1 : 1.8);
+    const end = context.currentTime + (small ? 0.15 : 0.4);
+    voice?.gain.gain.setTargetAtTime(0, end, small ? 0.1 : 0.25);
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);

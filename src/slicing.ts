@@ -42,7 +42,7 @@ function splitFruit(fruit: Sliceable, angle: number, px: number, py: number): Po
 }
 
 /** Rotten fruit: mud splashes on the screen, then drips away or gets wiped with the finger. */
-function cutRotten(fruit: FlyingFruit, angle: number, px: number, py: number): void {
+export function cutRotten(fruit: FlyingFruit, angle: number, px: number, py: number): void {
   const { W, H, S, R } = view;
   fruit.dead = true;
   game.streak = 0;
@@ -71,16 +71,9 @@ function cutRotten(fruit: FlyingFruit, angle: number, px: number, py: number): v
   }
 }
 
-/** The cut itself: two pieces, juice, stars and sound. */
-export function burstFruit(
-  fruit: Sliceable,
-  kind: Fruit,
-  angle: number,
-  px: number,
-  py: number,
-): void {
+/** Drops and stars, where a fruit opens. */
+export function spillJuice(kind: Fruit, x: number, y: number): void {
   const { S, R } = view;
-  const [x, y] = splitFruit(fruit, angle, px, py);
   addDrops(x, y, kind.juice, 14, 0.55 * S);
   for (let i = 0; i < 4; i++) {
     addSprite(star(), x, y, {
@@ -93,15 +86,27 @@ export function burstFruit(
       spin: rand(-5, 5),
     });
   }
+}
+
+/** The cut itself: two pieces, juice, stars and sound. */
+export function burstFruit(
+  fruit: Sliceable,
+  kind: Fruit,
+  angle: number,
+  px: number,
+  py: number,
+): void {
+  const [x, y] = splitFruit(fruit, angle, px, py);
+  spillJuice(kind, x, y);
   sfx.cut(kind);
 }
 
-function cutFruit(fruit: FlyingFruit, kind: Fruit, angle: number, px: number, py: number): void {
+/** A good fruit was cut or touched. */
+export function scoreFruit(fruit: FlyingFruit): void {
   fruit.dead = true;
   game.score++;
   game.streak++;
   game.sunJoy = Math.max(game.sunJoy, 0.6);
-  burstFruit(fruit, kind, angle, px, py);
   if (game.streak % 5 === 0) {
     celebrate(Math.min(5, 1 + game.streak / 5), 0.35, "streak");
     game.sunJoy = 2;
@@ -154,7 +159,8 @@ export function slice(pointer: Pointer, ax: number, ay: number, bx: number, by: 
     if (kind.rotten) {
       cutRotten(fruit, angle, bx, by);
     } else {
-      cutFruit(fruit, kind, angle, bx, by);
+      scoreFruit(fruit);
+      burstFruit(fruit, kind, angle, bx, by);
       celebrateCombo(++pointer.cuts);
     }
   }

@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { type ViteDevServer, createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
@@ -412,6 +413,54 @@ test("BOOM explodes again and again in the title", async () => {
   });
   expect(after).toMatchObject({ before: true, swelling: false, pieces: 0, phase: "playing" });
   expect([...errors, ...other.errors]).toEqual([]);
+});
+
+test("fruits explode quickly when they are touched", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    driver.tapFruits(["orange", "kiwi"]);
+    driver.advance(0.1);
+    const touched = driver.status();
+    driver.advance(0.4);
+    const exploded = driver.status();
+    // Its images are used again: the second explosion must be complete too.
+    driver.advance(3);
+    driver.tapFruits(["orange"]);
+    driver.advance(0.5);
+    const again = driver.status();
+    driver.tapFruits(["rotten"]);
+    return { touched, exploded, again, rotten: driver.status() };
+  });
+  expect(seen.touched).toMatchObject({ swelling: true, score: 2, pieces: 0, fruits: 0 });
+  expect(seen.exploded).toMatchObject({ swelling: false, score: 2, mud: 0 });
+  expect(seen.exploded.pieces).toBeGreaterThan(5);
+  expect(seen.again.pieces).toBeGreaterThan(2);
+  expect(seen.rotten).toMatchObject({ swelling: false, score: 0 });
+  expect(seen.rotten.mud).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("no recording is almost silent", async () => {
+  const { page } = await openGame(390, 844);
+  const names = readdirSync("src/sounds");
+  const quiet = await page.evaluate(async (names) => {
+    const audio = new OfflineAudioContext(1, 1, 44100);
+    const peaks = await Promise.all(
+      names.map(async (name) => {
+        const response = await fetch(`/src/sounds/${name}`);
+        const samples = (await audio.decodeAudioData(await response.arrayBuffer())).getChannelData(
+          0,
+        );
+        return {
+          name,
+          peak: samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0),
+        };
+      }),
+    );
+    return peaks.filter(({ peak }) => peak < 0.2);
+  }, names);
+  expect(quiet).toEqual([]);
 });
 
 test("the music plays on the first screen after a touch, and stops when a round starts", async () => {

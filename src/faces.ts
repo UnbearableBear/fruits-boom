@@ -6,7 +6,7 @@ import { g } from "./view.ts";
 
 export type Expression = "smile" | "wow" | "laugh";
 
-interface FaceOwner {
+export interface FaceOwner {
   kind: Fruit;
   x: number;
   y: number;

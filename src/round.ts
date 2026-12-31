@@ -85,7 +85,7 @@ export function startRound(): void {
     goFlash: 0,
     halves: [],
     giant: null,
-    swelling: null,
+    swellings: [],
     pieces: [],
     mud: [],
     rockets: [],
@@ -218,10 +218,8 @@ function startWave(wave: Wave): void {
 /** Decides when the next wave comes out. */
 export function updateSpawner(dt: number): void {
   const hard = hardness();
-  if (game.swelling || game.giant) {
-    if (game.giant && !game.swelling) updateGiant(game.giant, dt);
-    return;
-  }
+  if (game.giant) updateGiant(game.giant, dt);
+  if (game.giant || game.swellings.some((swelling) => swelling.giant)) return;
   if (game.queue.length) {
     game.queue = game.queue.filter((queued) => {
       queued.delay -= dt;

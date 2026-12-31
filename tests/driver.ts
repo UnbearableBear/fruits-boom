@@ -4,14 +4,14 @@ import { hasParasol, juiceLevel } from "../src/cocktail.ts";
 import { updateCursor } from "../src/cursor.ts";
 import { dancerPositions } from "../src/dancers.ts";
 import { difficulty } from "../src/difficulty.ts";
-import { type FruitName, fruitNamed } from "../src/fruits.ts";
+import { type AnyFruit, type FruitName, ROTTEN, fruitNamed } from "../src/fruits.ts";
 import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
 import { playButtonPlace } from "../src/hud.ts";
 import { pointerDown, pointerMove, pointerUp } from "../src/input.ts";
 import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
 import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
-import { game } from "../src/state.ts";
+import { type FlyingFruit, game } from "../src/state.ts";
 import { titleLetters } from "../src/title.ts";
 import { canvas, view } from "../src/view.ts";
 
@@ -31,6 +31,21 @@ function stroke(ax: number, ay: number, bx: number, by: number): void {
   pointerUp(2);
 }
 
+const stillFruit = (kind: AnyFruit, x: number, y: number): FlyingFruit => ({
+  kind,
+  x,
+  y,
+  vx: 0,
+  vy: 0,
+  gravity: 0,
+  angle: 0.5,
+  wobble: 0,
+  phase: 0,
+  blinkOffset: 0,
+  blinkEvery: 3,
+  dead: false,
+});
+
 export const driver = {
   advance,
   audioStatus,
@@ -40,10 +55,11 @@ export const driver = {
     fruits: game.fruits.length,
     pieces: game.pieces.length,
     giant: game.giant !== null,
-    swelling: game.swelling !== null,
+    swelling: game.swellings.length > 0,
     score: game.score,
     moon: game.moon,
     total: game.total,
+    mud: game.mud.length,
     juice: juiceLevel(),
     parasol: hasParasol(),
   }),
@@ -93,27 +109,25 @@ export const driver = {
     for (const [ax, ay, bx, by] of lines) stroke(x + ax * r, y + ay * r, x + bx * r, y + by * r);
     advance(0.2);
   },
+  /** Touches still fruits, one finger tap each, side by side. */
+  tapFruits(names: (FruitName | "rotten")[]) {
+    startRound();
+    Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
+    game.fruits = names.map((name, i) =>
+      stillFruit(
+        name === "rotten" ? ROTTEN[0] : fruitNamed(name),
+        (view.W * (i + 1)) / (names.length + 1),
+        view.H / 2,
+      ),
+    );
+    for (const { x, y } of game.fruits) tap(x, y);
+  },
   /** Cuts a still, tilted fruit with a horizontal stroke, `height` radii below its center. */
   cutFruitAt(name: FruitName, height: number, x = view.W / 2) {
     const kind = fruitNamed(name);
     const r = kind.radius;
     const y = view.H / 2;
-    game.fruits = [
-      {
-        kind,
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        gravity: 0,
-        angle: 0.5,
-        wobble: 0,
-        phase: 0,
-        blinkOffset: 0,
-        blinkEvery: 3,
-        dead: false,
-      },
-    ];
+    game.fruits = [stillFruit(kind, x, y)];
     const before = game.halves.length;
     stroke(x - r * 1.5, y + height * r, x + r * 1.5, y + height * r);
     game.fruits = [];

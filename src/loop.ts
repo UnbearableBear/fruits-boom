@@ -11,10 +11,11 @@ import {
   drawSwelling,
   resizeGiant,
   updatePieces,
-  updateSwelling,
+  updateSwellings,
 } from "./giant.ts";
 import { drawCountdown, playButton, drawTrail } from "./hud.ts";
 import { cancelPointers } from "./input.ts";
+import { forgetPops, preparePops } from "./pop.ts";
 import { fallSpeed, updateCountdown, updateSpawner } from "./round.ts";
 import {
   buildScenery,
@@ -89,13 +90,14 @@ export function step(dt: number): void {
   updateMoods(dt);
   updatePanel(dt);
   for (const button of buttons) button.update(dt);
-  updateSwelling(dt);
+  updateSwellings(dt);
   updateScenery(dt);
   game.shake = Math.max(0, game.shake - dt);
   updatePieces(dt);
   if (game.phase === "results") updateCocktail(dt);
   updateTitle(dt);
   if (game.phase === "playing") {
+    preparePops();
     if (game.countdown > 0) updateCountdown(dt);
     else updateSpawner(dt);
   }
@@ -184,7 +186,7 @@ export function draw(): void {
   game.fruits.sort((a, b) => Number(a.kind.rotten) - Number(b.kind.rotten));
   game.fruits.forEach(drawFruit);
   drawGiant();
-  drawSwelling();
+  game.swellings.forEach(drawSwelling);
   drawPieces();
   drawDancers();
   drawParticles();
@@ -207,6 +209,7 @@ export function resize(): void {
   if (!change) return;
   const { kx, ky } = change;
   buildFruitSprites();
+  forgetPops();
   forgetSizedSprites();
   buildScenery();
   for (const moving of [...game.fruits, ...game.halves]) {
