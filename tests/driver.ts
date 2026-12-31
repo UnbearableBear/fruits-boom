@@ -1,17 +1,17 @@
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
-import { audioStatus } from "../src/audio.ts";
+import { audioStatus, sfx } from "../src/audio.ts";
 import { hasParasol, juiceLevel } from "../src/cocktail.ts";
 import { updateCursor } from "../src/cursor.ts";
-import { dancerPositions } from "../src/dancers.ts";
 import { difficulty } from "../src/difficulty.ts";
-import { type FruitName, fruitNamed } from "../src/fruits.ts";
+import { type AnyFruit, type FruitName, ROTTEN, fruitNamed } from "../src/fruits.ts";
 import { explosionButtonPlace, launchGiant } from "../src/giant.ts";
 import { playButtonPlace } from "../src/hud.ts";
-import { pointerDown, pointerMove, pointerUp } from "../src/input.ts";
+import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/input.ts";
 import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
 import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
-import { game } from "../src/state.ts";
+import { type FlyingFruit, game } from "../src/state.ts";
+import { titleLetters } from "../src/title.ts";
 import { canvas, view } from "../src/view.ts";
 
 function advance(seconds: number): void {
@@ -30,7 +30,42 @@ function stroke(ax: number, ay: number, bx: number, by: number): void {
   pointerUp(2);
 }
 
+const stillFruit = (kind: AnyFruit, x: number, y: number): FlyingFruit => ({
+  kind,
+  x,
+  y,
+  vx: 0,
+  vy: 0,
+  gravity: 0,
+  angle: 0.5,
+  wobble: 0,
+  phase: 0,
+  blinkOffset: 0,
+  blinkEvery: 3,
+  dead: false,
+});
+
+let swishes = 0;
+const { swish } = sfx;
+sfx.swish = () => {
+  swishes++;
+  swish();
+};
+
 export const driver = {
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  pointerCancel,
+  swishes: () => swishes,
+  /** One fruit alone, that keeps this speed. Returns its place. */
+  flyFruit(y: number, vy: number) {
+    startRound();
+    Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
+    const fruit = { ...stillFruit(fruitNamed("orange"), view.W / 2, y), vy };
+    game.fruits = [fruit];
+    return { x: fruit.x, y, r: fruit.kind.radius };
+  },
   advance,
   audioStatus,
   status: () => ({
@@ -39,9 +74,13 @@ export const driver = {
     fruits: game.fruits.length,
     pieces: game.pieces.length,
     giant: game.giant !== null,
+    swelling: game.swellings.length > 0,
+    cuts: game.swellings.filter((swelling) => swelling.cause === "cut").length,
+    fingers: game.pointers.size,
     score: game.score,
     moon: game.moon,
     total: game.total,
+    mud: game.mud.length,
     juice: juiceLevel(),
     parasol: hasParasol(),
   }),
@@ -51,9 +90,15 @@ export const driver = {
     return canvas.style.cursor;
   },
   playButton: playButtonPlace,
+  titleLetters,
+  /** Slashes one letter of the title from top to bottom. */
+  slashLetter(i: number) {
+    const { x, y, r } = titleLetters()[i];
+    stroke(x - r * 0.3, y - r * 1.6, x + r * 0.3, y + r * 1.6);
+  },
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
+  giantPlace: () => game.giant && { x: game.giant.x, y: game.giant.y, r: game.giant.kind.radius },
   giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
-  dancerPositions,
   isPanelOpen,
   settingsIcon,
   panelPlaces,
@@ -63,11 +108,6 @@ export const driver = {
     startRound();
     Object.assign(game, { score, total, countdown: 0, plan: [], fruits: [] });
     advance(0.05);
-  },
-  slashDancer(i: number) {
-    const { x, y, r } = dancerPositions()[i];
-    stroke(x - r * 1.4, y - r * 0.3, x + r * 1.4, y - r * 0.1);
-    draw();
   },
   tap,
   pressPlay() {
@@ -90,34 +130,52 @@ export const driver = {
     for (const [ax, ay, bx, by] of lines) stroke(x + ax * r, y + ay * r, x + bx * r, y + by * r);
     advance(0.2);
   },
+  /** Touches still fruits, one finger tap each, side by side. */
+  tapFruits(names: (FruitName | "rotten")[]) {
+    startRound();
+    Object.assign(game, { countdown: 0, plan: [{ count: 1, rotten: 0, type: "giant" }] });
+    game.fruits = names.map((name, i) =>
+      stillFruit(
+        name === "rotten" ? ROTTEN[0] : fruitNamed(name),
+        (view.W * (i + 1)) / (names.length + 1),
+        view.H / 2,
+      ),
+    );
+    for (const { x, y } of game.fruits) tap(x, y);
+  },
   /** Cuts a still, tilted fruit with a horizontal stroke, `height` radii below its center. */
   cutFruitAt(name: FruitName, height: number, x = view.W / 2) {
     const kind = fruitNamed(name);
     const r = kind.radius;
     const y = view.H / 2;
-    game.fruits = [
-      {
-        kind,
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        gravity: 0,
-        angle: 0.5,
-        wobble: 0,
-        phase: 0,
-        blinkOffset: 0,
-        blinkEvery: 3,
-        dead: false,
-      },
-    ];
-    const before = game.halves.length;
+    game.fruits = [stillFruit(kind, x, y)];
     stroke(x - r * 1.5, y + height * r, x + r * 1.5, y + height * r);
-    game.fruits = [];
+    const swelling = game.swellings[game.swellings.length - 1];
+    const before = game.pieces.length;
+    const { angle, lines } = swelling;
+    const heights = lines[0].map(([a, b]) => (a * Math.sin(angle) + b * Math.cos(angle)) / 100);
+    for (let i = 0; i < 60 && game.swellings.includes(swelling); i++) step(1 / 60);
     draw();
-    return game.halves
-      .slice(before)
-      .map((half) => ({ offset: half.cutOffset, y: (half.y - y) / r }));
+    const pieces = game.pieces.slice(before).map((piece) => (piece.y - swelling.y) / r);
+    return { cuts: lines.length, heights, pieces: pieces.sort((a, b) => a - b) };
+  },
+  /** Slashes a flying fruit along a wave, while it rises. Returns the cut, in hundredths of its radius. */
+  cutRisingFruit() {
+    const kind = fruitNamed("orange");
+    const r = kind.radius;
+    const fruit = { ...stillFruit(kind, view.W / 2, view.H * 0.6), vy: -r * 3 };
+    game.fruits = [fruit];
+    const wave = (t: number) => Math.sin(t * Math.PI * 2) * r * 0.35;
+    const [left, top] = [fruit.x - r * 1.4, fruit.y - r * 0.4];
+    pointerDown(2, left, top);
+    for (let i = 1; i <= 20; i++) {
+      step(1 / 60);
+      pointerMove(2, left + (r * 2.8 * i) / 20, top + wave(i / 20));
+    }
+    pointerUp(2);
+    const { lines } = game.swellings[game.swellings.length - 1];
+    advance(0.36);
+    return { cut: lines[0], pieces: game.pieces.length };
   },
   startRound() {
     startRound();
@@ -137,7 +195,7 @@ export const driver = {
     let burstStep = 0;
     while (game.phase === "playing" && steps++ < 12000) {
       step(1 / 60);
-      if (game.pieces.length) burstStep ||= steps;
+      if (game.swellings.some((swelling) => swelling.giant)) burstStep = steps + 1;
       const { giant } = game;
       if (giant && giant.time > 1 && !giant.leaving) {
         const r = giant.kind.radius;

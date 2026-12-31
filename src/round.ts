@@ -1,5 +1,4 @@
 import { sfx, stopParty } from "./audio.ts";
-import { chooseDancers } from "./dancers.ts";
 import {
   adjustDifficulty,
   difficulty,
@@ -15,6 +14,8 @@ import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
 import { type QueuedFruit, type Wave, cutShare, game } from "./state.ts";
+import { dropPieces, dropSwellings } from "./explosion.ts";
+import { forgetTitle } from "./title.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
@@ -68,6 +69,9 @@ export function startRound(): void {
   setPlaying(true);
   closePanel();
   stopParty();
+  dropSwellings();
+  dropPieces();
+  forgetTitle();
   prepareGiant();
   const plan = makePlan();
   Object.assign(game, {
@@ -83,11 +87,7 @@ export function startRound(): void {
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
     countdownDigit: 4,
     goFlash: 0,
-    halves: [],
     giant: null,
-    swelling: null,
-    pieces: [],
-    splats: [],
     mud: [],
     rockets: [],
     fireworks: [],
@@ -100,7 +100,6 @@ function endRound(): void {
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;
-  chooseDancers();
   // One short party, then everything calms down.
   game.sunJoy = 24;
   sfx.party();
@@ -219,10 +218,8 @@ function startWave(wave: Wave): void {
 /** Decides when the next wave comes out. */
 export function updateSpawner(dt: number): void {
   const hard = hardness();
-  if (game.swelling || game.giant) {
-    if (game.giant && !game.swelling) updateGiant(game.giant, dt);
-    return;
-  }
+  if (game.giant) updateGiant(game.giant, dt);
+  if (game.giant || game.swellings.some((swelling) => swelling.giant)) return;
   if (game.queue.length) {
     game.queue = game.queue.filter((queued) => {
       queued.delay -= dt;

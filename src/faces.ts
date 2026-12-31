@@ -1,4 +1,4 @@
-import type { Fruit } from "./fruits.ts";
+import type { Fruit, RottenFruit } from "./fruits.ts";
 import { drawDisc, drawStill } from "./sprites.ts";
 import { type FlyingFruit, game } from "./state.ts";
 import { type Context, INK, TAU, ellipse, fillEllipse } from "./util.ts";
@@ -141,7 +141,7 @@ export function drawFlies(fruit: FlyingFruit): void {
   }
 }
 
-export function drawSickFace({ kind }: FlyingFruit): void {
+export function drawSickFace(kind: RottenFruit): void {
   const k = (kind.radius / 100) * kind.faceScale;
   g.save();
   g.translate(0, (kind.faceY * kind.radius) / 100);

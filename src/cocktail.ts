@@ -48,7 +48,7 @@ export function updateCocktail(dt: number): void {
 
 function glassPlace(): { x: number; bottom: number; h: number } {
   const { W, H } = view;
-  if (isPortrait()) return { x: W / 2, bottom: H * 0.49, h: Math.min(H * 0.33, W * 0.85) };
+  if (isPortrait()) return { x: W / 2, bottom: H * 0.54, h: Math.min(H * 0.33, W * 0.85) };
   return { x: W / 2, bottom: H * 0.565, h: H * 0.41 };
 }
 

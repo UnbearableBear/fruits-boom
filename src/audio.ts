@@ -13,6 +13,8 @@ const buffers = new Map<string, AudioBuffer>();
 
 let context: AudioContext | null = null;
 let output: GainNode | null = null;
+/** All sounds go through it: it makes them softer. */
+let softener: BiquadFilterNode | null = null;
 const VOLUME = 0.8;
 let soundOn = readNumber("sound") !== 0;
 
@@ -55,14 +57,14 @@ export function startAudio(): void {
   }
   output = context.createGain();
   output.gain.value = soundOn ? VOLUME : 0;
-  const softener = context.createBiquadFilter();
+  softener = context.createBiquadFilter();
   softener.type = "lowpass";
   softener.frequency.value = 4200;
   softener.Q.value = 0.3;
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -12;
   compressor.ratio.value = 6;
-  output.connect(softener).connect(compressor).connect(context.destination);
+  softener.connect(output).connect(compressor).connect(context.destination);
   for (const [path, url] of Object.entries(files)) void loadSound(context, path, url);
 }
 
@@ -71,10 +73,17 @@ export function pauseAudio(paused: boolean): void {
   else void context?.resume();
 }
 
+/**
+ * Is sound allowed yet? Before the first touch, sounds would wait and then all play at once. A button may still play
+ * its own sound: its touch is what allows it.
+ */
+const isAllowed = () => context?.state === "running";
+
 /** For the tests. */
 export function audioStatus() {
   return {
     state: context?.state,
+    music: party.length > 0,
     volume: output?.gain.value,
     loaded: buffers.size,
     expected: Object.keys(files).length,
@@ -89,13 +98,13 @@ export function play(
 ): Voice | null {
   const name = Array.isArray(names) ? pick(names) : names;
   const buffer = buffers.get(name);
-  if (!context || !output || !buffer) return null;
+  if (!context || !softener || !buffer) return null;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   gain.gain.value = volume;
-  source.connect(gain).connect(output);
+  source.connect(gain).connect(softener);
   source.start(context.currentTime + delay);
   return { source, gain };
 }
@@ -115,7 +124,7 @@ function fadeIn(name: string, delay: number, fade: number, volume: number): Voic
   return voice;
 }
 
-/** The music and the cheering of the final party. */
+/** The music of the first screen, or the music and the cheering of the final party. */
 let party: Voice[] = [];
 
 export function stopParty(): void {
@@ -131,9 +140,21 @@ export function stopParty(): void {
   party = [];
 }
 
+/** Plays the music of the first screen, again and again, as soon as sound is allowed. */
+export function keepMusicOn(): void {
+  if (party.length || !isAllowed()) return;
+  const voice = fadeIn("finale", 0, 1.5, 0.5);
+  if (!voice) return;
+  party = [voice];
+  voice.source.onended = () => {
+    party = party.filter((other) => other !== voice);
+  };
+}
+
 const CHOP = ["chop1", "chop2", "chop3"];
 const PULP = ["pulp1", "pulp2"];
 const CRUNCH = ["crunch1", "crunch2", "crunch3"];
+const CRACKLE = ["crackle1", "crackle2"];
 const CRUNCHINESS: Partial<Record<FruitName, number>> = {
   apple: 1.35,
   pear: 1.2,
@@ -144,9 +165,11 @@ const CRUNCHINESS: Partial<Record<FruitName, number>> = {
 
 export const sfx = {
   swish: () => {
+    if (!isAllowed()) return;
     play(["whoosh1", "whoosh2"], 0, rand(0.85, 1.1), 0.3);
   },
   cut: (fruit: Fruit) => {
+    if (!isAllowed()) return;
     const pitch = 1 / Math.max(0.9, fruit.scale);
     const crunch = CRUNCHINESS[fruit.name];
     play(CHOP, 0, pitch * rand(0.92, 1.08), 0.75);
@@ -193,21 +216,19 @@ export const sfx = {
   slit: () => {
     play(PULP, 0, rand(0.6, 0.8), 0.45);
   },
-  swell: () => {
-    play("whoosh1", 0, 0.5, 0.5);
-    play("whoosh1", 0.4, 0.42, 0.6);
-    play("cloth", 0.1, 0.6, 0.35);
-    play("cloth", 0.5, 0.7, 0.4);
+  /** Slowed twigs, while the cracks spread for `duration` seconds. */
+  crackle: (duration: number) => {
+    if (!isAllowed()) return;
+    const snaps = Math.max(2, Math.round(duration * 4.4));
+    for (let i = 0; i < snaps; i++)
+      play(CRACKLE, (i / snaps) * duration * 0.57, rand(0.5, 0.65), 0.45 + i * 0.08);
   },
-  explode: (pieces: number) => {
-    play("melon", 0, 0.9, 0.55);
-    play("tear", 0, 0.8, 0.4);
-    play("splash", 0.06, 0.7, 0.45);
-    play(PULP, 0.1, 0.6, 0.5);
-    for (let i = 0; i < Math.min(9, pieces); i++) {
-      play(CRUNCH, 0.05 + i * 0.07, rand(0.7, 1.1), 0.22);
-      play(PULP, 0.3 + i * 0.12, rand(0.7, 1), 0.18);
-    }
+  /** A real shot, slowed until it sounds like a cannon, with its long echo cut short. Lighter for a small fruit. */
+  explode: (small: boolean) => {
+    if (!context || !isAllowed()) return;
+    const voice = play("boom", 0, small ? 0.75 : 0.6, small ? 1 : 1.8);
+    const end = context.currentTime + (small ? 0.15 : 0.4);
+    voice?.gain.gain.setTargetAtTime(0, end, small ? 0.1 : 0.25);
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);

@@ -13,8 +13,14 @@ export const g = context2d(canvas, { alpha: false });
  */
 export const view = { W: 0, H: 0, S: 0, D: 1, R: 60 };
 
+/** An almost square window can be portrait too: limit sizes by both W and H. */
 export function isPortrait(): boolean {
   return view.H > view.W;
+}
+
+/** Is there room for the name of the game on one line? */
+export function isWide(): boolean {
+  return view.W > view.H * 1.7;
 }
 
 /** Computers get their full resolution, up to 4K. Phones and tablets are capped so that they stay smooth. */

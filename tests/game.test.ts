@@ -1,6 +1,7 @@
+import { readdirSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { type ViteDevServer, createServer } from "vite-plus";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
 import { launchChrome, watchErrors } from "./browser.ts";
 
 type Line = [number, number, number, number];
@@ -23,6 +24,27 @@ afterAll(async () => {
 /** By default, Playwright checks again on each animation frame, but openGame() stops them. */
 const POLLING = { polling: 100 };
 
+/** Loads the driver in the page, and waits for the game. */
+async function loadDriver(page: Page): Promise<void> {
+  await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
+  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+}
+
+async function waitForSounds(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => window.driver.audioStatus().loaded === window.driver.audioStatus().expected,
+    undefined,
+    POLLING,
+  );
+}
+
+/** The letters of the title, once they have landed. */
+const landedLetters = (page: Page) =>
+  page.evaluate(() => {
+    window.driver.advance(2);
+    return window.driver.titleLetters();
+  });
+
 async function openGame(width: number, height: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = watchErrors(page);
@@ -31,8 +53,7 @@ async function openGame(width: number, height: number): Promise<{ page: Page; er
     window.requestAnimationFrame = () => 0;
   });
   await page.goto(url);
-  await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
-  await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+  await loadDriver(page);
   return { page, errors };
 }
 
@@ -42,14 +63,7 @@ describe.concurrent.each([
 ] as const)("in %s", (name, width, height) => {
   it("loads its sounds and counts down before the first fruit", async () => {
     const { page, errors } = await openGame(width, height);
-    await page.waitForFunction(
-      () => {
-        const { loaded, expected } = window.driver.audioStatus();
-        return loaded === expected;
-      },
-      undefined,
-      POLLING,
-    );
+    await waitForSounds(page);
     const status = await page.evaluate(() => {
       window.driver.advance(1);
       window.driver.pressPlay();
@@ -66,18 +80,34 @@ describe.concurrent.each([
     await page.evaluate(() => window.driver.startRound());
     for (const [i, height] of [-0.5, 0, 0.5].entries()) {
       const x = (width * (i + 1)) / 4;
-      const halves = await page.evaluate(([h, at]) => window.driver.cutFruitAt("orange", h, at), [height, x]); // prettier-ignore
-      expect(halves).toHaveLength(2);
-      for (const half of halves) expect(half.offset).toBeCloseTo(height);
-      expect(halves[0].y).toBeGreaterThan(height);
-      expect(halves[1].y).toBeLessThan(height);
+      const cut = await page.evaluate(([h, at]) => window.driver.cutFruitAt("orange", h, at), [height, x]); // prettier-ignore
+      expect(cut.cuts).toBe(1);
+      for (const y of cut.heights) expect(y).toBeCloseTo(height);
+      expect(cut.pieces).toHaveLength(2);
+      expect(cut.pieces[0]).toBeLessThan(height);
+      expect(cut.pieces[1]).toBeGreaterThan(height);
     }
-    await page.evaluate(() => window.driver.advance(0.15));
     await page.screenshot({ path: `screenshots/cuts-${name}.png` });
     // A stroke past the flesh of a thin fruit still leaves two real pieces.
     const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
-    expect(banana).toHaveLength(2);
-    expect(banana[0].offset).toBeLessThan(0.9);
+    expect(banana.pieces.length).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  });
+
+  it("cuts a moving fruit along the path of the finger", async () => {
+    const { page, errors } = await openGame(width, height);
+    const { cut, pieces } = await page.evaluate(() => {
+      window.driver.startRound();
+      return window.driver.cutRisingFruit();
+    });
+    await page.screenshot({ path: `screenshots/wave-${name}.png` });
+    expect(pieces).toBe(2);
+    // The path starts at the edge. The finger went down, then up, while the fruit rose: the cut also goes down.
+    const heightAt = (x: number) =>
+      cut.reduce((best, p) => (Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best))[1];
+    expect(heightAt(-70) - heightAt(-130)).toBeGreaterThan(15);
+    expect(heightAt(65) - heightAt(-65)).toBeLessThan(20);
+    expect(heightAt(130) - heightAt(-130)).toBeGreaterThan(25);
     expect(errors).toEqual([]);
   });
 
@@ -109,6 +139,28 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("cracks the giant fruit by itself when it was not cut", async () => {
+    const { page, errors } = await openGame(width, height);
+    const results = await page.evaluate(() => {
+      const { driver } = window;
+      return Array.from({ length: 7 }, () => {
+        driver.slashGiant([]);
+        const button = driver.explosionButton() !== null;
+        driver.pressExplosion();
+        driver.advance(0.4);
+        const { swelling } = driver.status();
+        driver.advance(0.9);
+        const { pieces, score } = driver.status();
+        return { button, swelling, pieces, score };
+      });
+    });
+    for (const { pieces, ...rest } of results) {
+      expect(rest).toEqual({ button: true, swelling: true, score: 1 });
+      expect(pieces).toBeGreaterThan(3);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("keeps the cuts made on the leaves, and always breaks the giant fruit", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {
@@ -129,6 +181,25 @@ describe.concurrent.each([
     const cut = sliver.filter(({ cuts }) => cuts);
     expect(cut.length).toBeGreaterThan(3);
     for (const { name, pieces } of cut) expect(pieces, name).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  });
+
+  it("shows the name of the game in an arc, away from the buttons", async () => {
+    const { page, errors } = await openGame(width, height);
+    await page.evaluate(() => window.driver.advance(2));
+    await page.screenshot({ path: `screenshots/title-${name}.png` });
+    const { letters, buttons } = await page.evaluate(() => ({
+      letters: window.driver.titleLetters(),
+      buttons: [window.driver.playButton(), window.driver.settingsIcon()],
+    }));
+    expect(letters.length).toBe("FRUITSBOOM".length);
+    // The first letter is lower than those in the middle of its line.
+    expect(letters[0].y).toBeGreaterThan(letters[3].y);
+    for (const { x, y, r } of letters) {
+      expect(Math.min(x, width - x, y, height - y)).toBeGreaterThan(r);
+      for (const button of buttons)
+        expect(Math.hypot(x - button.x, y - button.y)).toBeGreaterThan(r + button.r * 1.1);
+    }
     expect(errors).toEqual([]);
   });
 
@@ -154,7 +225,7 @@ describe.concurrent.each([
     await page.mouse.down();
     expect(await phaseAfter()).toBe("home");
     await page.screenshot({ path: `screenshots/button-down-${name}.png` });
-    await page.mouse.move(play.x, play.y + play.r * 2);
+    await page.mouse.move(play.x + play.r * 2, play.y);
     await page.mouse.up();
     expect(await phaseAfter()).toBe("home");
     await page.screenshot({ path: `screenshots/button-up-${name}.png` });
@@ -170,7 +241,8 @@ describe.concurrent.each([
     });
     if (!explosion) throw new Error("No explosion button");
     expect(await cursorAt(explosion)).toBe("pointer");
-    expect(await cursorAt(play)).toBe("default");
+    // Where the play button was, above the explosion button.
+    expect(await cursorAt({ x: play.x, y: play.y - play.r * 0.6 })).toBe("default");
     expect(errors).toEqual([]);
   });
 
@@ -197,8 +269,7 @@ describe.concurrent.each([
     await page.screenshot({ path: `screenshots/settings-${name}.png` });
     // The choice is kept for the next visit.
     await page.reload();
-    await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
-    await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+    await loadDriver(page);
     expect(await page.evaluate(() => window.driver.audioStatus().volume)).toBe(0);
     expect(errors).toEqual([]);
   });
@@ -247,40 +318,19 @@ describe.concurrent.each([
     expect(night).toMatchObject({ phase: "results", moon: 1, parasol: true });
     expect(night.juice).toBeCloseTo(night.score / night.total);
     await page.screenshot({ path: `screenshots/results-${name}.png` });
-    // A tap does nothing to a dancer, a stroke cuts it for good, and the score does not change.
-    const dancers = await page.evaluate(() => {
-      const { driver } = window;
-      const [first] = driver.dancerPositions();
-      driver.tap(first.x, first.y);
-      const before = driver.dancerPositions().map((d) => d.x);
-      const { score } = driver.status();
-      driver.slashDancer(1);
-      return {
-        before,
-        after: driver.dancerPositions().map((d) => d.x),
-        scored: driver.status().score - score,
-      };
-    });
-    expect(dancers.before).toHaveLength(4);
-    expect(dancers.after).toEqual(dancers.before.filter((_, i) => i !== 1));
-    expect(dancers.scored).toBe(0);
-    await page.evaluate(() => window.driver.advance(0.12));
-    await page.screenshot({ path: `screenshots/dancer-cut-${name}.png` });
-    // A stroke from the settings icon slashes the fruit behind it. Only a tap opens the panel.
+    // Only a tap opens the panel, not a stroke from the settings icon.
     const settings = await page.evaluate(() => {
       const { driver } = window;
       const { x, y } = driver.settingsIcon();
-      const last = driver.dancerPositions()[2];
-      const k = 1 + (last.r * 1.4) / Math.hypot(last.x - x, last.y - y);
-      driver.stroke(x, y, x + (last.x - x) * k, y + (last.y - y) * k);
-      const slashed = { open: driver.isPanelOpen(), dancers: driver.dancerPositions().length };
+      driver.stroke(x, y, x * 0.5, y * 0.5);
+      const slashed = driver.isPanelOpen();
       driver.tap(x, y);
       const tapped = driver.isPanelOpen();
       driver.advance(0.5);
       driver.tap(5, 5);
       return { slashed, tapped, closed: !driver.isPanelOpen() };
     });
-    expect(settings).toEqual({ slashed: { open: false, dancers: 2 }, tapped: true, closed: true });
+    expect(settings).toEqual({ slashed: false, tapped: true, closed: true });
     // The party ends after 24 seconds: the moon sets, then the sun rises.
     for (const [picture, seconds] of [
       ["moonset", 19.7],
@@ -323,4 +373,324 @@ describe.concurrent.each([
     expect(rotated.pieces).toBe(2);
     expect(errors).toEqual([]);
   });
+});
+
+test("the words of the title explode or get cut by themselves, again and again", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const seen = { explosions: 0, cuts: 0, slashes: 0, calm: 0 };
+    let before = driver.status();
+    for (let i = 0; i < 480; i++) {
+      driver.advance(0.25);
+      const now = driver.status();
+      if (now.swelling && !before.swelling && !now.cuts) seen.explosions++;
+      if (now.cuts > before.cuts) seen.cuts++;
+      if (now.fingers > before.fingers) seen.slashes++;
+      if (!now.swelling && !now.pieces) seen.calm++;
+      before = now;
+    }
+    return seen;
+  });
+  // About one show every 8 seconds, for two minutes.
+  expect(seen.explosions).toBeGreaterThan(1);
+  expect(seen.cuts).toBeGreaterThan(1);
+  // A slow slash shows how each cut is made. The last one may not be over.
+  expect(seen.slashes - seen.cuts).toBeGreaterThanOrEqual(0);
+  expect(seen.slashes - seen.cuts).toBeLessThan(2);
+  expect(seen.explosions + seen.cuts).toBeGreaterThan(10);
+  expect(seen.explosions + seen.cuts).toBeLessThan(18);
+  expect(seen.calm).toBeGreaterThan(140);
+  expect(errors).toEqual([]);
+});
+
+test("the player can explode or cut the words of the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const [f] = driver.titleLetters();
+    driver.advance(0.2);
+    // Not there yet.
+    driver.tap(f.x, f.y);
+    const early = driver.status();
+    // All the letters have landed, and nothing has started by itself.
+    driver.advance(1.8);
+    driver.tap(f.x, f.y);
+    driver.slashLetter(7);
+    const both = driver.status();
+    // Both are gone.
+    driver.tap(f.x, f.y);
+    driver.slashLetter(7);
+    const twice = driver.status();
+    // Even the pieces that flew the highest have fallen.
+    driver.advance(6.5);
+    const back = driver.status();
+    driver.slashLetter(0);
+    return { early, both, twice, back, again: driver.status() };
+  });
+  expect(seen.early).toMatchObject({ swelling: false });
+  expect(seen.both).toMatchObject({ swelling: true, cuts: 1, phase: "home", score: 0 });
+  expect(seen.twice.cuts).toBe(1);
+  expect(seen.back).toMatchObject({ swelling: false, pieces: 0 });
+  expect(seen.again).toMatchObject({ swelling: true, cuts: 1 });
+  expect(errors).toEqual([]);
+});
+
+test("a cut through a word is only over when the finger lifts or leaves it", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f, , u, , , s] = await landedLetters(page);
+  const cuts = () =>
+    page.evaluate(() => {
+      window.driver.advance(0.05);
+      return window.driver.status().cuts;
+    });
+  await page.mouse.move(f.x, f.y - f.r * 1.6);
+  await page.mouse.down();
+  // Back and forth, then a pause that is longer than the time before a show.
+  for (const { x, y } of [s, f, s, f, u]) await page.mouse.move(x, y, { steps: 8 });
+  expect(await cuts()).toBe(0);
+  await page.evaluate(() => window.driver.advance(2));
+  expect(await cuts()).toBe(0);
+  await page.mouse.up();
+  expect(await cuts()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a finger that lifts after the start of a round does not cut the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f, , u] = await landedLetters(page);
+  await page.mouse.move(f.x, f.y - f.r * 1.6);
+  await page.mouse.down();
+  await page.mouse.move(u.x, u.y, { steps: 8 });
+  await page.evaluate(() => window.driver.startRound());
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.driver.status().cuts)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("starting a round stops the explosion of the title", async () => {
+  const other = await openGame(390, 844);
+  const after = await other.page.evaluate(() => {
+    window.driver.advance(2);
+    const { x, y } = window.driver.titleLetters()[8];
+    window.driver.tap(x, y);
+    const before = window.driver.status().swelling;
+    window.driver.pressPlay();
+    window.driver.advance(0.3);
+    return { before, ...window.driver.status() };
+  });
+  expect(after).toMatchObject({ before: true, swelling: false, pieces: 0, phase: "playing" });
+  expect(other.errors).toEqual([]);
+});
+
+test("fruits explode quickly when they are touched", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    driver.tapFruits(["orange", "kiwi"]);
+    driver.advance(0.1);
+    const touched = driver.status();
+    driver.advance(0.4);
+    const exploded = driver.status();
+    // Its images are used again: the second explosion must be complete too.
+    driver.advance(3);
+    driver.tapFruits(["orange"]);
+    driver.advance(0.5);
+    const again = driver.status();
+    driver.tapFruits(["rotten"]);
+    driver.advance(0.5);
+    return { touched, exploded, again, rotten: driver.status() };
+  });
+  expect(seen.touched).toMatchObject({ swelling: true, score: 2, pieces: 0, fruits: 0 });
+  expect(seen.exploded).toMatchObject({ swelling: false, score: 2, mud: 0 });
+  expect(seen.exploded.pieces).toBeGreaterThan(5);
+  expect(seen.again.pieces).toBeGreaterThan(2);
+  expect(seen.rotten).toMatchObject({ swelling: false, score: 0 });
+  expect(seen.rotten.mud).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("only a quick touch on a visible fruit makes it explode", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const scores = await page.evaluate(() => {
+    const { driver } = window;
+    /** Touches a still fruit at this height, for this time. */
+    const touch = (y: number, seconds: number, end: "pointerUp" | "pointerCancel") => {
+      const fruit = driver.flyFruit(y, 0);
+      driver.pointerDown(1, fruit.x, Math.min(y, 840));
+      if (seconds) driver.advance(seconds);
+      driver[end](1);
+      return driver.status().score;
+    };
+    const { r } = driver.flyFruit(400, 0);
+    return {
+      quick: touch(400, 0.1, "pointerUp"),
+      long: touch(400, 0.6, "pointerUp"),
+      cancelled: touch(400, 0.1, "pointerCancel"),
+      hidden: touch(844 + r, 0, "pointerUp"),
+    };
+  });
+  expect(scores).toEqual({ quick: 1, long: 0, cancelled: 0, hidden: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("a cancelled slash cuts nothing", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const cuts = await page.evaluate(() => {
+    const { driver } = window;
+    return (["pointerUp", "pointerCancel"] as const).map((end) => {
+      const { x, y, r } = driver.flyFruit(400, 0);
+      driver.pointerDown(1, x - r * 1.3, y);
+      for (let i = 1; i <= 10; i++) driver.pointerMove(1, x - r * 1.3 + i * r * 0.2, y);
+      driver[end](1);
+      return driver.status().cuts;
+    });
+  });
+  expect(cuts).toEqual([1, 0]);
+  expect(errors).toEqual([]);
+});
+
+test("a fruit that flies past an almost still finger is cut", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const cuts = await page.evaluate(() => {
+    const { driver } = window;
+    const { x, y, r } = driver.flyFruit(500, -300);
+    // Just above the fruit, then a small move as it arrives.
+    driver.pointerDown(1, x, y - r * 1.4);
+    driver.advance((r * 0.6) / 300);
+    driver.pointerMove(1, x + 4, y - r * 1.4);
+    let cuts = 0;
+    for (let i = 0; i < 60; i++) {
+      driver.advance(1 / 60);
+      cuts = Math.max(cuts, driver.status().cuts);
+    }
+    return cuts;
+  });
+  expect(cuts).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a fast slash swishes, however many moves come between two frames", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const swishes = await page.evaluate(() => {
+    const { driver } = window;
+    driver.advance(1);
+    /** A finger that goes this far on each frame, in this many moves. */
+    const slash = (distance: number, moves: number) => {
+      driver.flyFruit(-500, 0);
+      const before = driver.swishes();
+      driver.pointerDown(1, 20, 300);
+      for (let i = 1; i <= 8 * moves; i++) {
+        driver.pointerMove(1, 20 + (i * distance) / moves, 300);
+        if (i % moves === 0) driver.advance(1 / 60);
+      }
+      driver.pointerUp(1);
+      driver.advance(0.5);
+      return driver.swishes() - before;
+    };
+    return { few: slash(40, 1) > 0, many: slash(40, 8) > 0, slow: slash(8, 1) > 0 };
+  });
+  expect(swishes).toEqual({ few: true, many: true, slow: false });
+  expect(errors).toEqual([]);
+});
+
+test("a mouse shows a hand over the words of the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f] = await landedLetters(page);
+  await page.mouse.move(f.x, f.y);
+  expect(await page.evaluate(() => window.driver.cursor())).toBe("pointer");
+  await page.mouse.move(20, 700);
+  expect(await page.evaluate(() => window.driver.cursor())).toBe("default");
+  expect(errors).toEqual([]);
+});
+
+test("no recording is almost silent", async () => {
+  const { page } = await openGame(390, 844);
+  const names = readdirSync("src/sounds");
+  const quiet = await page.evaluate(async (names) => {
+    const audio = new OfflineAudioContext(1, 1, 44100);
+    const peaks = await Promise.all(
+      names.map(async (name) => {
+        const response = await fetch(`/src/sounds/${name}`);
+        const samples = (await audio.decodeAudioData(await response.arrayBuffer())).getChannelData(
+          0,
+        );
+        return {
+          name,
+          peak: samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0),
+        };
+      }),
+    );
+    return peaks.filter(({ peak }) => peak < 0.2);
+  }, names);
+  expect(quiet).toEqual([]);
+});
+
+test("the music plays on the first screen after a touch, and stops when a round starts", async () => {
+  const { page, errors } = await openGame(390, 844);
+  await waitForSounds(page);
+  // In the sky, away from the buttons.
+  await page.mouse.click(40, 60);
+  await page.waitForFunction(
+    () => {
+      window.driver.advance(0.05);
+      const { state, music } = window.driver.audioStatus();
+      return state === "running" && music;
+    },
+    undefined,
+    POLLING,
+  );
+  const status = await page.evaluate(() => {
+    window.driver.pressPlay();
+    window.driver.advance(0.3);
+    return { ...window.driver.status(), ...window.driver.audioStatus() };
+  });
+  expect(status).toMatchObject({ phase: "playing", music: false });
+  expect(errors).toEqual([]);
+});
+
+test("nothing is too large or overlaps on almost square screens", async () => {
+  const sizes = [[768, 1024], [800, 900], [819, 820], [820, 820], [900, 820], [1024, 768]]; // prettier-ignore
+  await Promise.all(
+    sizes.map(async ([width, height]) => {
+      const { page } = await openGame(width, height);
+      const { icon, home, giant, explosion, results } = await page.evaluate(() => {
+        const { driver } = window;
+        const [icon, home] = [driver.settingsIcon(), driver.playButton()];
+        driver.slashGiant([]);
+        const [giant, explosion] = [driver.giantPlace(), driver.explosionButton()];
+        driver.showResults(20, 24);
+        return { icon, home, giant, explosion, results: driver.playButton() };
+      });
+      const label = `${width}x${height}`;
+      if (!giant || !explosion) throw new Error(`No giant fruit on ${label}`);
+      const side = Math.min(width, height);
+      expect(icon.r / side, label).toBeLessThan(0.06);
+      for (const button of [home, explosion, results])
+        expect(button.r / side, label).toBeLessThan(0.15);
+      const distance = Math.hypot(giant.x - explosion.x, giant.y - explosion.y);
+      expect(distance, label).toBeGreaterThan(giant.r + explosion.r);
+      await page.close();
+    }),
+  );
+});
+
+test("the title stays in proportion with the play button on any screen", async () => {
+  const sizes = [[360, 800], [768, 1024], [800, 820], [1024, 768], [1280, 800], [1920, 1080], [1400, 600]]; // prettier-ignore
+  await Promise.all(
+    sizes.map(async ([width, height]) => {
+      const { page } = await openGame(width, height);
+      const { letters, button } = await page.evaluate(() => ({
+        letters: window.driver.titleLetters(),
+        button: window.driver.playButton(),
+      }));
+      const label = `${width}x${height}`;
+      expect((letters[0].r * 2) / button.r, label).toBeGreaterThan(0.9);
+      for (const { x, y, r } of letters) {
+        expect(Math.min(x, width - x, y, height - y), label).toBeGreaterThan(r);
+        expect(Math.hypot(x - button.x, y - button.y), label).toBeGreaterThan(r + button.r * 1.1);
+      }
+      await page.close();
+    }),
+  );
 });

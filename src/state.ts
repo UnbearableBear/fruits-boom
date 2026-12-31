@@ -18,40 +18,39 @@ export interface FlyingFruit {
   dead: boolean;
 }
 
-export interface FruitHalf {
-  kind: AnyFruit;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  /** Center of this piece within the fruit, in fruit radii: it turns around it. */
-  cx: number;
-  cy: number;
-  /** The cut, within the fruit. Its distance from the center is in fruit radii. */
-  cutAngle: number;
-  cutOffset: number;
-  side: number;
-  spin: number;
-  /** Painted when first drawn. */
-  image?: HTMLCanvasElement;
-}
-
 /** A finger stroke on the giant fruit, in fruit units. `inside` is its length within the fruit. */
 export interface Stroke {
   points: Point[];
   inside: number;
 }
 
+/** A finger that goes through something. */
+export interface Crossing {
+  target: object;
+  /** The path of the finger, seen from the target: it moves too. In hundredths of its radius. */
+  path: Point[];
+  /** Inside the target, and seen from it, in pixels. It must reach `needed` to be a cut. */
+  length: number;
+  needed: number;
+  /** The finger has moved since the last frame. */
+  moved: boolean;
+  /** Goes on to a point of the screen. Returns false once the finger is out of the target. */
+  follow: (x: number, y: number) => boolean;
+  cut: (path: Point[]) => void;
+}
+
 export interface Pointer {
   x: number;
   y: number;
   trail: { x: number; y: number; time: number }[];
+  /** How long the trail stays, in seconds, when it is not the usual time. */
+  trailTime?: number;
   color: number;
-  /** What the stroke is going through: a flying fruit or a dancer. */
-  crossings: { target: object | null; x: number; y: number; length: number }[];
+  /** What the finger is going through: flying fruits, or words of the title. */
+  crossings: Crossing[];
   cuts: number;
-  tap: { x: number; y: number; time: number } | null;
+  /** Until the finger moves. `explode` is for the fruit, or the word of the title, that was touched. */
+  tap: { x: number; y: number; time: number; explode: (() => void) | null } | null;
   stroke: Stroke | null;
 }
 
@@ -68,7 +67,7 @@ export interface GiantFruit {
   lastTouched: number;
   lastSound: number;
   strokes: Stroke[];
-  /** Time since the first cut: drives the explosion button. */
+  /** Time since it arrived: drives the explosion button. */
   buttonTime: number;
   leaving: boolean;
   vy: number;
@@ -90,32 +89,43 @@ export interface Piece {
   angle: number;
   spin: number;
   size: number;
+  /** Its image is used by other explosions. */
+  shared?: boolean;
 }
 
+/** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
+export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
+
 export interface Swelling {
-  giant: GiantFruit;
+  kind: Breakable;
+  /** The giant fruit: the round waits for its explosion. */
+  giant: boolean;
+  /** Cracks from the inside, or cuts made by a finger. */
+  cause: "cracks" | "cut";
+  /** Only fruits have a face. */
+  drawFace: ((progress: number) => void) | null;
+  /** Until the explosion, in seconds. */
+  duration: number;
+  /** A flying fruit makes less noise. */
+  small: boolean;
+  /** Its images are used by other explosions. */
+  shared: boolean;
   time: number;
   progress: number;
   scale: number;
   x: number;
   y: number;
-  shakeX: number;
-  shakeY: number;
-  radius: number;
+  vx: number;
+  vy: number;
+  angle: number;
   lines: Point[][];
   pieces: Piece[];
-  glow: Record<"slit" | "halo" | "core", HTMLCanvasElement>;
-  onBurst: () => void;
-}
-
-export interface Splat {
-  image: HTMLCanvasElement;
-  x: number;
-  y: number;
-  angle: number;
-  size: number;
-  life: number;
-  time: number;
+  /** The cuts and their light. With several stages, they spread from the start of each line. */
+  stages: Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>[];
+  stageCount: number;
+  /** Makes the stages, then the pieces. Null once it is over. */
+  work: Generator<void, void> | null;
+  onBurst: (swelling: Swelling) => void;
 }
 
 export interface Mud {
@@ -200,11 +210,9 @@ export const game = {
 
   // Things on screen
   fruits: [] as FlyingFruit[],
-  halves: [] as FruitHalf[],
   giant: null as GiantFruit | null,
-  swelling: null as Swelling | null,
+  swellings: [] as Swelling[],
   pieces: [] as Piece[],
-  splats: [] as Splat[],
   mud: [] as Mud[],
   particles: [] as Particle[],
   rockets: [] as Rocket[],

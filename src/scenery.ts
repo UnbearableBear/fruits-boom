@@ -368,7 +368,10 @@ const MOON_INK = "#6a6296";
 /** Where the sun and the moon stand when they are up. */
 function skySpot(): Circle {
   const { W, H } = view;
-  if (isPortrait()) return { x: W - W * 0.19, y: W * 0.17 + H * 0.025, r: W * 0.095 };
+  if (isPortrait()) {
+    const r = Math.min(W * 0.095, H * 0.065);
+    return { x: W - r * 2, y: r * 1.8 + H * 0.025, r };
+  }
   const r = Math.min(H * 0.105, W * 0.075);
   return { x: W - r * 2.2, y: r * 1.75, r };
 }
