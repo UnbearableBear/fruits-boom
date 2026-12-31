@@ -232,7 +232,9 @@ export function updateSpawner(dt: number): void {
     return;
   }
   if (!game.plan.length) {
-    if (!game.fruits.length) endRound();
+    // The explosion of the giant fruit makes it negative.
+    game.waitTime += dt;
+    if (!game.fruits.length && game.waitTime >= 0) endRound();
     return;
   }
   game.waitTime += dt;

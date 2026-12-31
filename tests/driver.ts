@@ -123,8 +123,10 @@ export const driver = {
     game.fruits = [];
     startRound();
     let steps = 0;
+    let burstStep = 0;
     while (game.phase === "playing" && steps++ < 12000) {
       step(1 / 60);
+      if (game.pieces.length) burstStep ||= steps;
       const { giant } = game;
       if (giant && giant.time > 1 && !giant.leaving) {
         const r = giant.kind.radius;
@@ -139,7 +141,12 @@ export const driver = {
         stroke(fruit.x - r * 1.5, fruit.y - 10, fruit.x + r * 1.5, fruit.y + 14);
       }
     }
-    return { score: game.score, seconds: Math.round(steps / 60) };
+    return {
+      score: game.score,
+      seconds: Math.round(steps / 60),
+      /** From the explosion of the giant fruit to the results. */
+      pause: (steps - burstStep) / 60,
+    };
   },
 };
 

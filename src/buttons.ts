@@ -15,6 +15,8 @@ interface ButtonOptions {
   up: [string, string];
   down: [string, string];
   side: string;
+  /** From 0 to 1, for a button that fades in. */
+  opacity?: () => number;
   /** Draws the symbol, centered on 0,0. A `shadow` color replaces its own colors. */
   symbol: (c: Context, r: number, shadow?: string) => void;
   /** Runs when the finger lifts: browsers only allow some things, like full screen, at that very moment. */
@@ -99,23 +101,24 @@ export class Button {
     const place = this.options.place();
     if (!place) return;
     const { x, y, r } = place;
+    g.save();
+    g.globalAlpha = this.options.opacity?.() ?? 1;
     if (this.sink < 0.01) {
       drawStill(`button ${this.options.side}`, x, y, r * 1.3, 1, (c) => this.paint(c, r, 0));
-      return;
+    } else {
+      g.translate(x, y);
+      this.paint(g, r, this.sink);
     }
-    g.save();
-    g.translate(x, y);
-    this.paint(g, r, this.sink);
     g.restore();
   }
 
   private paint(c: Context, r: number, sink: number): void {
     const { up, down, side, symbol } = this.options;
-    const base = r * 0.13;
-    const top = base - r * (0.24 - 0.2 * sink);
+    const base = r * 0.08;
+    const top = base - r * (0.14 - 0.1 * sink);
     const face = r * 0.82;
     // The shadow and the white base stay still: only the colored part goes down into it.
-    fillEllipse(c, "rgba(74,64,102,.28)", 0, base + r * 0.13, r * 1.03, r * 1.01);
+    fillEllipse(c, "rgba(74,64,102,.28)", 0, base + r * 0.11, r * 1.03, r * 1.01);
     drawThickDisc(c, "#d9d0c4", r, base, base + r * 0.06);
     fillEllipse(c, "#fffaf0", 0, base, r, r);
     drawThickDisc(c, side, face, top, base);

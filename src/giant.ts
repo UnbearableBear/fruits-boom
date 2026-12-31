@@ -457,11 +457,16 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
   sfx.swell();
 }
 
+/** Between the explosion and the results, in seconds. */
+const PAUSE_AFTER_BURST = 2;
+
 function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   const { W, H, S, R } = view;
   const { x, y, kind, source } = giant;
   const count = pieces.length;
   game.pieces.push(...pieces);
+  // Time to watch the pieces drift apart before the results.
+  game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
   game.cuts.push(source);
@@ -668,11 +673,18 @@ const EXPLOSION: [color: string, size: number, points: number, inner: number, ro
     ["#fffdf0", 0.18, 8, 0.6, 0.3],
   ];
 
+/** The explosion button fades in shortly after the first cut, in seconds. */
+const BUTTON_DELAY = 0.12;
+const BUTTON_FADE = 0.45;
+
 export const explosionButton = new Button({
   place: () => {
     const { giant } = game;
-    return giant && !giant.leaving && giant.buttonTime > 0.12 ? explosionButtonPlace(giant) : null;
+    return giant && !giant.leaving && giant.buttonTime > BUTTON_DELAY
+      ? explosionButtonPlace(giant)
+      : null;
   },
+  opacity: () => clamp(((game.giant?.buttonTime ?? 0) - BUTTON_DELAY) / BUTTON_FADE, 0, 1),
   up: ["#c3cefa", "#93a5e8"],
   down: ["#a5b3ec", "#8394d9"],
   side: "#6070b8",
