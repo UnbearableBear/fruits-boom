@@ -1,6 +1,6 @@
 # Fruits Boum: notes for coding agents
 
-A web game for young children (3-4 years old). Everything is in English: code, comments, docs and the few words in the interface. See README.md for the setup and the structure.
+A web game for young children (3 to 6 years old). Everything is in English: code, comments, docs and the few words in the interface. See README.md for the setup and the structure.
 
 ## Commands
 
