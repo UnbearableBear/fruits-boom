@@ -424,9 +424,9 @@ test("the player can explode or cut the words of the title", async () => {
   expect(errors).toEqual([]);
 });
 
-test("a mouse or a finger that stops inside a word still cuts it", async () => {
+test("a cut through a word is only over when the finger lifts or leaves it", async () => {
   const { page, errors } = await openGame(390, 844);
-  const [f, , u] = await page.evaluate(() => {
+  const [f, , u, , , s] = await page.evaluate(() => {
     window.driver.advance(2);
     return window.driver.titleLetters();
   });
@@ -437,12 +437,28 @@ test("a mouse or a finger that stops inside a word still cuts it", async () => {
     });
   await page.mouse.move(f.x, f.y - f.r * 1.6);
   await page.mouse.down();
-  await page.mouse.move(u.x, u.y, { steps: 8 });
+  // Back and forth, then a pause that is longer than the time before a show.
+  for (const { x, y } of [s, f, s, f, u]) await page.mouse.move(x, y, { steps: 8 });
   expect(await cuts()).toBe(0);
-  await page.evaluate(() => window.driver.advance(0.1));
-  expect(await cuts()).toBe(1);
+  await page.evaluate(() => window.driver.advance(2));
+  expect(await cuts()).toBe(0);
   await page.mouse.up();
   expect(await cuts()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a finger that lifts after the start of a round does not cut the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const [f, , u] = await page.evaluate(() => {
+    window.driver.advance(2);
+    return window.driver.titleLetters();
+  });
+  await page.mouse.move(f.x, f.y - f.r * 1.6);
+  await page.mouse.down();
+  await page.mouse.move(u.x, u.y, { steps: 8 });
+  await page.evaluate(() => window.driver.startRound());
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.driver.status().cuts)).toBe(0);
   expect(errors).toEqual([]);
 });
 

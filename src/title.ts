@@ -345,7 +345,8 @@ function explodeWord(word: number): void {
 
 /** The path is seen from the center of the word. */
 function cutWord(word: number, path: Point[]): void {
-  if (!isThere(word)) return;
+  // The finger may lift after the start of a round.
+  if (game.phase !== "home" || !isThere(word)) return;
   const { kind, x, y } = paintedWords()[word];
   const swelling = makeSwelling(kind, { x, y }, "cut", [path], () => burstWord(word));
   sfx.cut(fruitNamed("apple"));
@@ -373,8 +374,15 @@ export function sliceTitle(pointer: Pointer, ax: number, ay: number, bx: number,
     const circles = place.letters
       .filter((letter) => letter.word === word)
       .map((letter) => ({ ...letterPlace(letter, place), r: place.size / 2 }));
-    const target = { x, y, angle: 0, radius: kind.radius, circles };
-    followCut(pointer, kind, target, [ax, ay, bx, by], (path) => cutWord(word, path));
+    // A finger may pass a little over or under some letters: the word is curved.
+    const target = { x, y, angle: 0, radius: kind.radius, circles, exit: 1.6 };
+    followCut(
+      pointer,
+      kind,
+      () => target,
+      [ax, ay, bx, by],
+      (path) => cutWord(word, path),
+    );
   });
 }
 
@@ -449,6 +457,8 @@ function updateShow(): void {
   const next = paintedWords().find(({ cracks }) => cracks.work);
   if (next) prepareMore(next.cracks);
   if (slash) updateSlash(slash);
+  // The player is cutting.
+  else if (paintedWords().some(({ kind }) => openCuts(kind).length)) return;
   else if (game.phaseTime < show.time) return;
   else if (show.explodes) explodeWord(show.word);
   else startSlash(show.word);
@@ -482,6 +492,7 @@ export function drawTitle(): void {
   const time = game.phaseTime;
   // A word that is being cut is one still picture.
   const cuts = WORDS.map((_, word) => {
+    if (!isThere(word)) return [];
     if (slash?.word === word) return [slash.path];
     return painted ? openCuts(painted.words[word].kind) : [];
   });
