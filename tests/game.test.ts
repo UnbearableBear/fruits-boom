@@ -1,6 +1,6 @@
 import type { Browser, Page } from "playwright";
 import { type ViteDevServer, createServer } from "vite-plus";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
 import { launchChrome, watchErrors } from "./browser.ts";
 
 type Line = [number, number, number, number];
@@ -199,7 +199,8 @@ describe.concurrent.each([
     });
     if (!explosion) throw new Error("No explosion button");
     expect(await cursorAt(explosion)).toBe("pointer");
-    expect(await cursorAt(play)).toBe("default");
+    // Where the play button was, above the explosion button.
+    expect(await cursorAt({ x: play.x, y: play.y - play.r * 0.6 })).toBe("default");
     expect(errors).toEqual([]);
   });
 
@@ -352,4 +353,24 @@ describe.concurrent.each([
     expect(rotated.pieces).toBe(2);
     expect(errors).toEqual([]);
   });
+});
+
+test("the title stays in proportion with the play button on any screen", async () => {
+  const sizes = [[360, 800], [768, 1024], [800, 820], [1024, 768], [1280, 800], [1920, 1080], [1400, 600]]; // prettier-ignore
+  await Promise.all(
+    sizes.map(async ([width, height]) => {
+      const { page } = await openGame(width, height);
+      const { letters, button } = await page.evaluate(() => ({
+        letters: window.driver.titleLetters(),
+        button: window.driver.playButton(),
+      }));
+      const label = `${width}x${height}`;
+      expect((letters[0].r * 2) / button.r, label).toBeGreaterThan(0.9);
+      for (const { x, y, r } of letters) {
+        expect(Math.min(x, width - x, y, height - y), label).toBeGreaterThan(r);
+        expect(Math.hypot(x - button.x, y - button.y), label).toBeGreaterThan(r + button.r * 1.1);
+      }
+      await page.close();
+    }),
+  );
 });

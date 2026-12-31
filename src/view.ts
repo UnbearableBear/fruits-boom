@@ -17,6 +17,11 @@ export function isPortrait(): boolean {
   return view.H > view.W;
 }
 
+/** Is there room for the name of the game on one line? */
+export function isWide(): boolean {
+  return view.W > view.H * 1.7;
+}
+
 /** Computers get their full resolution, up to 4K. Phones and tablets are capped so that they stay smooth. */
 function maxPixels(): number {
   return window.matchMedia("(pointer: fine)").matches ? 8_300_000 : 1_700_000;

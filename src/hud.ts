@@ -4,17 +4,17 @@ import { COUNTDOWN_BEAT, startRound } from "./round.ts";
 import { drawStill } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
 import { type Circle, INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
-import { g, isPortrait, view } from "./view.ts";
+import { g, isPortrait, isWide, view } from "./view.ts";
 
 export function playButtonPlace(): Circle {
   const { W, H } = view;
-  const home = game.phase === "home";
-  if (isPortrait()) return { x: W / 2, y: H * (home ? 0.66 : 0.6), r: W * (home ? 0.2 : 0.15) };
-  return {
-    x: W / 2,
-    y: H * (home ? 0.6 : 0.75),
-    r: Math.min(H * 0.16, W * 0.12) * (home ? 1.35 : 1),
-  };
+  if (game.phase === "home") {
+    // In proportion with the title, whatever the shape of the screen.
+    if (isWide()) return { x: W / 2, y: H * 0.6, r: Math.min(H * 0.19, W * 0.095) };
+    return { x: W / 2, y: H * 0.7, r: Math.min(W * 0.2, H * 0.12) };
+  }
+  if (isPortrait()) return { x: W / 2, y: H * 0.6, r: W * 0.15 };
+  return { x: W / 2, y: H * 0.75, r: Math.min(H * 0.16, W * 0.12) };
 }
 
 export const playButton = new Button({

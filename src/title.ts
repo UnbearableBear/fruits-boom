@@ -3,7 +3,7 @@ import { playButtonPlace } from "./hud.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { game } from "./state.ts";
 import { type Circle, type Context, clamp, context2d, makeCanvas, rand } from "./util.ts";
-import { g, isPortrait, view } from "./view.ts";
+import { g, isPortrait, isWide, view } from "./view.ts";
 
 /*
  * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
@@ -91,11 +91,12 @@ function titlePlace(): Layout & { x: number; y: number; size: number } {
   const { W, H } = view;
   const oneLine = [WORDS.join(" ")];
   if (game.phase === "home") {
-    if (isPortrait()) {
-      const size = Math.min(W * 0.25, H * 0.125);
-      return { ...layout(WORDS, 3.1), x: W / 2, y: H * 0.23, size };
+    if (isWide()) {
+      const size = Math.min(H * 0.19, W * 0.095);
+      return { ...layout(oneLine, 5.6), x: W / 2, y: H * 0.165, size };
     }
-    return { ...layout(oneLine, 5.6), x: W / 2, y: H * 0.165, size: Math.min(H * 0.19, W * 0.095) };
+    const size = Math.min(W * 0.25, H * 0.142);
+    return { ...layout(WORDS, 3.1), x: W / 2, y: H * 0.26, size };
   }
   // On the grass, or in the empty corner of the sky.
   const small = layout(oneLine, 9);
