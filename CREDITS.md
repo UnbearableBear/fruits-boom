@@ -9,7 +9,7 @@ Real recordings under the CC0 license (public domain), shortened and softened:
 - OpenGameArt and Freesound authors (FSD50K dataset, CC0 clips), through the `game-sound-effects` npm package
 - Other CC0 sounds through the `media-cut-workbench-sounds-sfx` npm package
 
-Final music (`finale.mp3`): excerpt from "Happy Whistling Ukulele", FreePD.com catalog (public domain / CC0). Archived copy: https://archive.org/details/freepd (`upbeat` folder).
+Final music (`finale.mp3`): 16 bars of "Happy Whistling Ukulele", from 0:37 to 1:06, blended to loop without a gap, FreePD.com catalog (public domain / CC0). Archived copy: https://archive.org/details/freepd (`upbeat` folder).
 
 ## Font
 

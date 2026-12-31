@@ -699,6 +699,12 @@ test("the music plays on the first screen after a touch, and stops when a round 
   expect(errors).toEqual([]);
 });
 
+test("the music loops without a gap", async () => {
+  const { page } = await openGame(390, 844);
+  await waitForSounds(page);
+  expect(await page.evaluate(() => window.driver.loopLikeness())).toBeGreaterThan(0.95);
+});
+
 test("nothing is too large or overlaps on almost square screens", async () => {
   const sizes = [[768, 1024], [800, 900], [819, 820], [820, 820], [900, 820], [1024, 768]]; // prettier-ignore
   await Promise.all(

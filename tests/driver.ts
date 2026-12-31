@@ -13,7 +13,7 @@ import { titleLetters } from "../src/features/title/letters.ts";
 import { difficulty } from "../src/world/difficulty.ts";
 import { type AnyFruit, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
 import type { FruitName } from "../src/world/fruits/shapes.ts";
-import { isMusicOn, sfx } from "../src/world/sounds.ts";
+import { musicSource, sfx } from "../src/world/sounds.ts";
 import { type FlyingFruit, game } from "../src/world/state.ts";
 
 function advance(seconds: number): void {
@@ -69,7 +69,22 @@ export const driver = {
     return { x: fruit.x, y, r: fruit.kind.radius };
   },
   advance,
-  audioStatus: () => ({ ...audioStatus(), music: isMusicOn() }),
+  audioStatus: () => ({ ...audioStatus(), music: musicSource() !== undefined }),
+  /** How alike the music is where it goes back and where it goes back to: 1 is the same. */
+  loopLikeness() {
+    sfx.party();
+    const { buffer, loop, loopStart, loopEnd } = musicSource();
+    if (!buffer || !loop) return 0;
+    const data = buffer.getChannelData(0);
+    const reach = Math.round(0.2 * buffer.sampleRate);
+    const [a, b] = [loopStart, loopEnd].map((time) => {
+      const middle = Math.round(time * buffer.sampleRate);
+      return data.subarray(middle - reach, middle + reach);
+    });
+    const product = (p: Float32Array, q: Float32Array) =>
+      p.reduce((sum, x, i) => sum + x * q[i], 0);
+    return product(a, b) / Math.sqrt(product(a, a) * product(b, b));
+  },
   status: () => ({
     phase: game.phase,
     countdown: game.countdown,

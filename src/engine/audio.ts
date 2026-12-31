@@ -107,9 +107,23 @@ export function play(
   return { source, gain };
 }
 
-/** Plays a sound after a delay, with a fade-in. */
-export function fadeIn(name: string, delay: number, fade: number, volume: number): Voice | null {
+/** The part of a sound to play again and again, in seconds. */
+interface Loop {
+  start: number;
+  end: number;
+}
+
+/** Plays a sound after a delay, with a fade-in. With a loop, it goes on until it is stopped. */
+export function fadeIn(
+  name: string,
+  delay: number,
+  fade: number,
+  volume: number,
+  loop?: Loop,
+): Voice | null {
   const voice = play(name, delay, 1, volume);
+  if (voice && loop)
+    Object.assign(voice.source, { loop: true, loopStart: loop.start, loopEnd: loop.end });
   if (voice && context) {
     const start = context.currentTime + delay;
     const { gain } = voice.gain;
