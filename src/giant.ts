@@ -5,7 +5,7 @@ import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
 import { lengthInside, outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
-import { heart, juiceSplat, star } from "./sprites.ts";
+import { heart, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
 import {
   type Circle,
@@ -495,8 +495,8 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
 const PAUSE_AFTER_BURST = 2;
 
 function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
-  const { W, H, S, R } = view;
-  const { x, y, kind, source } = giant;
+  const { S, R } = view;
+  const { x, y, kind } = giant;
   const count = pieces.length;
   game.pieces.push(...pieces);
   // Time to watch the pieces drift apart before the results.
@@ -524,18 +524,6 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
       gravity: 0.35 * S,
       drag: 0.7,
       spin: rand(-6, 6),
-    });
-  }
-  for (let i = 0; i < Math.min(5, 1 + count / 2); i++) {
-    if (game.splats.length > 8) game.splats.shift();
-    game.splats.push({
-      image: juiceSplat(source.name),
-      x: clamp(x + rand(-0.38, 0.38) * W, 0, W),
-      y: rand(0.2, 0.8) * H,
-      angle: rand(0, TAU),
-      size: R * rand(2.4, 4.2),
-      life: 3,
-      time: -rand(0, 0.15),
     });
   }
   celebrate(Math.min(6, 2 + Math.floor(count / 4)), 0.4, "giant");
