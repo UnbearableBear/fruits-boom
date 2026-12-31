@@ -25,6 +25,7 @@ Run `npm run check` and `npm test` after each change. The toolchain is Vite+ (`v
 - `view` (`src/view.ts`): `W` and `H` are the screen size, `D` the canvas pixels per CSS pixel (full resolution on computers, capped on phones), `S` is the drawing scale (= `H` in landscape), `R` the base fruit radius. Use `S` for sizes and particle speeds, `W` and `H` for positions.
 - Everything must work in portrait and landscape, including a rotation during a round (`resize()`).
 - Modules import each other in circles: only use imports inside functions, not while a module loads, except from `util.ts`, `view.ts` and `state.ts`.
+- Moving shapes (`fill`, `stroke`, `clip`) are slow on phones, in Firefox above all: draw what does not change with `drawStill()` or `drawDisc()` (`src/sprites.ts`), which paint an image once. Never repaint an image on every frame.
 - The landscape is drawn over the fireworks: they must stay in the background.
 - Sounds: every `src/sounds/*.mp3` is loaded, under its file name. List new ones in CREDITS.md.
 - `src/service-worker.js` is completed by the `offline` plugin in `vite.config.ts`. It is only active in the production build.

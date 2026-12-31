@@ -155,6 +155,7 @@ describe.concurrent.each([
     const { page, errors } = await openGame(width, height);
     const result = await page.evaluate(() => window.driver.playRound(4, 0.55));
     expect(result.score).toBeGreaterThanOrEqual(30);
+    expect(result.pause).toBeCloseTo(2, 1);
     // The play button works at once, without waiting for the count.
     const replay = await page.evaluate(() => {
       window.driver.advance(0.1);

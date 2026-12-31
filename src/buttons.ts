@@ -1,5 +1,6 @@
 import { play } from "./audio.ts";
-import { type Circle, TAU, fillEllipse, inCircle } from "./util.ts";
+import { drawStill } from "./sprites.ts";
+import { type Circle, type Context, TAU, fillEllipse, inCircle } from "./util.ts";
 import { g } from "./view.ts";
 
 /* Round buttons that sink into a white base while pressed, and work once released. */
@@ -14,8 +15,10 @@ interface ButtonOptions {
   up: [string, string];
   down: [string, string];
   side: string;
+  /** From 0 to 1, for a button that fades in. */
+  opacity?: () => number;
   /** Draws the symbol, centered on 0,0. A `shadow` color replaces its own colors. */
-  symbol: (r: number, shadow?: string) => void;
+  symbol: (c: Context, r: number, shadow?: string) => void;
   /** Runs when the finger lifts: browsers only allow some things, like full screen, at that very moment. */
   onRelease?: () => void;
   /** The action itself, once the button has been seen going down. */
@@ -23,13 +26,13 @@ interface ButtonOptions {
 }
 
 /** A disc with some thickness, seen slightly from above. */
-function drawThickDisc(color: string, r: number, top: number, bottom: number): void {
-  g.fillStyle = color;
-  g.beginPath();
-  g.arc(0, top, r, Math.PI, 0);
-  g.arc(0, bottom, r, 0, Math.PI);
-  g.closePath();
-  g.fill();
+function drawThickDisc(c: Context, color: string, r: number, top: number, bottom: number): void {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(0, top, r, Math.PI, 0);
+  c.arc(0, bottom, r, 0, Math.PI);
+  c.closePath();
+  c.fill();
 }
 
 /** Every button of the game. */
@@ -95,41 +98,49 @@ export class Button {
   }
 
   draw(): void {
-    const { up, down, side, symbol } = this.options;
     const place = this.options.place();
     if (!place) return;
     const { x, y, r } = place;
-    const { sink } = this;
-    const base = r * 0.13;
-    const top = base - r * (0.24 - 0.2 * sink);
-    const face = r * 0.82;
     g.save();
-    g.translate(x, y);
+    g.globalAlpha = this.options.opacity?.() ?? 1;
+    if (this.sink < 0.01) {
+      drawStill(`button ${this.options.side}`, x, y, r * 1.3, 1, (c) => this.paint(c, r, 0));
+    } else {
+      g.translate(x, y);
+      this.paint(g, r, this.sink);
+    }
+    g.restore();
+  }
+
+  private paint(c: Context, r: number, sink: number): void {
+    const { up, down, side, symbol } = this.options;
+    const base = r * 0.08;
+    const top = base - r * (0.14 - 0.1 * sink);
+    const face = r * 0.82;
     // The shadow and the white base stay still: only the colored part goes down into it.
-    fillEllipse(g, "rgba(74,64,102,.28)", 0, base + r * 0.13, r * 1.03, r * 1.01);
-    drawThickDisc("#d9d0c4", r, base, base + r * 0.06);
-    fillEllipse(g, "#fffaf0", 0, base, r, r);
-    drawThickDisc(side, face, top, base);
-    const light = g.createLinearGradient(0, top - face, 0, top + face);
+    fillEllipse(c, "rgba(74,64,102,.28)", 0, base + r * 0.11, r * 1.03, r * 1.01);
+    drawThickDisc(c, "#d9d0c4", r, base, base + r * 0.06);
+    fillEllipse(c, "#fffaf0", 0, base, r, r);
+    drawThickDisc(c, side, face, top, base);
+    const light = c.createLinearGradient(0, top - face, 0, top + face);
     const colors = sink > 0.5 ? down : up;
     light.addColorStop(0, colors[0]);
     light.addColorStop(1, colors[1]);
-    g.fillStyle = light;
-    g.beginPath();
-    g.arc(0, top, face, 0, TAU);
-    g.fill();
+    c.fillStyle = light;
+    c.beginPath();
+    c.arc(0, top, face, 0, TAU);
+    c.fill();
     // Light along the upper edge.
-    g.lineCap = "round";
-    g.lineWidth = r * 0.05;
-    g.strokeStyle = `rgba(255,255,255,${0.65 - 0.4 * sink})`;
-    g.beginPath();
-    g.arc(0, top, face * 0.91, Math.PI * 1.15, Math.PI * 1.85);
-    g.stroke();
-    g.lineJoin = "round";
-    g.translate(0, top + r * 0.055);
-    symbol(r, side);
-    g.translate(0, -r * 0.055);
-    symbol(r);
-    g.restore();
+    c.lineCap = "round";
+    c.lineWidth = r * 0.05;
+    c.strokeStyle = `rgba(255,255,255,${0.65 - 0.4 * sink})`;
+    c.beginPath();
+    c.arc(0, top, face * 0.91, Math.PI * 1.15, Math.PI * 1.85);
+    c.stroke();
+    c.lineJoin = "round";
+    c.translate(0, top + r * 0.055);
+    symbol(c, r, side);
+    c.translate(0, -r * 0.055);
+    symbol(c, r);
   }
 }

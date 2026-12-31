@@ -26,7 +26,7 @@ import {
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
-import { clamp } from "./util.ts";
+import { clamp, context2d, makeCanvas } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
 
 /** How long the night party lasts on the results screen. */
@@ -117,6 +117,22 @@ function drawSplats(): void {
   }
 }
 
+/** Its side of the cut fruit, painted once: a tilted mask on every frame is slow. */
+function paintHalf({ kind, cutAngle, cutOffset, side }: FruitHalf): HTMLCanvasElement {
+  const { width } = kind.inside;
+  const unit = width / 3;
+  const image = makeCanvas(width, width);
+  const c = context2d(image);
+  c.translate(width / 2, width / 2);
+  c.rotate(cutAngle);
+  c.beginPath();
+  c.rect(-width, cutOffset * unit - (side > 0 ? 0 : width), width * 2, width);
+  c.clip();
+  c.rotate(-cutAngle);
+  c.drawImage(kind.inside, -width / 2, -width / 2);
+  return image;
+}
+
 function drawHalf(half: FruitHalf): void {
   const { radius } = half.kind;
   const size = radius * 3;
@@ -124,12 +140,8 @@ function drawHalf(half: FruitHalf): void {
   g.translate(half.x, half.y);
   g.rotate(half.angle);
   g.translate(-half.cx * radius, -half.cy * radius);
-  g.rotate(half.cutAngle);
-  g.beginPath();
-  g.rect(-size, half.cutOffset * radius - (half.side > 0 ? 0 : size), size * 2, size);
-  g.clip();
-  g.rotate(-half.cutAngle);
-  g.drawImage(half.kind.inside, -size / 2, -size / 2, size, size);
+  half.image ??= paintHalf(half);
+  g.drawImage(half.image, -size / 2, -size / 2, size, size);
   g.restore();
 }
 

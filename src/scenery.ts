@@ -1,7 +1,7 @@
 import { addSprite } from "./effects.ts";
 import { sfx } from "./audio.ts";
 import { game } from "./state.ts";
-import { star } from "./sprites.ts";
+import { drawDisc, drawStill, sizedSprite, star } from "./sprites.ts";
 import {
   type Circle,
   type Context,
@@ -334,16 +334,19 @@ export function initClouds(): void {
 
 function drawClouds(): void {
   for (const cloud of clouds) {
-    const s = cloud.scale * view.S * 0.085;
+    const s = 1.25 * view.S * 0.085;
     g.save();
     g.translate(cloud.x * view.W, cloud.y * view.H);
-    g.fillStyle = "#fffaf0";
-    g.beginPath();
-    g.arc(-s * 0.9, 0, s * 0.55, 0, TAU);
-    g.arc(-s * 0.2, -s * 0.35, s * 0.75, 0, TAU);
-    g.arc(s * 0.65, -s * 0.1, s * 0.62, 0, TAU);
-    g.rect(-s * 0.9, 0, s * 1.6, s * 0.52);
-    g.fill();
+    g.scale(cloud.scale / 1.25, cloud.scale / 1.25);
+    drawStill("cloud", 0, 0, s * 1.5, 1, (c) => {
+      c.fillStyle = "#fffaf0";
+      c.beginPath();
+      c.arc(-s * 0.9, 0, s * 0.55, 0, TAU);
+      c.arc(-s * 0.2, -s * 0.35, s * 0.75, 0, TAU);
+      c.arc(s * 0.65, -s * 0.1, s * 0.62, 0, TAU);
+      c.rect(-s * 0.9, 0, s * 1.6, s * 0.52);
+      c.fill();
+    });
     g.restore();
   }
 }
@@ -373,65 +376,77 @@ function skyBody(): Circle & { isMoon: boolean } {
   return { x, y: hidden + (y - hidden) * height, r, isMoon };
 }
 
-function drawClosedEye(x: number): void {
-  g.beginPath();
-  g.arc(x, -6, 10, Math.PI * 1.1, Math.PI * 1.9);
-  g.stroke();
+function drawClosedEye(c: Context, x: number): void {
+  c.beginPath();
+  c.arc(x, -6, 10, Math.PI * 1.1, Math.PI * 1.9);
+  c.stroke();
 }
 
-function drawSkyFace(joy: number, ink: string): void {
-  g.strokeStyle = ink;
-  g.fillStyle = ink;
-  g.lineWidth = 6;
-  g.lineCap = "round";
+function paintSkyFace(c: Context, joy: number, ink: string): void {
+  c.strokeStyle = ink;
+  c.fillStyle = ink;
+  c.lineWidth = 6;
+  c.lineCap = "round";
   for (const x of [-21, 21]) {
-    if (joy > 0.3) drawClosedEye(x);
-    else fillEllipse(g, ink, x, -9, 6, 9);
+    if (joy > 0.3) drawClosedEye(c, x);
+    else fillEllipse(c, ink, x, -9, 6, 9);
   }
-  for (const x of [-38, 38]) fillEllipse(g, "rgba(240,130,110,.5)", x, 10, 10, 7);
-  g.beginPath();
+  for (const x of [-38, 38]) fillEllipse(c, "rgba(240,130,110,.5)", x, 10, 10, 7);
+  c.beginPath();
   if (game.disgust > 0) {
-    g.arc(0, 34, 16, Math.PI * 1.15, Math.PI * 1.85);
-    g.stroke();
+    c.arc(0, 34, 16, Math.PI * 1.15, Math.PI * 1.85);
+    c.stroke();
     return;
   }
   const mouth = 24 + 18 * joy;
-  g.moveTo(-20, 10);
-  g.quadraticCurveTo(0, 14, 20, 10);
-  g.quadraticCurveTo(16, mouth, 0, mouth);
-  g.quadraticCurveTo(-16, mouth, -20, 10);
-  g.fillStyle = "#a8566a";
-  g.fill();
+  c.moveTo(-20, 10);
+  c.quadraticCurveTo(0, 14, 20, 10);
+  c.quadraticCurveTo(16, mouth, 0, mouth);
+  c.quadraticCurveTo(-16, mouth, -20, 10);
+  c.fillStyle = "#a8566a";
+  c.fill();
 }
 
 function drawSunDisc(r: number, joy: number): void {
   g.save();
   g.rotate(game.time * 0.2);
-  g.fillStyle = "#f9c971";
+  const longest = r * 0.54;
   for (let i = 0; i < 10; i++) {
     g.rotate(TAU / 10);
-    g.beginPath();
-    g.moveTo(-r * 0.2, -r * 1.08);
-    g.lineTo(0, -r * (1.42 + 0.14 * Math.sin(game.time * 2 + i * 2) * (0.4 + joy)));
-    g.lineTo(r * 0.2, -r * 1.08);
-    g.fill();
+    const length = r * (0.34 + 0.14 * Math.sin(game.time * 2 + i * 2) * (0.4 + joy));
+    g.save();
+    g.translate(0, -r * 1.08);
+    g.scale(1, length / longest);
+    drawStill("ray", 0, 0, longest, 1, (c) => {
+      c.fillStyle = "#f9c971";
+      c.beginPath();
+      c.moveTo(-r * 0.2, 0);
+      c.lineTo(0, -longest);
+      c.lineTo(r * 0.2, 0);
+      c.fill();
+    });
+    g.restore();
   }
   g.restore();
-  fillEllipse(g, "#fbdc85", 0, 0, r, r);
+  drawDisc("#fbdc85", 0, 0, r);
 }
 
 function drawMoonDisc(r: number, joy: number): void {
   const glow = 1 + 0.04 * Math.sin(game.time * 2) * (0.4 + joy);
-  fillEllipse(g, "rgba(255,246,220,.13)", 0, 0, r * 1.55 * glow, r * 1.55 * glow);
-  fillEllipse(g, "rgba(255,246,220,.2)", 0, 0, r * 1.27 * glow, r * 1.27 * glow);
+  drawDisc("rgba(255,246,220,.13)", 0, 0, r * 1.55 * glow);
+  drawDisc("rgba(255,246,220,.2)", 0, 0, r * 1.27 * glow);
+  drawStill("moon", 0, 0, r * 1.05, 1, (c) => paintMoon(c, r));
+}
+
+function paintMoon(c: Context, r: number): void {
   // A shaded edge, then the lit side.
-  fillEllipse(g, "#d9d0ea", 0, 0, r, r);
-  g.save();
-  g.beginPath();
-  g.arc(0, 0, r, 0, TAU);
-  g.clip();
-  fillEllipse(g, "#fbf4e2", -r * 0.16, -r * 0.1, r * 0.98, r * 0.98);
-  g.restore();
+  fillEllipse(c, "#d9d0ea", 0, 0, r, r);
+  c.save();
+  c.beginPath();
+  c.arc(0, 0, r, 0, TAU);
+  c.clip();
+  fillEllipse(c, "#fbf4e2", -r * 0.16, -r * 0.1, r * 0.98, r * 0.98);
+  c.restore();
   for (const [dx, dy, size] of [
     [-0.42, -0.62, 0.15],
     [0.12, -0.76, 0.09],
@@ -439,7 +454,7 @@ function drawMoonDisc(r: number, joy: number): void {
     [-0.62, 0.5, 0.11],
     [0.46, 0.66, 0.14],
   ])
-    fillEllipse(g, "#e3d9e6", dx * r, dy * r, size * r, size * r * 0.88);
+    fillEllipse(c, "#e3d9e6", dx * r, dy * r, size * r, size * r * 0.88);
 }
 
 export function drawSunAndMoon(): void {
@@ -456,7 +471,10 @@ export function drawSunAndMoon(): void {
   else drawSunDisc(r, joy);
   g.scale(r / 62, r / 62);
   g.rotate(Math.sin(T * 4) * 0.08 * joy);
-  drawSkyFace(joy, isMoon ? MOON_INK : SUN_INK);
+  // A few steps of joy are enough.
+  const step = Math.round(joy * 8) / 8;
+  const face = `sky face ${isMoon} ${step} ${game.disgust > 0}`;
+  drawStill(face, 0, 0, 52, r / 62, (c) => paintSkyFace(c, step, isMoon ? MOON_INK : SUN_INK));
   g.restore();
 }
 
@@ -477,24 +495,45 @@ function castStars(): void {
   }
 }
 
-export function drawRainbow(): void {
-  if (game.rainbow <= 0.01) return;
+/** Paints the rainbow, grown from 0 to 1, for a context in screen units. */
+function paintRainbow(c: Context, grown: number): void {
   const { W, H } = view;
   const portrait = isPortrait();
   const radius = portrait ? W * 0.74 : Math.min(W * 0.46, H * 0.98);
   const band = radius * 0.045;
-  g.save();
-  g.translate(W / 2, portrait ? H * 0.88 : H * 1.02);
-  g.scale(1, portrait ? 1 : Math.min(1, (H * 0.84) / radius));
-  g.lineWidth = band + 0.8;
-  g.globalAlpha = 0.8;
+  c.save();
+  c.translate(W / 2, portrait ? H * 0.88 : H * 1.02);
+  c.scale(1, portrait ? 1 : Math.min(1, (H * 0.84) / radius));
+  c.lineWidth = band + 0.8;
+  c.globalAlpha = 0.8;
   RAINBOW.forEach((color, i) => {
-    g.strokeStyle = color;
-    g.beginPath();
-    g.arc(0, 0, radius - (i + 0.5) * band, Math.PI, Math.PI + Math.PI * game.rainbow);
-    g.stroke();
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(0, 0, radius - (i + 0.5) * band, Math.PI, Math.PI + Math.PI * grown);
+    c.stroke();
   });
-  g.restore();
+  c.restore();
+}
+
+export function drawRainbow(): void {
+  const { W, H, D } = view;
+  if (game.rainbow <= 0.01) return;
+  if (game.rainbow < 0.99) {
+    paintRainbow(g, game.rainbow);
+    return;
+  }
+  // Fully grown, it no longer moves. Its feet are behind the hills.
+  const top = Math.floor(isPortrait() ? H * 0.88 - W * 0.75 : H * 0.17);
+  const height = Math.ceil(H * 0.88) - top;
+  const image = sizedSprite("rainbow", () => {
+    const canvas = makeCanvas(W * D, height * D);
+    const c = context2d(canvas);
+    c.scale(D, D);
+    c.translate(0, -top);
+    paintRainbow(c, 1);
+    return canvas;
+  });
+  g.drawImage(image, 0, top, image.width / D, image.height / D);
 }
 
 /* ---------- Life and taps ---------- */

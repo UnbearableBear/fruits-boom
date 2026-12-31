@@ -86,8 +86,6 @@ export function launchGiant(): void {
     buttonTime: 0,
     leaving: false,
     vy: 0,
-    cutLayer: null,
-    cutLayerFresh: false,
   };
   clearStrokes();
   sfx.giantArrives();
@@ -100,7 +98,6 @@ export function resizeGiant(): void {
     giant.kind = enlarge(giant.source);
     giant.x = view.W / 2;
     giant.y = giantCenterY();
-    giant.cutLayerFresh = false;
   }
   if (swelling) {
     swelling.x = view.W / 2;
@@ -141,7 +138,6 @@ export function endStroke(pointer: Pointer): void {
   if (!giant || !pointer.stroke) return;
   if (pointer.stroke.inside >= MIN_STROKE) {
     giant.strokes.push(pointer.stroke);
-    giant.cutLayerFresh = false;
   }
   pointer.stroke = null;
 }
@@ -388,14 +384,8 @@ function makePieces(giant: GiantFruit, labels: Int16Array, regions: Region[]): P
 
 /* ---------- Swelling, then bursting ---------- */
 
-function drawCuts(
-  c: Context,
-  size: number,
-  lines: Point[][],
-  fruit: Fruit,
-  pens: [color: string, width: number][],
-) {
-  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+/** In fruit units. */
+function strokeLines(c: Context, lines: Point[][], pens: [color: string, width: number][]): void {
   c.lineCap = "round";
   c.lineJoin = "round";
   for (const [color, width] of pens) {
@@ -408,6 +398,17 @@ function drawCuts(
     }
     c.stroke();
   }
+}
+
+function drawCuts(
+  c: Context,
+  size: number,
+  lines: Point[][],
+  fruit: Fruit,
+  pens: [color: string, width: number][],
+) {
+  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+  strokeLines(c, lines, pens);
   // Keep only what is on the fruit.
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "destination-in";
@@ -456,11 +457,16 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
   sfx.swell();
 }
 
+/** Between the explosion and the results, in seconds. */
+const PAUSE_AFTER_BURST = 2;
+
 function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   const { W, H, S, R } = view;
   const { x, y, kind, source } = giant;
   const count = pieces.length;
   game.pieces.push(...pieces);
+  // Time to watch the pieces drift apart before the results.
+  game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
   game.cuts.push(source);
@@ -596,16 +602,15 @@ export function drawGiant(): void {
   g.drawImage(giant.kind.whole, -size / 2, -size / 2, size, size);
   drawFace(giant, strokes.length ? "laugh" : "smile");
   if (strokes.length) {
-    giant.cutLayer ??= makeCanvas(600, 600);
-    if (active.length || !giant.cutLayerFresh) {
-      giant.cutLayerFresh = !active.length;
-      const c = context2d(giant.cutLayer);
-      c.globalCompositeOperation = "source-over";
-      c.clearRect(0, 0, 600, 600);
-      const lines = strokes.map((s) => s.points);
-      drawCuts(c, 600, lines, giant.kind, slitPens(giant.kind));
-    }
-    g.drawImage(giant.cutLayer, -size / 2, -size / 2, size, size);
+    // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
+    g.scale(size / 300, size / 300);
+    giant.kind.path(g);
+    g.clip();
+    strokeLines(
+      g,
+      strokes.map((s) => s.points),
+      slitPens(giant.kind),
+    );
   }
   g.restore();
 }
@@ -644,14 +649,20 @@ export function drawPieces(): void {
   }
 }
 
-function starPath(radius: number, points: number, inner: number, rotation: number): void {
-  g.beginPath();
+function starPath(
+  c: Context,
+  radius: number,
+  points: number,
+  inner: number,
+  rotation: number,
+): void {
+  c.beginPath();
   for (let i = 0; i < points * 2; i++) {
     const a = rotation + (i * Math.PI) / points;
     const r = i % 2 ? radius * inner : radius * (1 + 0.16 * Math.sin(i * 2.7));
-    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
-  g.closePath();
+  c.closePath();
 }
 
 const EXPLOSION: [color: string, size: number, points: number, inner: number, rotation: number][] =
@@ -662,24 +673,31 @@ const EXPLOSION: [color: string, size: number, points: number, inner: number, ro
     ["#fffdf0", 0.18, 8, 0.6, 0.3],
   ];
 
+/** The explosion button fades in shortly after the first cut, in seconds. */
+const BUTTON_DELAY = 0.12;
+const BUTTON_FADE = 0.45;
+
 export const explosionButton = new Button({
   place: () => {
     const { giant } = game;
-    return giant && !giant.leaving && giant.buttonTime > 0.12 ? explosionButtonPlace(giant) : null;
+    return giant && !giant.leaving && giant.buttonTime > BUTTON_DELAY
+      ? explosionButtonPlace(giant)
+      : null;
   },
+  opacity: () => clamp(((game.giant?.buttonTime ?? 0) - BUTTON_DELAY) / BUTTON_FADE, 0, 1),
   up: ["#c3cefa", "#93a5e8"],
   down: ["#a5b3ec", "#8394d9"],
   side: "#6070b8",
-  symbol: (r, shadow) => {
+  symbol: (c, r, shadow) => {
     EXPLOSION.forEach(([color, size, points, inner, rotation], i) => {
-      starPath(r * size, points, inner, rotation);
+      starPath(c, r * size, points, inner, rotation);
       if (i === 0) {
-        g.lineWidth = r * 0.1;
-        g.strokeStyle = shadow ?? "#fff";
-        g.stroke();
+        c.lineWidth = r * 0.1;
+        c.strokeStyle = shadow ?? "#fff";
+        c.stroke();
       }
-      g.fillStyle = shadow ?? color;
-      g.fill();
+      c.fillStyle = shadow ?? color;
+      c.fill();
     });
   },
   onPress: () => {

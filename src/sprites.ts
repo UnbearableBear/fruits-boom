@@ -1,5 +1,16 @@
 import { FRUITS, type FruitName } from "./fruits.ts";
-import { RAINBOW, TAU, context2d, ellipse, fillEllipse, makeCanvas, pick, rand } from "./util.ts";
+import {
+  type Context,
+  RAINBOW,
+  TAU,
+  context2d,
+  ellipse,
+  fillEllipse,
+  makeCanvas,
+  pick,
+  rand,
+} from "./util.ts";
+import { g, view } from "./view.ts";
 
 type Sprite = HTMLCanvasElement;
 
@@ -17,6 +28,45 @@ export function sizedSprite(key: string, paint: () => Sprite): Sprite {
   let sprite = sized.get(key);
   if (!sprite) sized.set(key, (sprite = paint()));
   return sprite;
+}
+
+/**
+ * Draws something that does not change from an image, painted once: moving shapes are slow, in Firefox above all.
+ * `half` is half the side of the image, and `scale` the current scale of the drawing, so that it stays sharp.
+ */
+export function drawStill(
+  key: string,
+  x: number,
+  y: number,
+  half: number,
+  scale: number,
+  paint: (c: Context) => void,
+): void {
+  const density = scale * view.D;
+  const pixels = Math.ceil(half * 2 * density);
+  const sprite = sizedSprite(`${key} ${pixels}`, () => {
+    const canvas = makeCanvas(pixels, pixels);
+    const c = context2d(canvas);
+    c.translate(pixels / 2, pixels / 2);
+    c.scale(density, density);
+    paint(c);
+    return canvas;
+  });
+  const size = pixels / density;
+  g.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+}
+
+/** A plain ellipse, from an image of a disc. Discs double from one image to the next, so few are needed. */
+export function drawDisc(color: string, x: number, y: number, rx: number, ry = rx): void {
+  const radius = 2 ** Math.max(2, Math.ceil(Math.log2(Math.max(rx, ry) * view.D)));
+  const sprite = sizedSprite(`disc ${color} ${radius}`, () => {
+    const canvas = makeCanvas(radius * 2 + 2, radius * 2 + 2);
+    fillEllipse(context2d(canvas), color, radius + 1, radius + 1, radius, radius);
+    return canvas;
+  });
+  const w = rx * (1 + 1 / radius);
+  const h = ry * (1 + 1 / radius);
+  g.drawImage(sprite, x - w, y - h, w * 2, h * 2);
 }
 
 export function forgetSizedSprites(): void {
