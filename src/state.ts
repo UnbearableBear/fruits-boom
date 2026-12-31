@@ -148,6 +148,7 @@ export interface Rocket {
   startX: number;
   endX: number;
   endY: number;
+  started: boolean;
   dead: boolean;
 }
 

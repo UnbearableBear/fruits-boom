@@ -7,7 +7,6 @@ import { initPlatform } from "./platform.ts";
 import { initClouds } from "./scenery.ts";
 import { measureFruits } from "./silhouette.ts";
 import { buildEffectSprites } from "./sprites.ts";
-import { launchTitle } from "./title.ts";
 import { view } from "./view.ts";
 
 /**
@@ -36,7 +35,6 @@ resize();
 measureFruits();
 buildEffectSprites();
 initClouds();
-launchTitle();
 startAudio();
 listenToPointers();
 listenToMouse();

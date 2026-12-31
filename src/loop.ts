@@ -26,7 +26,7 @@ import {
 } from "./scenery.ts";
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
-import { drawTitle } from "./title.ts";
+import { drawTitle, updateTitle } from "./title.ts";
 import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
 import { clamp, context2d, makeCanvas } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
@@ -95,6 +95,7 @@ export function step(dt: number): void {
   game.shake = Math.max(0, game.shake - dt);
   updatePieces(dt);
   if (game.phase === "results") updateCocktail(dt);
+  updateTitle(dt);
   if (game.phase === "playing") {
     if (game.countdown > 0) updateCountdown(dt);
     else updateSpawner(dt);

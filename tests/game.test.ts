@@ -132,31 +132,32 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
-  it("shows the name of the game, away from the buttons", async () => {
+  it("shows the name of the game in an arc, away from the buttons", async () => {
     const { page, errors } = await openGame(width, height);
     const places = () =>
       page.evaluate(() => {
         const { driver } = window;
-        return { title: driver.titleBox(), buttons: [driver.playButton(), driver.settingsIcon()] };
+        return {
+          letters: driver.titleLetters(),
+          buttons: [driver.playButton(), driver.settingsIcon()],
+        };
       });
     await page.evaluate(() => window.driver.advance(3));
     await page.screenshot({ path: `screenshots/title-${name}.png` });
     const home = await places();
     await page.evaluate(() => window.driver.showResults(36, 40));
     const results = await places();
-    for (const { title, buttons } of [home, results]) {
-      expect(title.left).toBeGreaterThan(0);
-      expect(title.right).toBeLessThan(width);
-      expect(title.top).toBeGreaterThan(0);
-      expect(title.bottom).toBeLessThan(height);
-      for (const { x, y, r } of buttons) {
-        const dx = Math.max(title.left - x, 0, x - title.right);
-        const dy = Math.max(title.top - y, 0, y - title.bottom);
-        expect(Math.hypot(dx, dy)).toBeGreaterThan(r * 1.1);
+    for (const { letters, buttons } of [home, results]) {
+      expect(letters.length).toBe("FRUITSBOOM".length);
+      // The first letter is lower than those in the middle of its line.
+      expect(letters[0].y).toBeGreaterThan(letters[3].y);
+      for (const { x, y, r } of letters) {
+        expect(Math.min(x, width - x, y, height - y)).toBeGreaterThan(r);
+        for (const button of buttons)
+          expect(Math.hypot(x - button.x, y - button.y)).toBeGreaterThan(r + button.r * 1.1);
       }
     }
-    const tall = ({ title }: typeof home) => title.bottom - title.top;
-    expect(tall(results)).toBeLessThan(tall(home) / 2);
+    expect(results.letters[0].r).toBeLessThan(home.letters[0].r / 2);
     expect(errors).toEqual([]);
   });
 
