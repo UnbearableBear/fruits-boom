@@ -1,6 +1,13 @@
 import { sfx, stopParty } from "./audio.ts";
+import { cutShare } from "./cocktail.ts";
 import { chooseDancers } from "./dancers.ts";
-import { adjustDifficulty, hardness } from "./difficulty.ts";
+import {
+  adjustDifficulty,
+  difficulty,
+  fruitsPerRound,
+  hardness,
+  rottenPerRound,
+} from "./difficulty.ts";
 import { addRocket, addSprite } from "./effects.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "./fruits.ts";
 import { launchGiant, updateGiant } from "./giant.ts";
@@ -11,20 +18,19 @@ import { type QueuedFruit, type Wave, game } from "./state.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
-/* home -> playing (40 fruits: groups, bursts, one rotten, then a giant) -> results. Only the green button starts. */
+/* home -> playing (groups and bursts of fruits, some rotten, then a giant) -> results. Only the green button starts. */
 
-export const FRUITS_PER_ROUND = 40;
-export const COUNT_INTERVAL = 0.07;
 export const COUNTDOWN_BEAT = 0.95;
 
 /** Splits a round into waves, from small groups to a final burst, then the giant fruit. */
-export function makePlan(hard = hardness()): Wave[] {
+export function makePlan(level = difficulty.level): Wave[] {
+  const hard = hardness(level);
   const wave = (count: number, type: Wave["type"] = "group"): Wave => ({ count, rotten: 0, type });
   const lastBurst = 5 + Math.floor(hard * 0.55);
   const middleBurst = 4 + Math.floor(hard * 0.4);
   const largest = 3 + Math.floor(hard / 3);
   // Minus the two opening waves (1 + 2 fruits) and the giant.
-  let left = FRUITS_PER_ROUND - lastBurst - middleBurst - 3 - 1;
+  let left = fruitsPerRound(level) - lastBurst - middleBurst - 3 - 1;
   const groups: Wave[] = [];
   while (left > 0) {
     let count = Math.min(left, Math.floor(rand(2, largest + 1)));
@@ -43,14 +49,21 @@ export function makePlan(hard = hardness()): Wave[] {
     wave(lastBurst, "burst"),
     wave(1, "giant"),
   ];
-  pick(plan.filter((w, i) => i > 1 && w.type !== "giant")).rotten = 1;
+  // The rotten ones are spread out, and never in the opening waves.
+  let rotten = rottenPerRound(level);
+  while (rotten > 0) {
+    for (const spoiled of shuffled(plan.slice(2, -1)).slice(0, rotten)) {
+      spoiled.rotten++;
+      rotten--;
+    }
+  }
   return plan;
 }
 
 /** Gravity: each round starts gently, then speeds up until two thirds of the fruits are out. */
 export function fallSpeed(): number {
   const { H, S } = view;
-  const u = clamp(game.launched / (FRUITS_PER_ROUND * 0.66), 0, 1);
+  const u = clamp(game.launched / (game.total * 0.66), 0, 1);
   const slow = 0.33 + 0.014 * hardness();
   const fast = 0.46 + 0.055 * hardness();
   return (slow + (fast - slow) * u) * H * Math.pow(S / H, 0.25);
@@ -64,7 +77,7 @@ export function startRound(): void {
     phase: "playing",
     phaseTime: 0,
     score: 0,
-    cuts: [],
+    total: fruitsPerRound(),
     streak: 0,
     launched: 0,
     plan: makePlan(),
@@ -86,16 +99,15 @@ export function startRound(): void {
 
 function endRound(): void {
   setPlaying(false);
-  adjustDifficulty(game.score / FRUITS_PER_ROUND);
+  adjustDifficulty(cutShare());
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;
-  game.counted = 0;
   chooseDancers();
   // One short party, then everything calms down.
   game.sunJoy = 24;
   sfx.party();
-  for (let i = 0; i < 5 + Math.ceil(game.score / 6); i++)
+  for (let i = 0; i < 5 + Math.ceil(cutShare() * 7); i++)
     addRocket(i * 0.8, 0.14, 0.86, 0.12, 0.34);
 }
 
@@ -130,14 +142,6 @@ export function updateCountdown(dt: number): void {
     game.waitTime = 0.3;
     game.sunJoy = 1.5;
     sfx.go();
-  }
-}
-
-/** Results: counts the fruits one by one. The play button is already there. */
-export function updateResults(): void {
-  if (game.counted < game.score && game.phaseTime > 0.35 + game.counted * COUNT_INTERVAL) {
-    game.counted++;
-    sfx.count();
   }
 }
 

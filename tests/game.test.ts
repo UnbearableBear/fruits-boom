@@ -180,20 +180,40 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("fills the glass, with a parasol above 80%", async () => {
+    const { page, errors } = await openGame(width, height);
+    for (const [score, parasol] of [
+      [0, false],
+      [12, false],
+      [32, false],
+      [33, true],
+    ] as const) {
+      const status = await page.evaluate((s) => {
+        window.driver.showResults(s, 40);
+        window.driver.advance(5);
+        return window.driver.status();
+      }, score);
+      expect(status).toMatchObject({ phase: "results", parasol });
+      expect(status.juice).toBeCloseTo(score / 40);
+      await page.screenshot({ path: `screenshots/glass-${score}-${name}.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("plays a full round, even when the screen rotates", async () => {
     const { page, errors } = await openGame(width, height);
     const result = await page.evaluate(() => window.driver.playRound(4, 0.55));
     expect(result.score).toBeGreaterThanOrEqual(30);
     expect(result.pause).toBeCloseTo(2, 1);
-    // The play button works at once, without waiting for the count.
+    // The play button works at once, without waiting for the juice.
     const replay = await page.evaluate(() => {
       window.driver.advance(0.1);
-      const { counted } = window.driver.status();
+      const { juice } = window.driver.status();
       window.driver.pressPlay();
       window.driver.advance(0.2);
-      return { counted, phase: window.driver.status().phase };
+      return { juice, phase: window.driver.status().phase };
     });
-    expect(replay).toEqual({ counted: 0, phase: "playing" });
+    expect(replay).toEqual({ juice: 0, phase: "playing" });
     await page.evaluate(() => window.driver.playRound(4, 0.55));
     await page.evaluate(() => window.driver.advance(0.35));
     await page.screenshot({ path: `screenshots/sunset-${name}.png` });
@@ -201,7 +221,8 @@ describe.concurrent.each([
       window.driver.advance(4.65);
       return window.driver.status();
     });
-    expect(night).toMatchObject({ phase: "results", moon: 1 });
+    expect(night).toMatchObject({ phase: "results", moon: 1, parasol: true });
+    expect(night.juice).toBeCloseTo(night.score / night.total);
     await page.screenshot({ path: `screenshots/results-${name}.png` });
     // A tap does nothing to a dancer, a stroke cuts it for good, and the score does not change.
     const dancers = await page.evaluate(() => {

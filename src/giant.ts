@@ -469,10 +469,8 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
   game.streak++;
-  game.cuts.push(source);
   game.shake = 0.16;
   game.sunJoy = 3;
-  game.joy = 1;
   sfx.explode(count);
   for (const line of strokes.slice(0, 8)) {
     for (let i = 0; i < line.length; i += Math.max(1, Math.floor(line.length / 10))) {

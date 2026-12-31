@@ -1,0 +1,245 @@
+import { sfx } from "./audio.ts";
+import { drawDisc, drawStill, sizedSprite } from "./sprites.ts";
+import { game } from "./state.ts";
+import {
+  type Context,
+  TAU,
+  clamp,
+  context2d,
+  easeOutBack,
+  ellipse,
+  makeCanvas,
+  mixColors,
+} from "./util.ts";
+import { g, isPortrait, view } from "./view.ts";
+
+/* The result of a round: a tall glass that fills with juice, up to the share of the fruits that were cut. */
+
+const FILL_START = 0.35;
+/** Time to fill the whole glass, in seconds. */
+const FILL_TIME = 3;
+/** Above this share, the glass gets a cocktail parasol. */
+const PARASOL_SHARE = 0.8;
+const PARASOL_DELAY = 0.2;
+const DRIPS = 14;
+
+/* Shape of the glass. The unit is its height, from the middle of its foot. Up is negative. */
+const TOP = 0.21;
+const FOOT = 0.15;
+/** Height of the circles seen from the side. */
+const FLAT = 0.17;
+const WALL = 0.022;
+const JUICE_BOTTOM = -0.07;
+const JUICE_TOP = -0.92;
+
+const halfWidth = (y: number) => FOOT + (TOP - FOOT) * -y;
+
+/** The share of the fruits that were cut. */
+export function cutShare(): number {
+  return game.total ? game.score / game.total : 0;
+}
+
+const pouredAt = (time: number) => clamp((time - FILL_START) / FILL_TIME, 0, cutShare());
+
+/** How full the glass is, from 0 to 1. */
+export const juiceLevel = () => (game.phase === "results" ? pouredAt(game.phaseTime) : 0);
+
+function parasolAge(time = game.phaseTime): number {
+  const share = cutShare();
+  return share > PARASOL_SHARE ? time - FILL_START - share * FILL_TIME - PARASOL_DELAY : -1;
+}
+
+export const hasParasol = () => game.phase === "results" && parasolAge() > 0;
+
+export function updateCocktail(dt: number): void {
+  const before = game.phaseTime - dt;
+  if (Math.floor(pouredAt(before) * DRIPS) < Math.floor(juiceLevel() * DRIPS)) sfx.drip();
+  if (parasolAge(before) <= 0 && hasParasol()) sfx.parasol();
+}
+
+function glassPlace(): { x: number; bottom: number; h: number } {
+  const { W, H } = view;
+  if (isPortrait()) return { x: W / 2, bottom: H * 0.49, h: Math.min(H * 0.33, W * 0.85) };
+  return { x: W / 2, bottom: H * 0.565, h: H * 0.41 };
+}
+
+/** The outline of the glass, or of the juice, between two heights. */
+function sides(c: Context, top: number, bottom: number, inset: number): void {
+  const a = halfWidth(top) - inset;
+  const b = halfWidth(bottom) - inset;
+  c.beginPath();
+  c.moveTo(-a, top);
+  c.lineTo(-b, bottom);
+  c.ellipse(0, bottom, b, b * FLAT, 0, Math.PI, 0, true);
+  c.lineTo(a, top);
+}
+
+function paintBack(c: Context): void {
+  sides(c, -1, 0, 0);
+  c.ellipse(0, -1, TOP, TOP * FLAT, 0, 0, Math.PI, true);
+  c.fillStyle = "rgba(255,255,255,.3)";
+  c.fill();
+  // The thick foot
+  sides(c, JUICE_BOTTOM + 0.015, 0, 0);
+  c.fillStyle = "rgba(255,255,255,.45)";
+  c.fill();
+}
+
+function paintFront(c: Context): void {
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.strokeStyle = "rgba(255,255,255,.95)";
+  c.lineWidth = 0.016;
+  sides(c, -1, 0, 0);
+  c.stroke();
+  ellipse(c, 0, -1, TOP, TOP * FLAT);
+  c.stroke();
+  // Reflections
+  for (const [x, top, bottom, width] of [
+    [-0.72, -0.86, -0.3, 0.026],
+    [-0.72, -0.22, -0.16, 0.026],
+    [0.78, -0.86, -0.6, 0.014],
+  ]) {
+    c.strokeStyle = "rgba(255,255,255,.55)";
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(x * halfWidth(top), top);
+    c.lineTo(x * halfWidth(bottom), bottom);
+    c.stroke();
+  }
+}
+
+const JUICE = ["#ee7081", "#f9a662", "#ffd873"];
+
+/** The color of the surface at some level: like the juice there, but lighter. */
+function surfaceColor(level: number): string {
+  const step = Math.round(level * 12) / 6;
+  const i = step < 1 ? 0 : 1;
+  const light = ["#f7a3ae", "#fcc795", "#ffe9a8"];
+  return mixColors(light[i], light[i + 1], step - i);
+}
+
+/** Draws the juice from one image of a full glass, cropped at its level. */
+function drawJuice(level: number, h: number): void {
+  const { D } = view;
+  const unit = h * D;
+  const width = Math.ceil(TOP * 2 * unit);
+  // Some room under the juice, for its round bottom.
+  const height = Math.ceil((JUICE_BOTTOM + 0.04 - JUICE_TOP) * unit);
+  const image = sizedSprite(`juice ${width}`, () => {
+    const canvas = makeCanvas(width, height);
+    const c = context2d(canvas);
+    c.translate(width / 2, 0);
+    c.scale(unit, unit);
+    c.translate(0, -JUICE_TOP);
+    const colors = c.createLinearGradient(0, JUICE_BOTTOM, 0, JUICE_TOP);
+    JUICE.forEach((color, i) => colors.addColorStop(i / (JUICE.length - 1), color));
+    c.fillStyle = colors;
+    sides(c, JUICE_TOP, JUICE_BOTTOM, WALL);
+    c.fill();
+    return canvas;
+  });
+  const y = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const hidden = Math.min(height - 1, Math.round((y - JUICE_TOP) * unit));
+  const shown = height - hidden;
+  g.drawImage(image, 0, hidden, width, shown, -width / 2 / D, y * h, width / D, shown / D);
+  // Bubbles, then the surface, which moves a little more while the juice is poured.
+  const depth = JUICE_BOTTOM - y;
+  for (let i = 0; i < 5; i++) {
+    const rise = (game.time * (0.1 + 0.02 * i) + i * 0.37) % 1;
+    const x = Math.sin(i * 2.4 + rise * 5) * FOOT * 0.62;
+    if (depth > 0.08) drawDisc("rgba(255,255,255,.4)", x * h, (JUICE_BOTTOM - depth * rise) * h, h * (0.006 + 0.002 * (i % 3))); // prettier-ignore
+  }
+  const a = (halfWidth(y) - WALL) * h;
+  const pouring = level < cutShare();
+  const wave = 1 + (pouring ? 0.16 : 0.05) * Math.sin(game.time * (pouring ? 16 : 3));
+  drawDisc(surfaceColor(level), 0, y * h, a, a * FLAT * wave);
+}
+
+/** Drops of juice falling into the glass while it fills. */
+function drawDrips(level: number, h: number): void {
+  if (game.phaseTime < 0.1 || level >= cutShare()) return;
+  const surface = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const from = -1.28;
+  for (let i = 0; i < 6; i++) {
+    const fall = (game.phaseTime * 2.2 + i / 6) % 1;
+    const y = from + (surface - from) * fall * fall;
+    const r = h * (0.016 + 0.006 * (i % 3));
+    drawDisc(JUICE[i % 3], Math.sin(i * 2.1) * 0.05 * h, y * h, r, r * (1 + fall * 0.7));
+  }
+}
+
+const PARASOL = 0.23;
+
+/** A paper parasol, from the lower end of its stick at 0,0. */
+function paintParasol(c: Context): void {
+  const a = PARASOL;
+  const base = -0.56;
+  const top = base - a * 0.62;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.strokeStyle = "#b98a62";
+  c.lineWidth = 0.016;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0, top - 0.035);
+  c.stroke();
+  const edges = [-1, -0.68, -0.24, 0.24, 0.68, 1].map((x) => x * a);
+  const rib = (x: number) => c.quadraticCurveTo(x * 0.85, top + a * 0.16, x, base);
+  c.strokeStyle = "#d9687a";
+  c.lineWidth = 0.007;
+  for (let i = 0; i < edges.length - 1; i++) {
+    const [left, right] = [edges[i], edges[i + 1]];
+    c.beginPath();
+    c.moveTo(0, top);
+    rib(left);
+    c.quadraticCurveTo((left + right) / 2, base - 0.028, right, base);
+    c.quadraticCurveTo(right * 0.85, top + a * 0.16, 0, top);
+    c.fillStyle = i % 2 ? "#fff3cf" : "#f58a9b";
+    c.fill();
+    c.stroke();
+  }
+  c.fillStyle = "#b98a62";
+  c.beginPath();
+  c.arc(0, top - 0.004, 0.016, 0, TAU);
+  c.fill();
+}
+
+function drawParasol(h: number): void {
+  const age = parasolAge();
+  if (age <= 0) return;
+  const entrance = easeOutBack(clamp(age / 0.45, 0, 1));
+  g.save();
+  // It comes from above, then leans on the left of the rim.
+  g.translate(h * 0.07, h * (-0.62 - 0.5 * (1 - entrance)));
+  g.rotate(-0.5 + 0.02 * Math.sin(game.time * 2));
+  g.globalAlpha = clamp(age / 0.12, 0, 1);
+  drawStill("parasol", 0, -h * 0.4, h * 0.42, 1, (c) => {
+    c.translate(0, h * 0.4);
+    c.scale(h, h);
+    paintParasol(c);
+  });
+  g.restore();
+}
+
+export function drawCocktail(): void {
+  if (game.phase !== "results") return;
+  const { x, bottom, h } = glassPlace();
+  const level = juiceLevel();
+  const layer = (name: string, paint: (c: Context) => void) =>
+    drawStill(name, 0, -h / 2, h * 0.56, 1, (c) => {
+      c.translate(0, h / 2);
+      c.scale(h, h);
+      paint(c);
+    });
+  const entrance = easeOutBack(clamp(game.phaseTime / 0.3, 0, 1));
+  g.save();
+  g.translate(x, bottom);
+  g.scale(entrance, entrance);
+  layer("glass back", paintBack);
+  drawParasol(h);
+  drawDrips(level, h);
+  if (level > 0) drawJuice(level, h);
+  layer("glass front", paintFront);
+  g.restore();
+}

@@ -161,8 +161,12 @@ export const sfx = {
     const voices = [fadeIn("finale", 1, 2.6, 0.8), fadeIn("cheer", 0.5, 1.4, 0.18)];
     party = voices.filter((voice) => voice !== null);
   },
-  count: () => {
-    play("pop3", 0, 0.9, 0.35);
+  drip: () => {
+    play("pop3", 0, rand(0.75, 1.05), 0.3);
+  },
+  parasol: () => {
+    play("whoosh2", 0, 1.1, 0.35);
+    play("tap", 0.3, 1.2, 0.5);
   },
   yuck: () => {
     play("pulp2", 0, 0.95, 0.7);

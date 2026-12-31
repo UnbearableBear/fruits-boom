@@ -1,8 +1,7 @@
 import { Button } from "./buttons.ts";
-import { type Fruit, renderInside } from "./fruits.ts";
 import { goFullscreen } from "./platform.ts";
-import { COUNTDOWN_BEAT, COUNT_INTERVAL, FRUITS_PER_ROUND, startRound } from "./round.ts";
-import { drawStill, sizedSprite } from "./sprites.ts";
+import { COUNTDOWN_BEAT, startRound } from "./round.ts";
+import { drawStill } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
 import {
   type Circle,
@@ -13,8 +12,6 @@ import {
   ellipse,
   fillEllipse,
   type Context,
-  context2d,
-  makeCanvas,
 } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
@@ -106,140 +103,6 @@ export function drawCountdown(): void {
   g.scale(scale * (1 + wobble * 0.14), scale * (1 - wobble * 0.14));
   drawDigit(String(digit), 0, size, [["#fffaf0", 0.2], [INK, 0.1], [color]]);
   g.restore();
-}
-
-/** A cut fruit drawn at the size of the score board: shrinking the large ones makes jagged edges. */
-function fruitIcon(fruit: Fruit, radius: number): HTMLCanvasElement {
-  return sizedSprite(`${fruit.name} ${radius.toFixed(1)}`, () => renderInside(fruit, radius));
-}
-
-interface Board {
-  /** Center of the first place. */
-  left: number;
-  top: number;
-  perRow: number;
-  stepX: number;
-  stepY: number;
-  size: number;
-}
-
-/** The empty places of the score board, from number `from`. All of them are in one image, cropped as they fill. */
-function drawEmptyPlaces({ left, top, perRow, stepX, stepY, size }: Board, from: number): void {
-  const { D } = view;
-  const rows = FRUITS_PER_ROUND / perRow;
-  const width = Math.round(stepX * D);
-  const height = Math.round(stepY * D);
-  const image = sizedSprite(`places ${width} ${height}`, () => {
-    const canvas = makeCanvas(width * perRow, height * rows);
-    const c = context2d(canvas);
-    c.strokeStyle = "rgba(255,255,255,.8)";
-    c.lineWidth = Math.max(2, size * 0.06) * D;
-    for (let i = 0; i < FRUITS_PER_ROUND; i++) {
-      const x = ((i % perRow) + 0.5) * width;
-      const y = (Math.floor(i / perRow) + 0.5) * height;
-      fillEllipse(c, "rgba(255,255,255,.35)", x, y, size * 0.4 * D, size * 0.4 * D);
-      c.stroke();
-    }
-    return canvas;
-  });
-  const drawPart = (column: number, row: number, columns: number, count: number) =>
-    g.drawImage(
-      image,
-      column * width,
-      row * height,
-      columns * width,
-      count * height,
-      left + (column - 0.5) * stepX,
-      top + (row - 0.5) * stepY,
-      columns * stepX,
-      count * stepY,
-    );
-  const column = from % perRow;
-  const row = Math.floor(from / perRow);
-  if (column) drawPart(column, row, perRow - column, 1);
-  const next = column ? row + 1 : row;
-  if (next < rows) drawPart(0, next, perRow, rows - next);
-}
-
-/** The first `count` cut fruits of the score board, then its empty places. `pose` can move or enlarge a fruit. */
-function drawBoard(
-  board: Board,
-  count: number,
-  pose: (i: number) => { lift?: number; scale?: number },
-): void {
-  const { left, top, perRow, stepX, stepY, size } = board;
-  const filled = Math.min(count, game.cuts.length, FRUITS_PER_ROUND);
-  drawEmptyPlaces(board, filled);
-  for (let i = 0; i < filled; i++) {
-    const fruit = game.cuts[i];
-    const { lift = 0, scale = 1 } = pose(i);
-    const radius = (size * 0.56) / fruit.scale;
-    const half = radius * 1.5 * scale;
-    const x = left + (i % perRow) * stepX;
-    const y = top + Math.floor(i / perRow) * stepY - lift;
-    g.drawImage(fruitIcon(fruit, radius), x - half, y - half, half * 2, half * 2);
-  }
-}
-
-function drawPlayingScore(): void {
-  const { W, H } = view;
-  const portrait = isPortrait();
-  const perRow = portrait ? 10 : 20;
-  const size = portrait ? W * 0.046 : Math.min(H * 0.056, W * 0.0215);
-  const stepX = size * 1.2;
-  const board = {
-    left: W * (portrait ? 0.33 : 0.44) - ((perRow - 1) / 2) * stepX,
-    top: portrait ? H * 0.04 + size * 0.6 : size * 0.9,
-    perRow,
-    stepX,
-    stepY: size * (portrait ? 1.14 : 1.12),
-    size,
-  };
-  drawBoard(board, game.score, (i) => ({
-    lift: Math.abs(Math.sin(game.time * 9 - i * 0.5)) * size * 0.3 * game.joy,
-  }));
-}
-
-function drawFinalScore(): void {
-  const { W, H, S } = view;
-  const portrait = isPortrait();
-  const perRow = portrait ? 10 : 20;
-  const size = portrait ? W * 0.074 : Math.min(H * 0.125, W * 0.041);
-  const stepX = size * 1.14;
-  const board = {
-    left: W / 2 - ((perRow - 1) / 2) * stepX,
-    top: H * (portrait ? 0.31 : 0.41),
-    perRow,
-    stepX,
-    stepY: size * 1.2,
-    size,
-  };
-  drawBoard(board, game.counted, (i) => {
-    const age = game.phaseTime - 0.35 - i * COUNT_INTERVAL;
-    return { scale: 1 + 0.35 * clamp(1 - age * 3, 0, 1) };
-  });
-  const px = S * (portrait ? 0.31 : 0.27);
-  const age = game.phaseTime - 0.35 - (game.counted - 1) * COUNT_INTERVAL;
-  const k = game.counted ? 1 + 0.18 * clamp(1 - age * 3.5, 0, 1) : 1;
-  const text = String(game.counted);
-  g.save();
-  g.translate(W / 2, H * (portrait ? 0.2 : 0.17));
-  g.scale(k, k);
-  setNumberFont(g, px);
-  const left = -g.measureText(text).width / 2;
-  // Every outline first, so that none covers the digit next to it.
-  for (const layers of [[[INK, 0.17]], [["#ffe6a0"]]] as NumberLayers[]) {
-    Array.from(text).forEach((digit, i) => {
-      const x = left + g.measureText(text.slice(0, i)).width + g.measureText(digit).width / 2;
-      drawDigit(digit, x, px, layers);
-    });
-  }
-  g.restore();
-}
-
-export function drawScore(): void {
-  if (game.phase === "playing") drawPlayingScore();
-  else if (game.phase === "results") drawFinalScore();
 }
 
 const TRAIL_TIME = 0.26;

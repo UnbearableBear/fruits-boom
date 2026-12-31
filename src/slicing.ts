@@ -110,13 +110,11 @@ function cutFruit(fruit: FlyingFruit, kind: Fruit, angle: number, px: number, py
   fruit.dead = true;
   game.score++;
   game.streak++;
-  game.cuts.push(kind);
   game.sunJoy = Math.max(game.sunJoy, 0.6);
   burstFruit(fruit, kind, angle, px, py);
   if (game.streak % 5 === 0) {
     celebrate(Math.min(5, 1 + game.streak / 5), 0.35, "streak");
     game.sunJoy = 2;
-    game.joy = 1;
   }
 }
 
@@ -126,7 +124,6 @@ function celebrateCombo(count: number): void {
   celebrate(2, 0.3, "streak");
   if (count === 2) {
     game.sunJoy = 2;
-    game.joy = 1;
   }
 }
 
