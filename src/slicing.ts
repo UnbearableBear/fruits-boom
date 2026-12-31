@@ -5,7 +5,7 @@ import { addDrops, addSprite, celebrate } from "./effects.ts";
 import type { Fruit } from "./fruits.ts";
 import { star } from "./sprites.ts";
 import { type Crossing, type Pointer, game } from "./state.ts";
-import { type Circle, chordLength, clamp, rand, segmentDistance } from "./util.ts";
+import { type Circle, type Point, chordLength, clamp, rand, segmentDistance } from "./util.ts";
 import { view } from "./view.ts";
 
 export const ROTTEN_JUICE = "#6b5a1e";
@@ -117,8 +117,8 @@ export function followCut(
   const cos = (Math.cos(angle) * 100) / radius;
   const sin = (Math.sin(angle) * 100) / radius;
   const { path } = crossing;
-  // Light shines from points all along the cut, even when the finger is fast.
-  const steps = Math.ceil((Math.hypot(bx - ax, by - ay) * 100) / radius / 12);
+  // Close points, even when the finger is fast: the cut is only drawn, and only shines, where they are on the fruit.
+  const steps = Math.ceil((Math.hypot(bx - ax, by - ay) * 100) / radius / 4);
   for (let i = path.length ? 1 : 0; i <= steps; i++) {
     const dx = ax + ((bx - ax) * i) / steps - x;
     const dy = ay + ((by - ay) * i) / steps - y;
@@ -131,6 +131,14 @@ export function followCut(
 function endCrossing(pointer: Pointer, crossing: Crossing): void {
   pointer.crossings = pointer.crossings.filter((c) => c !== crossing);
   if (crossing.length >= crossing.needed) crossing.cut(crossing.path);
+}
+
+/** The cuts being made through this target. */
+export function openCuts(key: object): Point[][] {
+  const paths: Point[][] = [];
+  for (const { crossings } of game.pointers.values())
+    for (const { target, path } of crossings) if (target === key) paths.push(path);
+  return paths;
 }
 
 /** The finger has lifted. */

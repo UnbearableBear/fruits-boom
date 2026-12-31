@@ -293,8 +293,9 @@ export function strokeLines(
   c: Context,
   lines: Point[][],
   pens: [color: string, width: number][],
+  ends: CanvasLineCap = "round",
 ): void {
-  c.lineCap = "round";
+  c.lineCap = ends;
   c.lineJoin = "round";
   for (const [color, width] of pens) {
     c.strokeStyle = color;
@@ -306,6 +307,46 @@ export function strokeLines(
     }
     c.stroke();
   }
+}
+
+/** Where a picture is not transparent, on a small grid: this is slow to read, so it is done once for each picture. */
+const masks = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
+const MASK = 150;
+
+function maskOf(picture: HTMLCanvasElement): Uint8ClampedArray {
+  let mask = masks.get(picture);
+  if (!mask) {
+    const c = context2d(makeCanvas(MASK, MASK), { willReadFrequently: true });
+    c.drawImage(picture, 0, 0, MASK, MASK);
+    mask = c.getImageData(0, 0, MASK, MASK).data.filter((_, i) => i % 4 === 3);
+    masks.set(picture, mask);
+  }
+  return mask;
+}
+
+/**
+ * Draws cuts while the finger makes them, straight on the screen, around 0,0. Only the parts that are on the fruit are
+ * drawn: a mask that moves is slow.
+ */
+export function drawOpenCuts(kind: Breakable, paths: Point[][]): void {
+  const mask = maskOf(kind.whole);
+  const cell = (v: number) => Math.floor(((v + 150) * MASK) / 300);
+  const visible: Point[][] = [];
+  for (const path of paths) {
+    let part: Point[] = [];
+    for (const point of path) {
+      const [col, row] = [cell(point[0]), cell(point[1])];
+      const isOn = col >= 0 && row >= 0 && col < MASK && row < MASK && mask[row * MASK + col] > 128;
+      if (isOn) part.push(point);
+      if (isOn && part.length === 2) visible.push(part);
+      if (!isOn) part = [];
+    }
+  }
+  if (!visible.length) return;
+  g.save();
+  g.scale(kind.radius / 100, kind.radius / 100);
+  strokeLines(g, visible, slitPens(kind), "butt");
+  g.restore();
 }
 
 function drawCuts(
@@ -418,6 +459,7 @@ export function makeSwelling(
 
 function* prepare(swelling: Swelling): Generator<void, void> {
   const { kind, lines, stages } = swelling;
+  maskOf(kind.whole);
   const { labels, regions, extensions } = splitFruit(kind, lines);
   yield;
   const sharp = Math.min(700, kind.whole.width);
@@ -567,6 +609,8 @@ export function drawSwelling(swelling: Swelling): void {
   g.scale(swelling.scale, swelling.scale);
   drawLayer(kind.whole);
   swelling.drawFace?.(progress);
+  // Until its picture is ready.
+  if (swelling.cause === "cut" && !glow?.slit) drawOpenCuts(kind, swelling.lines);
   drawLayer(glow?.slit);
   g.globalAlpha = light * (0.62 + 0.38 * pulse);
   drawLayer(glow?.halo);

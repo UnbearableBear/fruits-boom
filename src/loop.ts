@@ -3,11 +3,17 @@ import { drawCocktail, updateCocktail } from "./cocktail.ts";
 import { drawFireworks, drawParticles, updateFireworks, updateParticles } from "./effects.ts";
 import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
 import { buildFruitSprites } from "./fruits.ts";
-import { drawPieces, drawSwelling, updatePieces, updateSwellings } from "./explosion.ts";
+import {
+  drawOpenCuts,
+  drawPieces,
+  drawSwelling,
+  updatePieces,
+  updateSwellings,
+} from "./explosion.ts";
 import { drawGiant, explosionButton, resizeGiant } from "./giant.ts";
 import { drawCountdown, playButton, drawTrail } from "./hud.ts";
 import { cancelPointers } from "./input.ts";
-import { forgetPops, preparePops } from "./pop.ts";
+import { breakable, forgetPops, preparePops } from "./pop.ts";
 import { updateCountdown, updateSpawner } from "./round.ts";
 import {
   buildScenery,
@@ -20,7 +26,7 @@ import {
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { drawTitle, updateTitle } from "./title.ts";
-import { updateCuts } from "./slicing.ts";
+import { openCuts, updateCuts } from "./slicing.ts";
 import { type FlyingFruit, game } from "./state.ts";
 import { clamp } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
@@ -109,6 +115,8 @@ function drawFruit(fruit: FlyingFruit): void {
     const nearTop = fruit.vy < 0 && fruit.vy > -0.25 * view.H;
     drawFace({ ...fruit, kind }, nearTop ? "wow" : "smile");
   }
+  const cuts = openCuts(fruit);
+  if (cuts.length) drawOpenCuts(breakable(kind), cuts);
   g.restore();
   if (kind.rotten) drawFlies(fruit);
 }

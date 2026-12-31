@@ -5,6 +5,7 @@ import {
   SWELL_TIME,
   crackLines,
   finish,
+  drawOpenCuts,
   freeSwelling,
   makeSwelling,
   prepareMore,
@@ -12,7 +13,7 @@ import {
 } from "./explosion.ts";
 import { fruitNamed } from "./fruits.ts";
 import { playButtonPlace } from "./hud.ts";
-import { followCut } from "./slicing.ts";
+import { followCut, openCuts } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Breakable, type Pointer, type Swelling, game } from "./state.ts";
 import {
@@ -479,8 +480,14 @@ export function drawTitle(): void {
   const place = titlePlace();
   const { size } = place;
   const time = game.phaseTime;
+  // A word that is being cut is one still picture.
+  const cuts = WORDS.map((_, word) => {
+    if (slash?.word === word) return [slash.path];
+    return painted ? openCuts(painted.words[word].kind) : [];
+  });
   for (const part of ["border", "face"] as const) {
     for (const letter of place.letters) {
+      if (cuts[letter.word].length) continue;
       const age = time - popTime(letter);
       if (age <= 0) continue;
       g.save();
@@ -507,4 +514,18 @@ export function drawTitle(): void {
       g.restore();
     }
   }
+  painted?.words.forEach(({ kind, x, y }, word) => {
+    if (!cuts[word].length) return;
+    g.save();
+    g.translate(x, y);
+    g.drawImage(
+      kind.whole,
+      -kind.radius * 1.5,
+      -kind.radius * 1.5,
+      kind.radius * 3,
+      kind.radius * 3,
+    );
+    drawOpenCuts(kind, cuts[word]);
+    g.restore();
+  });
 }

@@ -21,7 +21,7 @@ const POP_TIME = 0.35;
 /** Fingers are large and fruits move: a touch this close counts, in fruit radii. */
 const REACH = 1.25;
 
-const breakable = (kind: AnyFruit): Breakable =>
+export const breakable = (kind: AnyFruit): Breakable =>
   kind.rotten ? { ...kind, outline: "#5f5c33", juice: ROTTEN_JUICE } : kind;
 
 /** The cracks of each kind of fruit, used again and again: preparing them takes too long for a tap. */
