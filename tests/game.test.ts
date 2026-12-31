@@ -355,25 +355,30 @@ describe.concurrent.each([
   });
 });
 
-test("BOOM explodes once in the title, then comes back", async () => {
+test("BOOM explodes again and again in the title", async () => {
   const { page, errors } = await openGame(390, 844);
-  const { swelling, pieces, later } = await page.evaluate(() => {
+  const { swelling, pieces, between, again } = await page.evaluate(() => {
     const { driver } = window;
-    const seen = { swelling: 0, pieces: 0, later: 0 };
+    const seen = { swelling: 0, pieces: 0, between: 0, again: false };
     for (let i = 0; i < 24; i++) {
       driver.advance(0.25);
       const { swelling, pieces } = driver.status();
       if (swelling) seen.swelling++;
       seen.pieces = Math.max(seen.pieces, pieces);
     }
-    driver.advance(6);
-    seen.later = driver.status().pieces;
+    driver.advance(2);
+    seen.between = driver.status().pieces;
+    for (let i = 0; i < 16; i++) {
+      driver.advance(0.25);
+      seen.again ||= driver.status().swelling;
+    }
     return seen;
   });
   expect(swelling).toBeGreaterThan(2);
   expect(swelling).toBeLessThan(7);
   expect(pieces).toBeGreaterThan(5);
-  expect(later).toBe(0);
+  expect(between).toBe(0);
+  expect(again).toBe(true);
   // Starting a round in the middle of the explosion stops it.
   const other = await openGame(390, 844);
   const after = await other.page.evaluate(() => {

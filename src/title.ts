@@ -1,22 +1,26 @@
 import { addDrops, addSprite } from "./effects.ts";
-import { SWELL_TIME, startSwelling } from "./giant.ts";
+import { SWELL_TIME, finish, prepareSwelling } from "./giant.ts";
 import { playButtonPlace } from "./hud.ts";
 import { drawStill, heart, star } from "./sprites.ts";
-import { game } from "./state.ts";
+import { type Swelling, game } from "./state.ts";
 import {
   type Circle,
   type Context,
   type Point,
+  TAU,
   clamp,
   context2d,
+  freeCanvas,
   makeCanvas,
+  pick,
   rand,
 } from "./util.ts";
 import { g, isPortrait, isWide, view } from "./view.ts";
 
 /*
  * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
- * and "BOOM" explodes like a giant fruit, then comes back. A wave of jumps runs through the letters without end. On the results screen, it is only a small signature.
+ * and a wave of jumps runs through them without end. From time to time, "BOOM" explodes like a giant fruit, then
+ * comes back. On the results screen, the name is only a small signature.
  */
 
 const WORDS = ["FRUITS", "BOOM"];
@@ -40,6 +44,12 @@ const JUMP_TIME = 0.6;
 /** After the last letter has landed, "BOOM" waits a little, explodes, and comes back a moment later. */
 const EXPLOSION_DELAY = 0.45;
 const COMEBACK_DELAY = 0.75;
+/** Then it does it again, after this pause. */
+const EXPLOSION_PAUSE = 5;
+/** The next explosion is prepared a little on each frame, from this long before. */
+const PREPARATION_TIME = 1.2;
+/** Its cracks spread in this many snaps. */
+const CRACK_STAGES = 5;
 
 interface Letter {
   char: string;
@@ -170,22 +180,37 @@ function drawLetter(letter: Letter, size: number, part: "border" | "face"): void
 
 const LETTERS = WORDS.join("").length;
 const ALL_LANDED = FIRST_POP + (LETTERS - 1) * POP_GAP + FLIGHT_TIME;
-const EXPLOSION = ALL_LANDED + EXPLOSION_DELAY;
-const comeback = () => EXPLOSION + SWELL_TIME + COMEBACK_DELAY;
+const FIRST_EXPLOSION = ALL_LANDED + EXPLOSION_DELAY;
+const EXPLODING = WORDS[1].length;
+/** From an explosion to the first letter that comes back, then to the next explosion. */
+const comeback = () => SWELL_TIME + COMEBACK_DELAY;
+const cycle = () => comeback() + (EXPLODING - 1) * POP_GAP + FLIGHT_TIME + EXPLOSION_PAUSE;
+
+/** The time of the last explosion, which is before the start if there was none yet, and of the next one. */
+function explosionTimes(time: number): { last: number; next: number } {
+  const count = Math.max(-1, Math.floor((time - FIRST_EXPLOSION) / cycle()));
+  const last = FIRST_EXPLOSION + count * cycle();
+  return { last, next: last + cycle() };
+}
 
 /** When a letter leaves the play button, for the last time so far. */
 function popTime({ turn, explodes }: Letter, time: number): number {
-  if (explodes && time >= EXPLOSION) return comeback() + (turn - WORDS[0].length) * POP_GAP;
+  if (explodes && time >= FIRST_EXPLOSION)
+    return explosionTimes(time).last + comeback() + (turn - WORDS[0].length) * POP_GAP;
   return FIRST_POP + turn * POP_GAP;
 }
 
 /** How far a letter is in its jump, from 0 to 1. It is 0 on the ground. */
 function jumpProgress(letter: Letter, time: number): number {
-  const start = ALL_LANDED + letter.turn * JUMP_GAP;
-  const since = (time - start) % (LETTERS * JUMP_GAP);
-  // "BOOM" only joins the wave once it is back.
-  const ready = letter.explodes ? popTime(letter, EXPLOSION) + FLIGHT_TIME : start;
-  if (time < start || time - since < ready || since >= JUMP_TIME) return 0;
+  const first = ALL_LANDED + letter.turn * JUMP_GAP;
+  const since = (time - first) % (LETTERS * JUMP_GAP);
+  if (time < first || since >= JUMP_TIME) return 0;
+  if (letter.explodes) {
+    // Only jumps that fit between its return and the next explosion.
+    const start = time - since;
+    if (start < popTime(letter, time) + FLIGHT_TIME) return 0;
+    if (start + JUMP_TIME > explosionTimes(time).next) return 0;
+  }
   return since / JUMP_TIME;
 }
 
@@ -206,16 +231,46 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
   }
 }
 
-/** Makes "BOOM" explode along random cuts, like a giant fruit. Silent: browsers refuse sounds before the first tap. */
-function explode(place: ReturnType<typeof titlePlace>): void {
+/** Jagged cracks that start inside the word and run to its edges, each point in order. The picture is 300 wide. */
+function crackLines(): Point[][] {
+  return [-78, -4, 72].flatMap((from) => {
+    const x = from + rand(-12, 12);
+    const y = rand(-14, 14);
+    const count = 4;
+    const turn = rand(0, TAU);
+    return Array.from({ length: count }, (_, i): Point[] => {
+      const angle = turn + ((i + rand(-0.25, 0.25)) * TAU) / count;
+      const line: Point[] = [[x, y]];
+      let side = pick([-1, 1]);
+      let [px, py] = line[0];
+      for (let length = 0; length < 125;) {
+        const stride = rand(7, 19);
+        // Mostly zigzags.
+        const direction = angle + side * rand(0.25, 0.95);
+        if (Math.random() < 0.8) side = -side;
+        px += Math.cos(direction) * stride;
+        py += Math.sin(direction) * stride;
+        length += stride;
+        line.push([px, py]);
+      }
+      return line;
+    });
+  });
+}
+
+/**
+ * "BOOM" cracks from the inside, then explodes like a giant fruit. Silent: browsers refuse sounds before the first
+ * tap.
+ */
+function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void, Swelling> {
   const { size } = place;
   const letters = place.letters.filter((letter) => letter.explodes);
   const spots = letters.map((letter) => letterPlace(letter, place));
-  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
-  const x = middle(spots.map((spot) => spot.x));
-  const y = middle(spots.map((spot) => spot.y));
-  const width = Math.max(...spots.map((spot) => spot.x)) - Math.min(...spots.map((spot) => spot.x));
-  const side = width + size * 1.4;
+  const xs = spots.map((spot) => spot.x);
+  const ys = spots.map((spot) => spot.y);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const side = Math.max(...xs) - Math.min(...xs) + size * 1.4;
   const image = makeCanvas(side * view.D, side * view.D);
   const c = context2d(image);
   c.scale(image.width / side, image.width / side);
@@ -233,17 +288,11 @@ function explode(place: ReturnType<typeof titlePlace>): void {
     whole: image,
     inside: image,
     outline: "#ffffff",
-    juice: "#ffd873",
+    juice: "#f2a04a",
     radius: side / 3,
   };
-  // Pictures are 300 units wide.
-  const cuts: Point[][] = [-88, -44, 0, 44, 88].map((at) => {
-    const lean = rand(-45, 45);
-    const cx = at + rand(-14, 14);
-    return [[cx - lean, -110], [cx, rand(-10, 10)], [cx + lean, 110]]; // prettier-ignore
-  });
-  cuts.push([[-150, rand(-10, 50)], [0, rand(-25, 15)], [150, rand(-10, 50)]]); // prettier-ignore
-  startSwelling(kind, { x, y }, cuts, () => {
+  return prepareSwelling(kind, { x, y }, crackLines(), CRACK_STAGES, () => {
+    freeCanvas(image);
     game.shake = 0.16;
     game.sunJoy = 2;
     throwStars(x, y, 26, 0, Math.PI);
@@ -252,13 +301,33 @@ function explode(place: ReturnType<typeof titlePlace>): void {
   });
 }
 
+/** The next explosion, for the size of the title it was started with. */
+let preparation: { size: number; work: Generator<void, Swelling>; ready: Swelling | null } | null =
+  null;
+
+function updateExplosion(time: number, dt: number): void {
+  const now = explosionTimes(time);
+  const explodes = explosionTimes(time - dt).next < now.next;
+  if (!explodes && now.next - time > PREPARATION_TIME) return;
+  const place = titlePlace();
+  if (preparation?.size !== place.size) preparation = null;
+  preparation ??= { size: place.size, work: prepareExplosion(place), ready: null };
+  if (explodes) {
+    game.swelling = preparation.ready ?? finish(preparation.work);
+    preparation = null;
+  } else if (!preparation.ready) {
+    const { done, value } = preparation.work.next();
+    if (done) preparation.ready = value;
+  }
+}
+
 /** Stars and hearts fly out as each letter lands, and now and then as it jumps. */
 export function updateTitle(dt: number): void {
   if (game.phase !== "home") return;
   const place = titlePlace();
   const now = game.phaseTime;
   const before = now - dt;
-  if (before < EXPLOSION && now >= EXPLOSION) explode(place);
+  updateExplosion(now, dt);
   for (const letter of place.letters) {
     const landing = popTime(letter, now) + FLIGHT_TIME;
     const lands = now >= landing && before < landing;
@@ -297,8 +366,7 @@ export function drawTitle(): void {
         g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
         // It turns on its way up, then rocks.
         // Still when the explosion starts.
-        const calm =
-          letter.explodes && time < EXPLOSION ? clamp((EXPLOSION - time) / 0.3, 0, 1) : 1;
+        const calm = letter.explodes ? clamp((explosionTimes(time).next - time) / 0.3, 0, 1) : 1;
         const rock = Math.sin(age * 2.4) * 0.05 * calm * (letter.turn % 2 ? 1 : -1);
         const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
         g.rotate(letter.angle + spin + rock);

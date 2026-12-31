@@ -109,7 +109,8 @@ export interface Swelling {
   radius: number;
   lines: Point[][];
   pieces: Piece[];
-  glow: Record<"slit" | "halo" | "core", HTMLCanvasElement>;
+  /** The cuts and their light. With several stages, they spread from the start of each line. */
+  stages: Record<"slit" | "halo" | "core", HTMLCanvasElement>[];
   onBurst: () => void;
 }
 

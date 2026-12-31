@@ -12,6 +12,7 @@ import {
   type Piece,
   type Pointer,
   type Stroke,
+  type Swelling,
   game,
 } from "./state.ts";
 import {
@@ -23,6 +24,7 @@ import {
   context2d,
   easeInOut,
   easeOutBack,
+  freeCanvas,
   makeCanvas,
   pick,
   polyline,
@@ -177,7 +179,8 @@ function detonate(giant: GiantFruit): void {
   strokes.sort((a, b) => b.inside - a.inside);
   const lines = strokes.map((s) => s.points);
   game.giant = null;
-  startSwelling(giant.kind, giant, lines, (pieces) => burst(giant, lines, pieces), giant);
+  const onBurst = (pieces: Piece[]) => burst(giant, lines, pieces);
+  game.swelling = { ...finish(prepareSwelling(giant.kind, giant, lines, 1, onBurst)), giant };
   sfx.swell();
 }
 
@@ -379,26 +382,28 @@ function renderRegion(fruit: Breakable, labels: Int16Array, region: Region): HTM
   return piece;
 }
 
-function makePieces(
+function* makePieces(
   kind: Breakable,
   center: { x: number; y: number },
   labels: Int16Array,
   regions: Region[],
-): Piece[] {
+): Generator<void, Piece[]> {
   const { S, D } = view;
   const k = kind.inside.width / GRID / D;
-  const parts = regions.map((region) => {
+  const parts: (Pick<Piece, "image" | "cx" | "cy" | "dx" | "dy"> & { region: Region })[] = [];
+  for (const region of regions) {
     const x = region.sumX / region.count;
     const y = region.sumY / region.count;
-    return {
+    parts.push({
       region,
       image: renderRegion(kind, labels, region),
       cx: (x - region.x0 + MARGIN) * k,
       cy: (y - region.y0 + MARGIN) * k,
       dx: ((x - GRID / 2) * 3 * kind.radius) / GRID,
       dy: ((y - GRID / 2) * 3 * kind.radius) / GRID,
-    };
-  });
+    });
+    yield;
+  }
   const pair = parts.length === 2;
   return parts.map(({ region, image, cx, cy, dx, dy }, i) => {
     // Two halves move away from each other, more pieces move away from the center.
@@ -473,25 +478,49 @@ const CORE_PENS: [string, number][] = [
   ["#fffdf0", 5],
 ];
 
-/** Makes something swell, with light coming out of its cuts, until it breaks along them. */
-export function startSwelling(
+/** How much of the lines shows at each stage. */
+const shownAt = (stage: number, stages: number) => (stage + 1) / stages;
+
+/**
+ * Prepares something that will swell, with light coming out of its cuts, until it breaks along them. This is slow:
+ * it stops many times on the way, so that it can be spread over several frames.
+ */
+export function* prepareSwelling(
   kind: Breakable,
   { x, y }: { x: number; y: number },
   strokes: Point[][],
+  stages: number,
   onBurst: (pieces: Piece[]) => void,
-  giant: GiantFruit | null = null,
-): void {
+): Generator<void, Swelling> {
   const { labels, regions, extensions } = splitFruit(kind, strokes);
-  const pieces = makePieces(kind, { x, y }, labels, regions);
-  const lines = [...strokes, ...extensions];
-  const layer = (pens: [string, number][]) => {
-    const canvas = makeCanvas(700, 700);
-    drawCuts(context2d(canvas), 700, lines, kind, pens);
-    return canvas;
-  };
-  game.swelling = {
+  yield;
+  const pieces = yield* makePieces(kind, { x, y }, labels, regions);
+  const images: Swelling["stages"] = [];
+  for (let stage = 0; stage < stages; stage++) {
+    const shown = shownAt(stage, stages);
+    const last = stage === stages - 1;
+    const lines = strokes.map((line) => line.slice(0, Math.max(2, Math.ceil(line.length * shown))));
+    if (last) lines.push(...extensions);
+    const layer = (size: number, pens: [string, number][]) => {
+      const canvas = makeCanvas(size, size);
+      // The cuts open little by little.
+      const thin = pens.map(([color, width]): [string, number] => [
+        color,
+        width * (0.4 + 0.6 * shown),
+      ]);
+      drawCuts(context2d(canvas), size, lines, kind, thin);
+      return canvas;
+    };
+    const slit = layer(700, slitPens(kind));
+    yield;
+    const halo = layer(stages > 1 ? 350 : 700, HALO_PENS);
+    yield;
+    images.push({ slit, halo, core: layer(700, CORE_PENS) });
+    yield;
+  }
+  return {
     kind,
-    giant,
+    giant: null,
     time: 0,
     progress: 0,
     scale: 1,
@@ -500,15 +529,27 @@ export function startSwelling(
     shakeX: 0,
     shakeY: 0,
     radius: kind.radius,
-    lines,
+    lines: [...strokes, ...extensions],
     pieces,
-    glow: { slit: layer(slitPens(kind)), halo: layer(HALO_PENS), core: layer(CORE_PENS) },
+    stages: images,
     onBurst: () => {
       game.pieces.push(...pieces);
       onBurst(pieces);
     },
   };
 }
+
+/** Does all the work that is left. */
+export function finish<T>(work: Generator<void, T>): T {
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+
+/** The stage of the cuts: they are all there well before the end. */
+const stageOf = ({ progress, stages }: Swelling) =>
+  Math.min(stages.length - 1, Math.floor((progress / 0.75) * stages.length));
 
 /** Between the explosion and the results, in seconds. */
 const PAUSE_AFTER_BURST = 2;
@@ -560,7 +601,9 @@ export function updateSwelling(dt: number): void {
   swelling.shakeY = Math.cos(T * 51) * R * 0.04 * u * u;
   const k = swelling.scale;
   if (u > 0.2 && Math.random() < dt * 34) {
-    const [px, py] = pick(pick(swelling.lines));
+    const line = pick(swelling.lines);
+    const shown = shownAt(stageOf(swelling), swelling.stages.length);
+    const [px, py] = pick(line.slice(0, Math.ceil(line.length * shown)));
     if (Math.hypot(px, py) < 96) {
       const unit = (swelling.radius / 100) * k;
       addSprite(
@@ -581,6 +624,7 @@ export function updateSwelling(dt: number): void {
   }
   if (u < 1) return;
   game.swelling = null;
+  for (const stage of swelling.stages) Object.values(stage).forEach(freeCanvas);
   for (const piece of swelling.pieces) {
     piece.scale = k;
     piece.x = swelling.x + piece.dx * k;
@@ -622,7 +666,11 @@ export function updatePieces(dt: number): void {
     p.y += p.vy * dt;
     p.angle += p.spin * dt;
   }
-  game.pieces = game.pieces.filter((p) => p.y < view.H + p.size);
+  game.pieces = game.pieces.filter((p) => {
+    const visible = p.y < view.H + p.size;
+    if (!visible) freeCanvas(p.image);
+    return visible;
+  });
 }
 
 /* ---------- Drawing ---------- */
@@ -655,7 +703,8 @@ export function drawGiant(): void {
 export function drawSwelling(): void {
   const { swelling } = game;
   if (!swelling) return;
-  const { kind, giant, glow, progress } = swelling;
+  const { kind, giant, progress } = swelling;
+  const glow = swelling.stages[stageOf(swelling)];
   const size = swelling.radius * 3;
   const pulse = 0.5 + 0.5 * Math.sin(swelling.time * 11 - 1.2);
   const light = clamp(progress * 2.2, 0, 1);
