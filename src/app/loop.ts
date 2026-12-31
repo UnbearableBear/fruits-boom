@@ -10,8 +10,7 @@ import { updateClouds } from "../features/scenery/clouds.ts";
 import { buildScenery, drawGround, drawSky } from "../features/scenery/landscape.ts";
 import { drawRainbow } from "../features/scenery/rainbow.ts";
 import { drawSunAndMoon, updateSkyBody } from "../features/scenery/sun-and-moon.ts";
-import { drawSettings } from "../features/settings/drawing.ts";
-import { updatePanel } from "../features/settings/panel.ts";
+import { drawSettingsIcon } from "../features/settings/icon.ts";
 import { drawTitle, forgetTitle, updateTitle } from "../features/title/title.ts";
 import { clamp } from "../lib/math.ts";
 import { buttons } from "../ui/button.ts";
@@ -50,7 +49,6 @@ export function step(dt: number): void {
   game.time += dt;
   game.phaseTime += dt;
   updateMoods(dt);
-  updatePanel(dt);
   for (const button of buttons) button.update(dt);
   updateCuts();
   updateSwellings(dt);
@@ -102,7 +100,7 @@ export function draw(): void {
   for (const pointer of game.pointers.values()) drawTrail(pointer);
   game.fadingTrails.forEach(drawTrail);
   // Over the trails: the title also slashes itself.
-  drawSettings();
+  drawSettingsIcon();
   game.fadingTrails = game.fadingTrails.filter((p) => p.trail.length > 1);
 }
 

@@ -27,17 +27,11 @@ export const skySize: ScreenSize = { portrait: [0.095, 0.065], landscape: [0.075
 export const glassSize: ScreenSize = { portrait: [0.85, 0.33], landscape: [Infinity, 0.41] };
 export const rainbowSize: ScreenSize = { portrait: [0.74, Infinity], landscape: [0.46, 0.98] };
 
-/** Width of the settings panel. */
-export const panelSize: ScreenSize = { portrait: [0.92, 0.75], landscape: [0.74, 1.55] };
-
-/** Text, as shares of the height of the panel, then of the screen for the countdown. */
-export const textSize = { label: 0.078, number: 0.27, countdown: 0.66 };
+/** Text of the countdown, as a share of the scale of the drawing. */
+export const countdownSize = 0.66;
 
 /** Outlines of large text, as shares of its size: dark, then light around it. */
 export const textOutline = { inner: 0.1, outer: 0.24 };
-
-/** Rounded corners, as shares of the height. */
-export const corner = { panel: 0.13, control: 0.26 };
 
 /** Lines of the controls and symbols, as shares of their size. */
 export const stroke = { hairline: 0.05, thin: 0.1, bold: 0.18, heavy: 0.27 };

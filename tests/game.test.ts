@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 
-import type { Browser, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { type ViteDevServer, createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
 
@@ -47,8 +47,12 @@ const landedLetters = (page: Page) =>
     return window.driver.titleLetters();
   });
 
-async function openGame(width: number, height: number): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height } });
+async function openGame(
+  width: number,
+  height: number,
+  hasTouch = false,
+): Promise<{ page: Page; errors: string[] }> {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch });
   const errors = watchErrors(page);
   // Time only moves through the driver.
   await page.addInitScript(() => {
@@ -248,28 +252,47 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
-  it("turns the sound off and links to GitHub in the settings", async () => {
-    const { page, errors } = await openGame(width, height);
-    const opened = await page.evaluate(() => {
-      const { driver } = window;
-      const urls: unknown[] = [];
-      window.open = (url) => (urls.push(url), null);
-      const { x, y } = driver.settingsIcon();
-      driver.tap(x, y);
-      driver.advance(0.5);
-      const { sound, github } = driver.panelPlaces();
-      driver.tap(sound.x, sound.y);
-      driver.tap(github.x, github.y);
-      driver.advance(0.5);
-      return { urls, open: driver.isPanelOpen(), sound: localStorage.getItem("sound") };
+  it("changes the settings with real touches", async () => {
+    const { page, errors } = await openGame(width, height, true);
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const touch = async (target: Locator, share = 0.5) => {
+      const box = await target.boundingBox();
+      if (!box) throw new Error("Not on the screen");
+      await page.touchscreen.tap(box.x + box.width * share, box.y + box.height / 2);
+    };
+    const icon = await page.evaluate(() => {
+      window.driver.advance(3);
+      return window.driver.settingsIcon();
     });
-    expect(opened).toEqual({
-      urls: ["https://github.com/UnbearableBear/fruits-boom"],
-      open: true,
-      sound: "0",
-    });
+    await page.touchscreen.tap(icon.x, icon.y);
+    await settings.waitFor();
+    await page.waitForTimeout(400);
     await page.screenshot({ path: `screenshots/settings-${name}.png` });
-    // The choice is kept for the next visit.
+
+    const slider = settings.getByRole("slider", { name: "Difficulty" });
+    expect(await slider.inputValue()).toBe("3");
+    await touch(slider, 0.95);
+    expect(await slider.inputValue()).toBe("10");
+    await touch(settings.getByText("Adjust automatically"));
+    await touch(settings.getByText("Sound"));
+    await page.screenshot({ path: `screenshots/settings-changed-${name}.png` });
+    const saved = () => page.evaluate(() => ["level", "auto", "sound"].map((key) => localStorage.getItem(key))); // prettier-ignore
+    expect(await saved()).toEqual(["9", "0", "0"]);
+    const github = settings.getByRole("link", { name: "Source code on GitHub" });
+    expect(await github.getAttribute("href")).toBe("https://github.com/UnbearableBear/fruits-boom");
+
+    // Everything fits in the screen, and the panel does not scroll.
+    for (const part of [settings, settings.getByRole("button", { name: "Close" }), github]) {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("Not on the screen");
+      expect(Math.min(box.x, box.y)).toBeGreaterThan(0);
+      expect(box.x + box.width).toBeLessThan(width);
+      expect(box.y + box.height).toBeLessThan(height);
+    }
+    await touch(settings.getByRole("button", { name: "Close" }));
+    expect(await page.evaluate(() => window.driver.isPanelOpen())).toBe(false);
+
+    // The choices are kept for the next visit.
     await page.reload();
     await loadDriver(page);
     expect(await page.evaluate(() => window.driver.audioStatus().volume)).toBe(0);
@@ -327,12 +350,18 @@ describe.concurrent.each([
       driver.stroke(x, y, x * 0.5, y * 0.5);
       const slashed = driver.isPanelOpen();
       driver.tap(x, y);
-      const tapped = driver.isPanelOpen();
-      driver.advance(0.5);
-      driver.tap(5, 5);
-      return { slashed, tapped, closed: !driver.isPanelOpen() };
+      return { slashed, tapped: driver.isPanelOpen() };
     });
-    expect(settings).toEqual({ slashed: false, tapped: true, closed: true });
+    expect(settings).toEqual({ slashed: false, tapped: true });
+    // A click around the panel closes it, but not the second one of a double click on the icon.
+    const isOpen = () => page.evaluate(() => window.driver.isPanelOpen());
+    await page.mouse.click(5, 5);
+    expect(await isOpen()).toBe(true);
+    await page.waitForTimeout(400);
+    await page.mouse.click(width / 2, height / 2);
+    expect(await isOpen()).toBe(true);
+    await page.mouse.click(5, 5);
+    expect(await isOpen()).toBe(false);
     // The party ends after 24 seconds: the moon sets, then the sun rises.
     for (const [picture, seconds] of [
       ["moonset", 19.7],
@@ -533,6 +562,25 @@ test("only a quick touch on a visible fruit makes it explode", async () => {
     };
   });
   expect(scores).toEqual({ quick: 1, long: 0, cancelled: 0, hidden: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("the settings work with the keyboard", async () => {
+  const { page, errors } = await openGame(844, 390);
+  await page.evaluate(() => {
+    const { x, y } = window.driver.settingsIcon();
+    window.driver.tap(x, y);
+  });
+  await page.keyboard.press("Tab");
+  const focused = () => page.evaluate(() => document.activeElement?.ariaLabel);
+  expect(await focused()).toBe("Difficulty");
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => localStorage.getItem("level"))).toBe("3");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  expect(await page.evaluate(() => localStorage.getItem("auto"))).toBe("0");
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.driver.isPanelOpen())).toBe(false);
   expect(errors).toEqual([]);
 });
 

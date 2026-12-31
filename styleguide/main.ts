@@ -9,11 +9,10 @@ import { FONT } from "../src/design/type.ts";
 import { drawCentered } from "../src/engine/sprites.ts";
 import { canvas, fitToWindow, g, view } from "../src/engine/view.ts";
 import { type Expression, drawFace } from "../src/features/round/faces.ts";
+import { panel, refreshPanel } from "../src/features/settings/panel.ts";
 import type { Context } from "../src/lib/canvas.ts";
 import { Button } from "../src/ui/button.ts";
-import { checkMark, drawCheckbox } from "../src/ui/checkbox.ts";
 import { paintFlatButton } from "../src/ui/flat-button.ts";
-import { drawSlider } from "../src/ui/slider.ts";
 import { outlinedText } from "../src/ui/text.ts";
 import { FRUITS, ROTTEN, buildFruitSprites } from "../src/world/fruits/fruits.ts";
 import { heart, star } from "../src/world/stickers.ts";
@@ -100,20 +99,13 @@ for (const [name, colors] of Object.entries({ play: playColors, explosion: explo
   }
 }
 specimen(buttons, "flat", 130, 130, () => paintFlatButton(g, 36));
-specimen(buttons, "flat, positive", 130, 130, () => {
-  paintFlatButton(g, 36, color.positive);
-  checkMark(g, 0, 0, 51);
-});
 
-const controls = section("Controls and text");
-for (const checked of [true, false])
-  specimen(controls, checked ? "checked" : "unchecked", 160, 80, () =>
-    drawCheckbox(g, { label: "Sound", x: -50, y: 0, size: 22, checked, bump: 0 }),
-  );
+section("Settings, in HTML").append(panel);
+refreshPanel();
+panel.show();
+
+const controls = section("Text");
 for (const [name, accent] of Object.entries(levelColors)) {
-  specimen(controls, `slider, ${name}`, 220, 80, () =>
-    drawSlider(g, { left: -80, right: 80, y: 0, share: 0.6, r: 18, accent }),
-  );
   specimen(controls, `text, ${name}`, 80, 80, () =>
     outlinedText(g, "3", 0, 0, 56, accent, [
       [color.surface, textOutline.outer],

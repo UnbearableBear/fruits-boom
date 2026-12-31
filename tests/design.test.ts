@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { importProblem } from "../lint/architecture.ts";
 import * as palette from "../src/design/palette.ts";
 import { DAY } from "../src/design/scenery.ts";
+import { color } from "../src/design/tokens.ts";
 
 /* The rules of ARCHITECTURE.md that lint cannot check alone. */
 
@@ -63,6 +64,15 @@ describe("palette", () => {
     expect(manifest).toMatchObject({ background_color: sky, theme_color: sky });
     expect(readFileSync("index.html", "utf8")).toContain(`name="theme-color" content="${sky}"`);
     expect(readFileSync("src/assets/style.css", "utf8").match(/#[0-9a-f]{6}/g)).toEqual([sky]);
+  });
+
+  it("is the only source of colors for the settings", () => {
+    const css = readFileSync("src/features/settings/panel.css", "utf8");
+    expect(css.match(/#[0-9a-f]{3,8}\b(?=[^{]*;)|\b(?:rgb|hsl|oklch|oklab)a?\(/gi)).toBeNull();
+    const names = Object.keys(color);
+    const used = [...css.matchAll(/var\(--(\w+)\)/g)].map(([, name]) => name);
+    const others = ["width", "font", "entrance", "reaction", "accent", "share", "rank"];
+    expect(used.filter((name) => ![...names, ...others].includes(name))).toEqual([]);
   });
 });
 

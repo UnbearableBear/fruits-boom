@@ -56,3 +56,13 @@ canvas {
   border-radius: 50%;
   background: var(--positive);
 }
+
+/* Among the other pieces, and not over the page. */
+main #settings[open] {
+  position: relative;
+  margin: 24px 0 72px;
+  font-size: 20px;
+  width: 24em;
+  translate: none;
+  animation: none;
+}

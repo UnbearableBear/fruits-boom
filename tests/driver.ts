@@ -7,8 +7,8 @@ import { audioStatus } from "../src/engine/audio.ts";
 import { canvas, view } from "../src/engine/view.ts";
 import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
 import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
-import { panelPlaces, settingsIcon } from "../src/features/settings/layout.ts";
-import { isPanelOpen } from "../src/features/settings/panel.ts";
+import { settingsIcon } from "../src/features/settings/icon.ts";
+import { panel } from "../src/features/settings/panel.ts";
 import { titleLetters } from "../src/features/title/letters.ts";
 import { difficulty } from "../src/world/difficulty.ts";
 import { type AnyFruit, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
@@ -101,9 +101,8 @@ export const driver = {
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
   giantPlace: () => game.giant && { x: game.giant.x, y: game.giant.y, r: game.giant.kind.radius },
   giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
-  isPanelOpen,
+  isPanelOpen: () => panel.open,
   settingsIcon,
-  panelPlaces,
   stroke,
   /** Shows the results of a round where this share of the fruits was cut. */
   showResults(score: number, total: number) {

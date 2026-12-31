@@ -3,7 +3,6 @@ import { color, playColors } from "../design/tokens.ts";
 import { goFullscreen } from "../engine/platform.ts";
 import { fit, fitScreen, isPortrait, isWide, view } from "../engine/view.ts";
 import { startRound } from "../features/round/round.ts";
-import { closePanel } from "../features/settings/panel.ts";
 import { forgetTitle } from "../features/title/title.ts";
 import { type Circle } from "../lib/geometry.ts";
 import { Button } from "../ui/button.ts";
@@ -23,7 +22,6 @@ export function playButtonPlace(): Circle {
 
 /** Leaves the first screen, or the results. */
 export function startGame(): void {
-  closePanel();
   startRound();
   forgetTitle();
 }
