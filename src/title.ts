@@ -1,18 +1,15 @@
 import { addDrops, addSprite } from "./effects.ts";
-import { SWELL_TIME, finish, prepareSwelling } from "./giant.ts";
+import { CRACK_STAGES, SWELL_TIME, crackLines, finish, prepareSwelling } from "./giant.ts";
 import { playButtonPlace } from "./hud.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { type Swelling, game } from "./state.ts";
 import {
   type Circle,
   type Context,
-  type Point,
-  TAU,
   clamp,
   context2d,
   freeCanvas,
   makeCanvas,
-  pick,
   rand,
 } from "./util.ts";
 import { g, isPortrait, isWide, view } from "./view.ts";
@@ -48,8 +45,6 @@ const COMEBACK_DELAY = 0.75;
 const EXPLOSION_PAUSE = 5;
 /** The next explosion is prepared a little on each frame, from this long before. */
 const PREPARATION_TIME = 1.2;
-/** Its cracks spread in this many snaps. */
-const CRACK_STAGES = 5;
 
 interface Letter {
   char: string;
@@ -231,33 +226,6 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
   }
 }
 
-/** Jagged cracks that start inside the word and run to its edges, each point in order. The picture is 300 wide. */
-function crackLines(): Point[][] {
-  return [-78, -4, 72].flatMap((from) => {
-    const x = from + rand(-12, 12);
-    const y = rand(-14, 14);
-    const count = 4;
-    const turn = rand(0, TAU);
-    return Array.from({ length: count }, (_, i): Point[] => {
-      const angle = turn + ((i + rand(-0.25, 0.25)) * TAU) / count;
-      const line: Point[] = [[x, y]];
-      let side = pick([-1, 1]);
-      let [px, py] = line[0];
-      for (let length = 0; length < 125;) {
-        const stride = rand(7, 19);
-        // Mostly zigzags.
-        const direction = angle + side * rand(0.25, 0.95);
-        if (Math.random() < 0.8) side = -side;
-        px += Math.cos(direction) * stride;
-        py += Math.sin(direction) * stride;
-        length += stride;
-        line.push([px, py]);
-      }
-      return line;
-    });
-  });
-}
-
 /**
  * "BOOM" cracks from the inside, then explodes like a giant fruit. Silent: browsers refuse sounds before the first
  * tap.
@@ -291,7 +259,7 @@ function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void,
     juice: "#f2a04a",
     radius: side / 3,
   };
-  return prepareSwelling(kind, { x, y }, crackLines(), CRACK_STAGES, () => {
+  return prepareSwelling(kind, { x, y }, crackLines([-78, -4, 72], 4, 125), CRACK_STAGES, () => {
     freeCanvas(image);
     game.shake = 0.16;
     game.sunJoy = 2;

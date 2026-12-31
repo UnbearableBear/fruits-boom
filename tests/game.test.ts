@@ -109,6 +109,28 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("cracks the giant fruit by itself when it was not cut", async () => {
+    const { page, errors } = await openGame(width, height);
+    const results = await page.evaluate(() => {
+      const { driver } = window;
+      return Array.from({ length: 7 }, () => {
+        driver.slashGiant([]);
+        const button = driver.explosionButton() !== null;
+        driver.pressExplosion();
+        driver.advance(0.4);
+        const { swelling } = driver.status();
+        driver.advance(0.9);
+        const { pieces, score } = driver.status();
+        return { button, swelling, pieces, score };
+      });
+    });
+    for (const { pieces, ...rest } of results) {
+      expect(rest).toEqual({ button: true, swelling: true, score: 1 });
+      expect(pieces).toBeGreaterThan(3);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("keeps the cuts made on the leaves, and always breaks the giant fruit", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {

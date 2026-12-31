@@ -68,7 +68,7 @@ export interface GiantFruit {
   lastTouched: number;
   lastSound: number;
   strokes: Stroke[];
-  /** Time since the first cut: drives the explosion button. */
+  /** Time since it arrived: drives the explosion button. */
   buttonTime: number;
   leaving: boolean;
   vy: number;

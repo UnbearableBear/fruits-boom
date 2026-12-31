@@ -34,9 +34,9 @@ import {
 import { g, isPortrait, view } from "./view.ts";
 
 /*
- * The giant fruit can be slashed freely, lifting the finger or not. An explosion button appears after the
- * first cut. Pressing it makes the whole fruit swell while light shines out of the cuts, then the pieces
- * drift apart, exactly along the strokes.
+ * The giant fruit can be slashed freely, lifting the finger or not. Pressing the explosion button
+ * makes the whole fruit swell while light shines out of the cuts, then the pieces drift apart, exactly along the
+ * strokes. Without any cut, the fruit cracks by itself, from the inside.
  */
 
 const ORDER: FruitName[] = [
@@ -172,10 +172,48 @@ export function explosionButtonPlace(giant: GiantFruit): Circle {
   return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(H * 0.18, margin * 0.33) };
 }
 
+/** The cracks of a giant fruit that explodes without any cut, prepared a little on each frame. */
+let cracks: { kind: Fruit; work: Generator<void, Swelling>; ready: Swelling | null } | null = null;
+
+function dropCracks(): void {
+  if (cracks?.ready) freeSwelling(cracks.ready);
+  cracks = null;
+}
+
+function cracksOf(giant: GiantFruit): NonNullable<typeof cracks> {
+  const { kind } = giant;
+  // The fruit is painted again when the size of the screen changes.
+  if (cracks?.kind !== kind) dropCracks();
+  if (!cracks) {
+    const lines = crackLines([-24, 24], 5, 165);
+    const onBurst = (pieces: Piece[]) => burst(giant, lines, pieces);
+    cracks = {
+      kind,
+      work: prepareSwelling(kind, giant, lines, CRACK_STAGES, onBurst),
+      ready: null,
+    };
+  }
+  return cracks;
+}
+
+function prepareCracks(giant: GiantFruit): void {
+  const preparation = cracksOf(giant);
+  if (preparation.ready) return;
+  const { done, value } = preparation.work.next();
+  if (done) preparation.ready = value;
+}
+
 function detonate(giant: GiantFruit): void {
   const strokes = [...giant.strokes, ...activeStrokes().filter((s) => s.inside >= MIN_STROKE)];
-  if (!strokes.length) return;
   clearStrokes();
+  if (!strokes.length) {
+    const { work, ready } = cracksOf(giant);
+    game.swelling = { ...(ready ?? finish(work)), giant };
+    cracks = null;
+    game.giant = null;
+    sfx.swell();
+    return;
+  }
   strokes.sort((a, b) => b.inside - a.inside);
   const lines = strokes.map((s) => s.points);
   game.giant = null;
@@ -478,6 +516,41 @@ const CORE_PENS: [string, number][] = [
   ["#fffdf0", 5],
 ];
 
+/** Cracks spread in this many snaps. */
+export const CRACK_STAGES = 5;
+
+/**
+ * Jagged cracks that start inside a picture and run to its edges, each point in order. `count` of them, of this
+ * length, start around each place, given from left to right. The picture is 300 wide.
+ */
+export function crackLines(starts: number[], count: number, length: number): Point[][] {
+  return starts.flatMap((from) => {
+    const start: Point = [from + rand(-12, 12), rand(-14, 14)];
+    const turn = rand(0, TAU);
+    return Array.from({ length: count }, (_, i) => {
+      const angle = turn + ((i + rand(-0.25, 0.25)) * TAU) / count;
+      const line = [start];
+      let side = pick([-1, 1]);
+      let [x, y] = start;
+      for (let done = 0; done < length;) {
+        const stride = rand(7, 19);
+        // Mostly zigzags.
+        const direction = angle + side * rand(0.25, 0.95);
+        if (Math.random() < 0.8) side = -side;
+        x += Math.cos(direction) * stride;
+        y += Math.sin(direction) * stride;
+        done += stride;
+        line.push([x, y]);
+      }
+      return line;
+    });
+  });
+}
+
+function freeSwelling({ stages }: Swelling): void {
+  for (const stage of stages) Object.values(stage).forEach(freeCanvas);
+}
+
 /** How much of the lines shows at each stage. */
 const shownAt = (stage: number, stages: number) => (stage + 1) / stages;
 
@@ -624,7 +697,7 @@ export function updateSwelling(dt: number): void {
   }
   if (u < 1) return;
   game.swelling = null;
-  for (const stage of swelling.stages) Object.values(stage).forEach(freeCanvas);
+  freeSwelling(swelling);
   for (const piece of swelling.pieces) {
     piece.scale = k;
     piece.x = swelling.x + piece.dx * k;
@@ -650,9 +723,15 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
   const entrance = clamp(giant.time / ENTRANCE_TIME, 0, 1);
   const start = H + radius * 1.6;
   giant.y = start + (giantCenterY() - start) * easeOutBack(entrance);
+  if (entrance < 1) return;
+  giant.buttonTime += dt;
   if (giant.strokes.length) {
-    giant.buttonTime += dt;
-  } else if (giant.time - giant.lastTouched > PATIENCE) {
+    dropCracks();
+    return;
+  }
+  prepareCracks(giant);
+  if (giant.time - giant.lastTouched > PATIENCE) {
+    dropCracks();
     giant.leaving = true;
     giant.vy = -0.2 * H;
   }
@@ -759,7 +838,7 @@ const EXPLOSION: [color: string, size: number, points: number, inner: number, ro
     ["#fffdf0", 0.18, 8, 0.6, 0.3],
   ];
 
-/** The explosion button fades in shortly after the first cut, in seconds. */
+/** The explosion button fades in shortly after the giant fruit has arrived, in seconds. */
 const BUTTON_DELAY = 0.12;
 const BUTTON_FADE = 0.45;
 
