@@ -33,7 +33,7 @@ The official version is on Cloudflare Workers, at [fruits-boom.com](https://frui
 
 - Add the game to the home screen, then start it from there to play in full screen.
 - A web page cannot fully block the Back button or the swipes that leave the game. To keep a child in the game, use screen pinning on Android, or Guided Access on iPhone and iPad.
-- The button in the bottom right corner opens the settings: the difficulty, which adapts after each round by default, and the sound.
+- The button in the bottom right corner opens the settings: the difficulty and the sound. The game starts at the easiest level. By default, the level goes up after a round with all the fruits, or all but one, and down with less than 75% of them.
 
 ## How it works
 

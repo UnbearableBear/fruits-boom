@@ -5,7 +5,7 @@ import { game } from "./state.ts";
 
 /** Levels go from 0 to 9 in the code, and from 1 to 10 on screen. */
 export const MAX_LEVEL = 9;
-const DEFAULT_LEVEL = 2;
+const DEFAULT_LEVEL = 0;
 
 const savedLevel = readNumber("level");
 
@@ -45,14 +45,16 @@ export function hardness(level = difficulty.level): number {
   return (level * 10) / MAX_LEVEL;
 }
 
-/** Share of fruits cut: 95% or more: +2, 75% or more: +1, less than 75%: -1, less than 50%: -3. */
-export function levelChange(share: number): number {
-  return share >= 0.95 ? 2 : share >= 0.75 ? 1 : share >= 0.5 ? -1 : -3;
+/** All the fruits, or all but one: up. Less than 75%: down, and faster under 50%. In between, the level suits the child. */
+export function levelChange(score: number, total: number): number {
+  if (score >= total - 1) return 1;
+  const share = score / total;
+  return share >= 0.75 ? 0 : share >= 0.5 ? -1 : -3;
 }
 
-export function adjustDifficulty(share: number): void {
+export function adjustDifficulty(score: number, total: number): void {
   if (!difficulty.auto) return;
-  difficulty.level = clamp(difficulty.level + levelChange(share), 0, MAX_LEVEL);
+  difficulty.level = clamp(difficulty.level + levelChange(score, total), 0, MAX_LEVEL);
   saveDifficulty();
 }
 
