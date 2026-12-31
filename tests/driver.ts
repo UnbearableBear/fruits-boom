@@ -9,7 +9,7 @@ import { playButtonPlace } from "../src/hud.ts";
 import { pointerDown, pointerMove, pointerUp } from "../src/input.ts";
 import { draw, step } from "../src/loop.ts";
 import { startRound } from "../src/round.ts";
-import { isPanelOpen, settingsIcon } from "../src/settings-panel.ts";
+import { isPanelOpen, panelPlaces, settingsIcon } from "../src/settings-panel.ts";
 import { game } from "../src/state.ts";
 import { canvas, view } from "../src/view.ts";
 
@@ -52,6 +52,7 @@ export const driver = {
   dancerPositions,
   isPanelOpen,
   settingsIcon,
+  panelPlaces,
   stroke,
   slashDancer(i: number) {
     const { x, y, r } = dancerPositions()[i];

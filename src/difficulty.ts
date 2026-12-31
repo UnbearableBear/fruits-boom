@@ -1,32 +1,21 @@
+import { readNumber, saveNumber } from "./storage.ts";
 import { clamp } from "./util.ts";
 
 /** Levels go from 0 to 9 in the code, and from 1 to 10 on screen. */
 export const MAX_LEVEL = 9;
 const DEFAULT_LEVEL = 2;
 
-function read(key: string): number {
-  try {
-    return parseInt(localStorage.getItem(key) ?? "", 10);
-  } catch {
-    return NaN;
-  }
-}
-
-const savedLevel = read("level");
+const savedLevel = readNumber("level");
 
 export const difficulty = {
   level: savedLevel >= 0 && savedLevel <= MAX_LEVEL ? savedLevel : DEFAULT_LEVEL,
   /** Adjust the level after each round. */
-  auto: read("auto") !== 0,
+  auto: readNumber("auto") !== 0,
 };
 
 export function saveDifficulty(): void {
-  try {
-    localStorage.setItem("level", String(difficulty.level));
-    localStorage.setItem("auto", difficulty.auto ? "1" : "0");
-  } catch {
-    // Private browsing: the setting lasts until the page is closed.
-  }
+  saveNumber("level", difficulty.level);
+  saveNumber("auto", Number(difficulty.auto));
 }
 
 /** The level on a 0-10 scale, as used by the speed and grouping formulas. */
