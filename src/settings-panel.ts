@@ -1,7 +1,17 @@
 import { play } from "./audio.ts";
 import { MAX_LEVEL, difficulty, saveDifficulty } from "./difficulty.ts";
+import { drawStill } from "./sprites.ts";
 import { game } from "./state.ts";
-import { type Circle, INK, TAU, clamp, easeOutBack, fillEllipse, inCircle } from "./util.ts";
+import {
+  type Circle,
+  type Context,
+  INK,
+  TAU,
+  clamp,
+  easeOutBack,
+  fillEllipse,
+  inCircle,
+} from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 /* The difficulty panel is for grown-ups: the only place in the game with words. */
@@ -145,22 +155,29 @@ export function updatePanel(dt: number): void {
   checkBump = Math.max(0, checkBump - dt * 5);
 }
 
-function drawBars(x: number, y: number, width: number, height: number, count: number): void {
+function drawBars(
+  c: Context,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  count: number,
+): void {
   for (let i = 0; i < count; i++) {
     const half = ((width / count) * 0.72) / 2;
     const h = height * (0.28 + (0.72 * (i + 1)) / count);
     const bx = x + ((i - (count - 1) / 2) * width) / count;
     const lit = (i + 0.5) / count < (difficulty.level + 1) / 10;
     const corner = half * 0.84;
-    g.fillStyle = lit ? levelColor((i / (count - 1)) * 9) : "#e4dccd";
-    g.beginPath();
-    g.moveTo(bx - half, y);
-    g.lineTo(bx - half, y - h + corner);
-    g.quadraticCurveTo(bx - half, y - h, bx, y - h);
-    g.quadraticCurveTo(bx + half, y - h, bx + half, y - h + corner);
-    g.lineTo(bx + half, y);
-    g.closePath();
-    g.fill();
+    c.fillStyle = lit ? levelColor((i / (count - 1)) * 9) : "#e4dccd";
+    c.beginPath();
+    c.moveTo(bx - half, y);
+    c.lineTo(bx - half, y - h + corner);
+    c.quadraticCurveTo(bx - half, y - h, bx, y - h);
+    c.quadraticCurveTo(bx + half, y - h, bx + half, y - h + corner);
+    c.lineTo(bx + half, y);
+    c.closePath();
+    c.fill();
   }
 }
 
@@ -224,13 +241,17 @@ function drawIcon(): void {
   const icon = settingsIcon();
   const shown = game.phase === "home" ? 1 : clamp(game.phaseTime / 0.4, 0, 1);
   if (shown <= 0) return;
+  const { r } = icon;
+  const paint = (c: Context) => {
+    fillEllipse(c, "rgba(74,64,102,.3)", 0, r * 0.1, r * 1.05, r * 1.05);
+    fillEllipse(c, "#fffaf0", 0, 0, r, r);
+    if (shown === 1) drawBars(c, 0, r * 0.46, r * 1.2, r * 0.98, 5);
+  };
   g.save();
   g.translate(icon.x, icon.y);
   g.scale(shown, shown);
-  fillEllipse(g, "rgba(74,64,102,.3)", 0, icon.r * 0.1, icon.r * 1.05, icon.r * 1.05);
-  fillEllipse(g, "#fffaf0", 0, 0, icon.r, icon.r);
+  drawStill(`settings ${shown === 1 ? difficulty.level : ""}`, 0, 0, r * 1.2, 1, paint);
   g.restore();
-  if (shown === 1) drawBars(icon.x, icon.y + icon.r * 0.46, icon.r * 1.2, icon.r * 0.98, 5);
 }
 
 function drawCheckbox(p: ReturnType<typeof panelLayout>): void {
@@ -291,7 +312,7 @@ export function drawSettings(): void {
   g.fillText(String(level + 1), p.x, headY);
   drawTurtle(p.sliderLeft + p.w * 0.05, headY, p.h * 0.115);
   drawRabbit(p.sliderRight - p.w * 0.04, p.y - p.h * 0.32, p.h * 0.115);
-  drawBars(p.x, p.y + p.h * 0.055, ((p.sliderRight - p.sliderLeft) * 10) / 9, p.h * 0.23, 10);
+  drawBars(g, p.x, p.y + p.h * 0.055, ((p.sliderRight - p.sliderLeft) * 10) / 9, p.h * 0.23, 10);
 
   const knobX = p.sliderLeft + ((p.sliderRight - p.sliderLeft) * level) / MAX_LEVEL;
   const knobR = p.h * 0.07;

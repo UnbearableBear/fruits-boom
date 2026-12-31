@@ -644,14 +644,20 @@ export function drawPieces(): void {
   }
 }
 
-function starPath(radius: number, points: number, inner: number, rotation: number): void {
-  g.beginPath();
+function starPath(
+  c: Context,
+  radius: number,
+  points: number,
+  inner: number,
+  rotation: number,
+): void {
+  c.beginPath();
   for (let i = 0; i < points * 2; i++) {
     const a = rotation + (i * Math.PI) / points;
     const r = i % 2 ? radius * inner : radius * (1 + 0.16 * Math.sin(i * 2.7));
-    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
-  g.closePath();
+  c.closePath();
 }
 
 const EXPLOSION: [color: string, size: number, points: number, inner: number, rotation: number][] =
@@ -670,16 +676,16 @@ export const explosionButton = new Button({
   up: ["#c3cefa", "#93a5e8"],
   down: ["#a5b3ec", "#8394d9"],
   side: "#6070b8",
-  symbol: (r, shadow) => {
+  symbol: (c, r, shadow) => {
     EXPLOSION.forEach(([color, size, points, inner, rotation], i) => {
-      starPath(r * size, points, inner, rotation);
+      starPath(c, r * size, points, inner, rotation);
       if (i === 0) {
-        g.lineWidth = r * 0.1;
-        g.strokeStyle = shadow ?? "#fff";
-        g.stroke();
+        c.lineWidth = r * 0.1;
+        c.strokeStyle = shadow ?? "#fff";
+        c.stroke();
       }
-      g.fillStyle = shadow ?? color;
-      g.fill();
+      c.fillStyle = shadow ?? color;
+      c.fill();
     });
   },
   onPress: () => {

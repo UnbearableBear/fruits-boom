@@ -33,6 +33,8 @@ export interface FruitHalf {
   cutOffset: number;
   side: number;
   spin: number;
+  /** Painted when first drawn. */
+  image?: HTMLCanvasElement;
 }
 
 /** A finger stroke on the giant fruit, in fruit units. `inside` is its length within the fruit. */

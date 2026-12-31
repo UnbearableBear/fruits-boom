@@ -86,9 +86,8 @@ export function drawDancers(): void {
     g.scale(1, squash);
     g.rotate(angle);
     g.drawImage(fruit.whole, -r * 1.5, -r * 1.5, r * 3, r * 3);
-    g.scale(r / fruit.radius, r / fruit.radius);
     drawFace(
-      { kind: fruit, x, y, angle: 0, blinkOffset: i * 0.8, blinkEvery: 3.4 },
+      { kind: { ...fruit, radius: r }, x, y, angle: 0, blinkOffset: i * 0.8, blinkEvery: 3.4 },
       Math.floor(game.time * 1.2 + i) % 2 ? "laugh" : "smile",
     );
     g.restore();
