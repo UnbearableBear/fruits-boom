@@ -1,4 +1,5 @@
 import type { Fruit, FruitName } from "./fruits.ts";
+import { readNumber, saveNumber } from "./storage.ts";
 import { pick, rand } from "./util.ts";
 
 /* Real CC0 recordings only (see CREDITS.md): no synthesized sound, no reverb. */
@@ -12,6 +13,19 @@ const buffers = new Map<string, AudioBuffer>();
 
 let context: AudioContext | null = null;
 let output: GainNode | null = null;
+const VOLUME = 0.8;
+let soundOn = readNumber("sound") !== 0;
+
+export function isSoundOn(): boolean {
+  return soundOn;
+}
+
+/** Sounds go on silently while they are off, so that the music comes back where it should be. */
+export function setSoundOn(on: boolean): void {
+  soundOn = on;
+  saveNumber("sound", Number(on));
+  if (context) output?.gain.setTargetAtTime(on ? VOLUME : 0, context.currentTime, 0.02);
+}
 
 interface Voice {
   source: AudioBufferSourceNode;
@@ -40,7 +54,7 @@ export function startAudio(): void {
     return;
   }
   output = context.createGain();
-  output.gain.value = 0.8;
+  output.gain.value = soundOn ? VOLUME : 0;
   const softener = context.createBiquadFilter();
   softener.type = "lowpass";
   softener.frequency.value = 4200;
@@ -59,7 +73,12 @@ export function pauseAudio(paused: boolean): void {
 
 /** For the tests. */
 export function audioStatus() {
-  return { state: context?.state, loaded: buffers.size, expected: Object.keys(files).length };
+  return {
+    state: context?.state,
+    volume: output?.gain.value,
+    loaded: buffers.size,
+    expected: Object.keys(files).length,
+  };
 }
 
 export function play(

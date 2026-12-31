@@ -151,6 +151,35 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("turns the sound off and links to GitHub in the settings", async () => {
+    const { page, errors } = await openGame(width, height);
+    const opened = await page.evaluate(() => {
+      const { driver } = window;
+      const urls: unknown[] = [];
+      window.open = (url) => (urls.push(url), null);
+      const { x, y } = driver.settingsIcon();
+      driver.tap(x, y);
+      driver.advance(0.5);
+      const { sound, github } = driver.panelPlaces();
+      driver.tap(sound.x, sound.y);
+      driver.tap(github.x, github.y);
+      driver.advance(0.5);
+      return { urls, open: driver.isPanelOpen(), sound: localStorage.getItem("sound") };
+    });
+    expect(opened).toEqual({
+      urls: ["https://github.com/UnbearableBear/fruits-boom"],
+      open: true,
+      sound: "0",
+    });
+    await page.screenshot({ path: `screenshots/settings-${name}.png` });
+    // The choice is kept for the next visit.
+    await page.reload();
+    await page.addScriptTag({ type: "module", url: "/tests/driver.ts" });
+    await page.waitForFunction(() => window.driver?.audioStatus().loaded > 0, undefined, POLLING);
+    expect(await page.evaluate(() => window.driver.audioStatus().volume)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   it("plays a full round, even when the screen rotates", async () => {
     const { page, errors } = await openGame(width, height);
     const result = await page.evaluate(() => window.driver.playRound(4, 0.55));

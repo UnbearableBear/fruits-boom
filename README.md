@@ -33,7 +33,7 @@ The official version is on Cloudflare Workers, at [fruits-boom.com](https://frui
 
 - Add the game to the home screen, then start it from there to play in full screen.
 - A web page cannot fully block the Back button or the swipes that leave the game. To keep a child in the game, use screen pinning on Android, or Guided Access on iPhone and iPad.
-- The button in the bottom right corner sets the difficulty. By default, it adapts after each round.
+- The button in the bottom right corner opens the settings: the difficulty, which adapts after each round by default, and the sound.
 
 ## How it works
 
@@ -49,8 +49,8 @@ TypeScript and a single canvas, without a framework or any runtime dependency. T
 | `fruits.ts`, `faces.ts`, `dancers.ts`       | Fruits, their faces, and the final dance                    |
 | `scenery.ts`                                | Landscape, clouds, and the sun and moon, which cast stars   |
 | `effects.ts`, `sprites.ts`                  | Particles and fireworks                                     |
-| `hud.ts`, `buttons.ts`, `settings-panel.ts` | Score, buttons and difficulty panel                         |
-| `difficulty.ts`                             | Levels and automatic adjustment                             |
+| `hud.ts`, `buttons.ts`, `settings-panel.ts` | Score, buttons and settings panel                           |
+| `difficulty.ts`, `storage.ts`               | Levels, automatic adjustment, and saved settings            |
 | `audio.ts`                                  | Which sound is played, when and how loud                    |
 | `platform.ts`, `service-worker.js`          | Full screen, screen always on, Back button and offline mode |
 
