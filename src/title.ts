@@ -1,12 +1,13 @@
 import { addSprite } from "./effects.ts";
+import { playButtonPlace } from "./hud.ts";
 import { drawStill, heart, star } from "./sprites.ts";
 import { game } from "./state.ts";
 import { type Circle, type Context, clamp, context2d, makeCanvas, rand } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 /*
- * The name of the game, curved like a rainbow. On the home screen, its letters pop out from the middle one by one,
- * then jump from time to time. On the results screen, it is only a small signature.
+ * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
+ * then a wave of jumps runs through them without end. On the results screen, it is only a small signature.
  */
 
 const WORDS = ["FRUITS", "BOOM"];
@@ -21,10 +22,12 @@ const COLORS = [
 ];
 const FIRST_POP = 0.25;
 /** Between two letters, in seconds. */
-const POP_GAP = 0.1;
-/** The letters jump in a wave that starts from the middle, this often. */
-const JUMP_EVERY = 3.6;
-const JUMP_TIME = 0.55;
+const POP_GAP = 0.13;
+/** From the play button to their place. */
+const FLIGHT_TIME = 0.45;
+/** The wave of jumps takes this long from one letter to the next, and starts again right after the last one. */
+const JUMP_GAP = 0.15;
+const JUMP_TIME = 0.6;
 
 interface Letter {
   char: string;
@@ -32,7 +35,7 @@ interface Letter {
   /** Angle on the arc, and radius of this arc. The unit is the font size. */
   angle: number;
   radius: number;
-  /** Its turn to appear, from the middle. */
+  /** Its turn to appear, in reading order. */
   turn: number;
 }
 
@@ -63,17 +66,13 @@ function makeLayout(lines: string[], radius: number): Layout {
       char === " " ? WORD_GAP : c.measureText(char).width / 100 + SPACING,
     );
     let x = -widths.reduce((a, b) => a + b, 0) / 2;
-    const added: Letter[] = [];
     Array.from(line).forEach((char, j) => {
-      const colors = COLORS[(letters.length + added.length) % COLORS.length];
+      const turn = letters.length;
+      const colors = COLORS[turn % COLORS.length];
       const angle = (x + widths[j] / 2) / arc;
-      if (char !== " ") added.push({ char, colors, angle, radius: arc, turn: 0 });
+      if (char !== " ") letters.push({ char, colors, angle, radius: arc, turn });
       x += widths[j];
     });
-    [...added]
-      .sort((a, b) => Math.abs(a.angle) - Math.abs(b.angle))
-      .forEach((letter, turn) => (letter.turn = letters.length + turn));
-    letters.push(...added);
   });
   return { letters, radius };
 }
@@ -106,13 +105,10 @@ function titlePlace(): Layout & { x: number; y: number; size: number } {
   return { ...small, x: H * 0.06 + size * 3.2, y: H * 0.09, size };
 }
 
-/** Where a letter is, `share` of the way from the middle of its arc. */
-function letterPlace({ angle, radius }: Letter, place: ReturnType<typeof titlePlace>, share = 1) {
-  const a = angle * share;
+function letterPlace({ angle, radius }: Letter, place: ReturnType<typeof titlePlace>) {
   return {
-    x: place.x + Math.sin(a) * radius * place.size,
-    y: place.y + (place.radius - Math.cos(a) * radius) * place.size,
-    angle: a,
+    x: place.x + Math.sin(angle) * radius * place.size,
+    y: place.y + (place.radius - Math.cos(angle) * radius) * place.size,
   };
 }
 
@@ -154,24 +150,30 @@ function drawLetter(
 
 const popTime = ({ turn }: Letter) => FIRST_POP + turn * POP_GAP;
 
-/** How far a letter is in its jump, from 0 to 1. */
-function jumpProgress(letter: Letter, time: number): number {
-  const start = JUMP_EVERY + letter.turn * 0.07;
-  return time < start ? 0 : clamp(((time - start) % JUMP_EVERY) / JUMP_TIME, 0, 1);
+const landingTime = (letter: Letter) => popTime(letter) + FLIGHT_TIME;
+
+/** How far a letter is in its jump, from 0 to 1. It is 0 on the ground. */
+function jumpProgress({ turn }: Letter, count: number, time: number): number {
+  const start = FIRST_POP + count * POP_GAP + FLIGHT_TIME + turn * JUMP_GAP;
+  if (time < start) return 0;
+  const progress = ((time - start) % (count * JUMP_GAP)) / JUMP_TIME;
+  return progress < 1 ? progress : 0;
 }
 
-/** Stars and hearts fly out as each letter pops, and as it jumps. */
+/** Stars and hearts fly out as each letter lands, and now and then as it jumps. */
 export function updateTitle(dt: number): void {
   if (game.phase !== "home") return;
   const place = titlePlace();
+  const { letters } = place;
   const { S, R } = view;
   const now = game.phaseTime;
-  for (const letter of place.letters) {
-    const pops = now >= popTime(letter) && now - dt < popTime(letter);
-    const jump = jumpProgress(letter, now);
-    // It was at rest just before.
-    const jumps = jump > 0 && jump < 1 && jumpProgress(letter, now - dt) % 1 === 0;
-    const count = pops ? 5 : jumps && letter.turn % 3 === 0 ? 2 : 0;
+  for (const letter of letters) {
+    const lands = now >= landingTime(letter) && now - dt < landingTime(letter);
+    const jumps =
+      letter.turn % 4 === 1 &&
+      jumpProgress(letter, letters.length, now) > 0 &&
+      !jumpProgress(letter, letters.length, now - dt);
+    const count = lands ? 5 : jumps ? 2 : 0;
     const { x, y } = letterPlace(letter, place);
     for (let i = 0; i < count; i++) {
       const direction = letter.angle + rand(-1.1, 1.1);
@@ -189,8 +191,8 @@ export function updateTitle(dt: number): void {
   }
 }
 
-/** Goes from 0 to 1 like a spring. */
-const spring = (t: number) => 1 - Math.exp(-6.5 * t) * Math.cos(13 * t);
+/** Squashed by its landing, a letter wobbles like jelly. */
+const wobble = (t: number) => Math.exp(-6 * t) * Math.sin(17 * t);
 
 export function drawTitle(): void {
   if (game.phase === "playing") return;
@@ -203,27 +205,27 @@ export function drawTitle(): void {
       const age = time - (home ? popTime(letter) : 0.5);
       if (age <= 0) continue;
       g.save();
+      const { x, y } = letterPlace(letter, place);
       if (home) {
-        const out = spring(age);
-        const jump = jumpProgress(letter, time);
-        const height = Math.sin(jump * Math.PI) * 0.2;
+        const button = playButtonPlace();
+        const flight = clamp(age / FLIGHT_TIME, 0, 1);
+        const share = 1 - (1 - flight) ** 2;
+        const jump = jumpProgress(letter, place.letters.length, time);
+        const height = Math.sin(jump * Math.PI) * 0.22;
         // Stretched in the air, squashed just before and after.
-        const stretch = Math.sin(jump * Math.PI * 3) * -0.1;
-        const { x, y, angle } = letterPlace(
-          letter,
-          place,
-          Math.min(out, 1) + Math.max(0, out - 1) * 0.35,
-        );
-        g.translate(x, y);
-        g.rotate(angle + Math.sin(game.time * 2.4 + letter.turn * 1.7) * 0.045);
+        const stretch =
+          Math.sin(jump * Math.PI * 3) * -0.1 - wobble(Math.max(0, age - FLIGHT_TIME)) * 0.4;
+        const scale = 0.3 + 0.7 * share;
+        g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
+        // It turns on its way up, then rocks.
+        const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
+        g.rotate(letter.angle + spin + Math.sin(game.time * 2.4 + letter.turn * 1.7) * 0.045);
         g.translate(0, -height * size);
-        const scale = Math.max(0.05, 0.2 + 0.8 * out);
         g.scale(scale * (1 - stretch), scale * (1 + stretch));
       } else {
-        const { x, y, angle } = letterPlace(letter, place);
         g.globalAlpha = clamp(age / 0.8, 0, 1) * 0.9;
         g.translate(x, y);
-        g.rotate(angle);
+        g.rotate(letter.angle);
       }
       drawLetter(letter, size, part);
       g.restore();
