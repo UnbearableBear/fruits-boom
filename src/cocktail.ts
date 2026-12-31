@@ -1,16 +1,7 @@
 import { sfx } from "./audio.ts";
 import { drawDisc, drawStill, sizedSprite } from "./sprites.ts";
 import { game } from "./state.ts";
-import {
-  type Context,
-  TAU,
-  clamp,
-  context2d,
-  easeOutBack,
-  ellipse,
-  makeCanvas,
-  mixColors,
-} from "./util.ts";
+import { type Context, TAU, clamp, context2d, easeOutBack, makeCanvas, mixColors } from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 /* The result of a round: a tall glass that fills with juice, up to the share of the fruits that were cut. */
@@ -29,6 +20,8 @@ const FOOT = 0.15;
 /** Height of the circles seen from the side. */
 const FLAT = 0.17;
 const WALL = 0.022;
+const GLASS_EDGE = "rgba(255,255,255,.95)";
+const GLASS_LINE = 0.016;
 const JUICE_BOTTOM = -0.07;
 const JUICE_TOP = -0.92;
 
@@ -83,16 +76,23 @@ function paintBack(c: Context): void {
   sides(c, JUICE_BOTTOM + 0.015, 0, 0);
   c.fillStyle = "rgba(255,255,255,.45)";
   c.fill();
+  // The far side of the rim: what is in the glass passes in front of it.
+  c.strokeStyle = GLASS_EDGE;
+  c.lineWidth = GLASS_LINE;
+  c.beginPath();
+  c.ellipse(0, -1, TOP, TOP * FLAT, 0, Math.PI, TAU);
+  c.stroke();
 }
 
 function paintFront(c: Context): void {
   c.lineCap = "round";
   c.lineJoin = "round";
-  c.strokeStyle = "rgba(255,255,255,.95)";
-  c.lineWidth = 0.016;
+  c.strokeStyle = GLASS_EDGE;
+  c.lineWidth = GLASS_LINE;
   sides(c, -1, 0, 0);
   c.stroke();
-  ellipse(c, 0, -1, TOP, TOP * FLAT);
+  c.beginPath();
+  c.ellipse(0, -1, TOP, TOP * FLAT, 0, 0, Math.PI);
   c.stroke();
   // Reflections
   for (const [x, top, bottom, width] of [
@@ -170,54 +170,66 @@ function drawDrips(level: number, h: number): void {
 }
 
 const PARASOL = 0.23;
+/** Its stick goes from the lower right of the juice to the canopy, on the left above the rim. */
+const STICK: { x: number; y: number; length: number; lean: number } = {
+  x: 0.115,
+  y: -0.26,
+  length: 0.92,
+  lean: -0.36,
+};
+const STICK_WIDTH = 0.018;
+const WOOD = "#a87850";
 
-/** A paper parasol, from the lower end of its stick at 0,0. */
-function paintParasol(c: Context): void {
+/** The canopy of a paper parasol, from the middle of its lower edge. */
+function paintCanopy(c: Context): void {
   const a = PARASOL;
-  const base = -0.56;
-  const top = base - a * 0.62;
+  const top = -a * 0.62;
   c.lineCap = "round";
   c.lineJoin = "round";
-  c.strokeStyle = "#b98a62";
-  c.lineWidth = 0.016;
-  c.beginPath();
-  c.moveTo(0, 0);
-  c.lineTo(0, top - 0.035);
-  c.stroke();
   const edges = [-1, -0.68, -0.24, 0.24, 0.68, 1].map((x) => x * a);
-  const rib = (x: number) => c.quadraticCurveTo(x * 0.85, top + a * 0.16, x, base);
   c.strokeStyle = "#d9687a";
   c.lineWidth = 0.007;
   for (let i = 0; i < edges.length - 1; i++) {
     const [left, right] = [edges[i], edges[i + 1]];
     c.beginPath();
     c.moveTo(0, top);
-    rib(left);
-    c.quadraticCurveTo((left + right) / 2, base - 0.028, right, base);
+    c.quadraticCurveTo(left * 0.85, top + a * 0.16, left, 0);
+    c.quadraticCurveTo((left + right) / 2, -0.028, right, 0);
     c.quadraticCurveTo(right * 0.85, top + a * 0.16, 0, top);
     c.fillStyle = i % 2 ? "#fff3cf" : "#f58a9b";
     c.fill();
     c.stroke();
   }
-  c.fillStyle = "#b98a62";
+  c.strokeStyle = c.fillStyle = WOOD;
+  c.lineWidth = STICK_WIDTH;
   c.beginPath();
-  c.arc(0, top - 0.004, 0.016, 0, TAU);
-  c.fill();
+  c.moveTo(0, top);
+  c.lineTo(0, top - 0.035);
+  c.stroke();
 }
 
-function drawParasol(h: number): void {
+/** The parasol stands in the juice, and shows a little through it. Drawn between the two sides of the glass. */
+function drawParasol(level: number, h: number): void {
   const age = parasolAge();
   if (age <= 0) return;
-  const entrance = easeOutBack(clamp(age / 0.45, 0, 1));
+  const { x, y, length, lean } = STICK;
+  // It comes from above.
+  const foot = y - 0.5 * (1 - easeOutBack(clamp(age / 0.45, 0, 1)));
+  const surface = JUICE_BOTTOM + (JUICE_TOP - JUICE_BOTTOM) * level;
+  const sunk = clamp((foot - surface) / Math.cos(lean), 0, length);
+  const opacity = clamp(age / 0.12, 0, 1);
+  const w = STICK_WIDTH * h;
   g.save();
-  // It comes from above, then leans on the left of the rim.
-  g.translate(h * 0.07, h * (-0.62 - 0.5 * (1 - entrance)));
-  g.rotate(-0.5 + 0.02 * Math.sin(game.time * 2));
-  g.globalAlpha = clamp(age / 0.12, 0, 1);
-  drawStill("parasol", 0, -h * 0.4, h * 0.42, 1, (c) => {
-    c.translate(0, h * 0.4);
+  g.translate(x * h, foot * h);
+  g.rotate(lean);
+  g.fillStyle = WOOD;
+  g.globalAlpha = opacity * 0.35;
+  g.fillRect(-w / 2, -sunk * h, w, sunk * h);
+  g.globalAlpha = opacity;
+  g.fillRect(-w / 2, -length * h, w, (length - sunk) * h);
+  drawStill("parasol", 0, -length * h, h * 0.26, 1, (c) => {
     c.scale(h, h);
-    paintParasol(c);
+    paintCanopy(c);
   });
   g.restore();
 }
@@ -237,9 +249,9 @@ export function drawCocktail(): void {
   g.translate(x, bottom);
   g.scale(entrance, entrance);
   layer("glass back", paintBack);
-  drawParasol(h);
   drawDrips(level, h);
   if (level > 0) drawJuice(level, h);
+  drawParasol(level, h);
   layer("glass front", paintFront);
   g.restore();
 }
