@@ -1,5 +1,3 @@
-import { g, isPortrait, view } from "../../engine/view.ts";
-import { drawClouds } from "./clouds.ts";
 import {
   DAY,
   NIGHT,
@@ -7,6 +5,7 @@ import {
   type TreeColors,
   skyColors,
 } from "../../design/scenery.ts";
+import { g, isPortrait, view } from "../../engine/view.ts";
 import {
   type Context,
   context2d,
@@ -18,6 +17,7 @@ import {
 import { type Point } from "../../lib/geometry.ts";
 import { TAU, rand } from "../../lib/math.ts";
 import { game } from "../../world/state.ts";
+import { drawClouds } from "./clouds.ts";
 
 interface Layers {
   sky: HTMLCanvasElement;

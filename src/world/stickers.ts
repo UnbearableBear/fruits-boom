@@ -1,7 +1,7 @@
-import { alpha } from "../lib/color.ts";
 import { CONFETTI, color } from "../design/tokens.ts";
 import { type Sprite } from "../engine/sprites.ts";
 import { context2d, makeCanvas } from "../lib/canvas.ts";
+import { alpha } from "../lib/color.ts";
 import { pick } from "../lib/math.ts";
 
 const stars = new Map<string, Sprite>();

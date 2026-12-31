@@ -1,20 +1,20 @@
+import { updateCursor } from "../src/app/cursor.ts";
+import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/app/input.ts";
+import { draw, step } from "../src/app/loop.ts";
+import { playButtonPlace, startGame } from "../src/app/play-button.ts";
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
 import { audioStatus } from "../src/engine/audio.ts";
-import { isMusicOn, sfx } from "../src/world/sounds.ts";
+import { canvas, view } from "../src/engine/view.ts";
 import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
-import { updateCursor } from "../src/app/cursor.ts";
+import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
+import { panelPlaces, settingsIcon } from "../src/features/settings/layout.ts";
+import { isPanelOpen } from "../src/features/settings/panel.ts";
+import { titleLetters } from "../src/features/title/letters.ts";
 import { difficulty } from "../src/world/difficulty.ts";
 import { type AnyFruit, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
 import type { FruitName } from "../src/world/fruits/shapes.ts";
-import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
-import { playButtonPlace, startGame } from "../src/app/play-button.ts";
-import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/app/input.ts";
-import { draw, step } from "../src/app/loop.ts";
-import { panelPlaces, settingsIcon } from "../src/features/settings/layout.ts";
-import { isPanelOpen } from "../src/features/settings/panel.ts";
+import { isMusicOn, sfx } from "../src/world/sounds.ts";
 import { type FlyingFruit, game } from "../src/world/state.ts";
-import { titleLetters } from "../src/features/title/letters.ts";
-import { canvas, view } from "../src/engine/view.ts";
 
 function advance(seconds: number): void {
   for (let i = 0; i < seconds * 60; i++) step(1 / 60);

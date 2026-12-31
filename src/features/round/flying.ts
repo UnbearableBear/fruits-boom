@@ -1,6 +1,4 @@
 import { g, view } from "../../engine/view.ts";
-import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
-import { splashMud } from "./mud.ts";
 import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
 import { type Segment, followCut, openCuts } from "../../world/cutting.ts";
@@ -18,6 +16,8 @@ import { addDrops, addSprite } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { type FlyingFruit, type Pointer, type Swelling, game } from "../../world/state.ts";
 import { star } from "../../world/stickers.ts";
+import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
+import { splashMud } from "./mud.ts";
 
 /** Drops and stars, where a fruit opens. */
 function spillJuice({ juice }: Pick<Fruit, "juice">, x: number, y: number): void {

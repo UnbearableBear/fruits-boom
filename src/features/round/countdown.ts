@@ -1,10 +1,10 @@
-import { outlinedText } from "../../ui/text.ts";
 import { easeOutBack } from "../../design/motion.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { ellipse, fillEllipse } from "../../lib/canvas.ts";
 import { TAU, clamp, rand } from "../../lib/math.ts";
+import { outlinedText } from "../../ui/text.ts";
 import { addSprite } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { game } from "../../world/state.ts";

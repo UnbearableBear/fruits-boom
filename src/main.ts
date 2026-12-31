@@ -1,14 +1,14 @@
 import "./assets/style.css";
-import { FONT } from "./design/type.ts";
-import { pauseAudio, startAudio } from "./engine/audio.ts";
 import { listenToMouse, updateCursor } from "./app/cursor.ts";
 import { cancelPointers, listenToPointers } from "./app/input.ts";
 import { draw, resize, step } from "./app/loop.ts";
+import { FONT } from "./design/type.ts";
+import { pauseAudio, startAudio } from "./engine/audio.ts";
 import { initPlatform } from "./engine/platform.ts";
-import { initClouds } from "./features/scenery/clouds.ts";
-import { buildMud } from "./features/round/mud.ts";
-import { buildStickers } from "./world/stickers.ts";
 import { view } from "./engine/view.ts";
+import { buildMud } from "./features/round/mud.ts";
+import { initClouds } from "./features/scenery/clouds.ts";
+import { buildStickers } from "./world/stickers.ts";
 
 /**
  * A rotation sends many resize events. Everything is repainted once, after the last one: repainting for each fills

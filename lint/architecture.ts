@@ -1,4 +1,5 @@
 import { dirname, relative, resolve, sep } from "node:path";
+
 import { type Context, definePlugin, defineRule } from "vite-plus/lint/plugins";
 
 /* The architecture and the design system of the game, as lint rules. ARCHITECTURE.md explains them. */

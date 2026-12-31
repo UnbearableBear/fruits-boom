@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+
 import { type Plugin, defineConfig } from "vite-plus";
 
 /** Writes dist/sw.js with the list of built files, so that the game works offline. */
@@ -43,7 +44,7 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: {},
+  fmt: { sortImports: {} },
   lint: {
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",

@@ -1,5 +1,5 @@
-import { GLASS_JUICE, GLASS_SURFACE, glassColors, parasolColors } from "../../design/pictures.ts";
 import { easeOutBack } from "../../design/motion.ts";
+import { GLASS_JUICE, GLASS_SURFACE, glassColors, parasolColors } from "../../design/pictures.ts";
 import { drawDisc, drawStill, sizedSprite } from "../../engine/sprites.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";

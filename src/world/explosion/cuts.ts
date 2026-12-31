@@ -1,11 +1,11 @@
 import { lightColors } from "../../design/pictures.ts";
-import { alpha } from "../../lib/color.ts";
 import { g } from "../../engine/view.ts";
 import { type Context, polyline } from "../../lib/canvas.ts";
+import { alpha } from "../../lib/color.ts";
 import { type Point } from "../../lib/geometry.ts";
 import { TAU, pick, rand } from "../../lib/math.ts";
-import { isOn, smallCopy, useFruitUnits } from "./grid.ts";
 import { type Breakable } from "../state.ts";
+import { isOn, smallCopy, useFruitUnits } from "./grid.ts";
 
 /* The lines along which things break: the cuts made by a finger, and the cracks. */
 

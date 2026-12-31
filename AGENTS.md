@@ -1,18 +1,18 @@
 # Notes for coding agents
 
-Only what the code, `package.json` and README.md do not show.
+Only what the code, `package.json`, README.md and ARCHITECTURE.md do not show. Read ARCHITECTURE.md before adding a file, a color or a control.
 
 ## Working here
 
 - Run `npm run check` and `npm test` after each change.
 - Import from `vite-plus` and `vite-plus/test`, never from `vite` or `vitest`.
+- Never silence a `game/*` or `import/no-cycle` lint error, or skip the pre-commit hook: move the code instead.
 - `main` is protected: open a pull request. Only the maintainer merges, and each merge goes online.
 - Everything is in English.
 
 ## Traps
 
 - No animation library: it would bring a second clock beside `step(dt)`.
-- Modules import each other in circles: only use imports inside functions, not while a module loads, except from `util.ts`, `view.ts` and `state.ts`.
 - Phones, and Firefox above all, are slow with moving shapes (`fill`, `stroke`, `clip`) and with images repainted on every frame. Use `drawStill()` or `drawDisc()`.
 - Firefox stays slow for good after too many large images: free them with `freeCanvas()`, and do not repaint everything on each resize event.
 - No `_headers` or `_redirects` in `public/`: offline mode downloads every file of `dist/`, and would fail to install.
@@ -27,4 +27,5 @@ Only what the code, `package.json` and README.md do not show.
 - Fireworks stay thin, rare during the game, and behind the landscape.
 - The results screen only shows the glass, the play button and the party: no characters, and no name of the game.
 - Pastel cartoon style, in an original world: no existing characters.
+- Two kinds of buttons: thick ones that sink for the children, flat ones for the settings.
 - Already tried and rejected: vibrations, a hand showing the gesture, a child lock, congratulation messages.

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+
 import { chordLength, segmentDistance, simplify, smoothLine } from "../src/lib/geometry.ts";
 
 // These modules draw on a canvas when loaded: give them a minimal page.

@@ -1,16 +1,7 @@
-import { titleColors } from "../../design/pictures.ts";
 import { easeInOut } from "../../design/motion.ts";
+import { titleColors } from "../../design/pictures.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { g, view } from "../../engine/view.ts";
-import {
-  type Letter,
-  WORDS,
-  drawLetter,
-  letterPlace,
-  paintLetter,
-  titlePlace,
-  wordSpots,
-} from "./letters.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Circle, type Point, inCircle } from "../../lib/geometry.ts";
 import { TAU, clamp, pick, rand } from "../../lib/math.ts";
@@ -29,6 +20,15 @@ import { addDrops, addSprite } from "../../world/particles.ts";
 import { keepMusicOn, sfx } from "../../world/sounds.ts";
 import { type Breakable, type Pointer, type Swelling, game } from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
+import {
+  type Letter,
+  WORDS,
+  drawLetter,
+  letterPlace,
+  paintLetter,
+  titlePlace,
+  wordSpots,
+} from "./letters.ts";
 
 const FIRST_POP = 0.25;
 /** Between two letters, in seconds. */

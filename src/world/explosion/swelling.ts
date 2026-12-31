@@ -1,15 +1,15 @@
-import { SPARKLES } from "../../design/tokens.ts";
 import { easeInOut } from "../../design/motion.ts";
+import { SPARKLES } from "../../design/tokens.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { clamp, pick, rand } from "../../lib/math.ts";
-import { CORE_PENS, HALO_PENS, drawCuts, drawOpenCuts, slitPens } from "./cuts.ts";
-import { smallCopy } from "./grid.ts";
-import { makePieces, splitFruit } from "./pieces.ts";
 import { addSprite } from "../particles.ts";
 import { sfx } from "../sounds.ts";
 import { type Piece, type Swelling, game } from "../state.ts";
 import { star } from "../stickers.ts";
+import { CORE_PENS, HALO_PENS, drawCuts, drawOpenCuts, slitPens } from "./cuts.ts";
+import { smallCopy } from "./grid.ts";
+import { makePieces, splitFruit } from "./pieces.ts";
 
 /*
  * The only way things break in this game: light shines out of their cuts while they swell, then they explode, exactly

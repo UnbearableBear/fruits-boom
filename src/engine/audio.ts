@@ -1,5 +1,5 @@
-import { readNumber, saveNumber } from "./storage.ts";
 import { pick } from "../lib/math.ts";
+import { readNumber, saveNumber } from "./storage.ts";
 
 /* Real CC0 recordings only (see CREDITS.md): no synthesized sound, no reverb. */
 

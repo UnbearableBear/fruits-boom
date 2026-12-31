@@ -3,9 +3,9 @@ import { view } from "../../engine/view.ts";
 import { type Context, context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Point, simplify } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
+import { type Breakable, type Piece } from "../state.ts";
 import { strokeLines } from "./cuts.ts";
 import { SOLID, gridOf, isOn, smallCopy, useFruitUnits } from "./grid.ts";
-import { type Breakable, type Piece } from "../state.ts";
 
 /* Splits a picture along its cuts, into pieces that fly apart. */
 

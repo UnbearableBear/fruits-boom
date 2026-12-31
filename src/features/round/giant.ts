@@ -1,9 +1,7 @@
+import { easeOutBack } from "../../design/motion.ts";
 import { EXPLOSION_COLORS } from "../../design/pictures.ts";
 import { color, explosionColors } from "../../design/tokens.ts";
-import { easeOutBack } from "../../design/motion.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
-import { drawFace } from "./faces.ts";
-import { lengthInside, outlinePath } from "./outline.ts";
 import { type Context } from "../../lib/canvas.ts";
 import { type Circle, smoothLine, toLocal } from "../../lib/geometry.ts";
 import { TAU, clamp, rand } from "../../lib/math.ts";
@@ -30,6 +28,8 @@ import {
   game,
 } from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
+import { drawFace } from "./faces.ts";
+import { lengthInside, outlinePath } from "./outline.ts";
 
 /*
  * The giant fruit can be slashed freely, lifting the finger or not. Pressing the explosion button

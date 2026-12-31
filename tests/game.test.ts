@@ -1,7 +1,9 @@
 import { readdirSync } from "node:fs";
+
 import type { Browser, Page } from "playwright";
 import { type ViteDevServer, createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
+
 import { launchChrome, watchErrors } from "./browser.ts";
 
 type Line = [number, number, number, number];

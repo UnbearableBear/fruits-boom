@@ -1,9 +1,9 @@
 import { isSoundOn, play, setSoundOn } from "../../engine/audio.ts";
-import { panelLayout, settingsIcon } from "./layout.ts";
 import { inCircle } from "../../lib/geometry.ts";
 import { clamp } from "../../lib/math.ts";
 import { MAX_LEVEL, difficulty, saveDifficulty } from "../../world/difficulty.ts";
 import { game } from "../../world/state.ts";
+import { panelLayout, settingsIcon } from "./layout.ts";
 
 const GITHUB_URL = "https://github.com/UnbearableBear/fruits-boom";
 

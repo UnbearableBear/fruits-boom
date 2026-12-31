@@ -1,9 +1,9 @@
 import { type ButtonColors, color } from "../design/tokens.ts";
-import { alpha } from "../lib/color.ts";
 import { play } from "../engine/audio.ts";
 import { drawStill } from "../engine/sprites.ts";
 import { g } from "../engine/view.ts";
 import { type Context, fillEllipse } from "../lib/canvas.ts";
+import { alpha } from "../lib/color.ts";
 import { type Circle, inCircle } from "../lib/geometry.ts";
 import { TAU } from "../lib/math.ts";
 

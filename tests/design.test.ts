@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
+
 import { describe, expect, it } from "vite-plus/test";
+
 import { importProblem } from "../lint/architecture.ts";
 import * as palette from "../src/design/palette.ts";
 import { DAY } from "../src/design/scenery.ts";

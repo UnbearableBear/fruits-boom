@@ -1,7 +1,5 @@
 import { setPlaying } from "../../engine/platform.ts";
 import { isPortrait, view } from "../../engine/view.ts";
-import { COUNTDOWN_BEAT } from "./countdown.ts";
-import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
 import { pick, rand, shuffled } from "../../lib/math.ts";
 import {
   adjustDifficulty,
@@ -17,6 +15,8 @@ import { addRocket } from "../../world/fireworks.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fruits.ts";
 import { sfx, stopParty } from "../../world/sounds.ts";
 import { type QueuedFruit, type Wave, cutShare, game } from "../../world/state.ts";
+import { COUNTDOWN_BEAT } from "./countdown.ts";
+import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
 
 /* home -> playing (groups and bursts of fruits, some rotten, then a giant) -> results. Only the green button starts. */
 

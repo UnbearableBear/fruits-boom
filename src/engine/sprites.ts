@@ -1,5 +1,5 @@
-import { g, view } from "./view.ts";
 import { type Context, context2d, fillEllipse, freeCanvas, makeCanvas } from "../lib/canvas.ts";
+import { g, view } from "./view.ts";
 
 export type Sprite = HTMLCanvasElement;
 

@@ -1,5 +1,5 @@
-import { mudColors } from "../../design/pictures.ts";
 import { rottenColors } from "../../design/fruits.ts";
+import { mudColors } from "../../design/pictures.ts";
 import { type Sprite } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, ellipse, fillEllipse, makeCanvas } from "../../lib/canvas.ts";

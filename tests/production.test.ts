@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type { Browser } from "playwright";
 import { type PreviewServer, preview } from "vite-plus";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+
 import { launchChrome, watchErrors } from "./browser.ts";
 
 /* Checks the built game: install, sound, Back button and offline mode. */

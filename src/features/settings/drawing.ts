@@ -1,21 +1,21 @@
 import { easeOutBack } from "../../design/motion.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { setFont } from "../../design/type.ts";
+import { isSoundOn } from "../../engine/audio.ts";
+import { drawStill } from "../../engine/sprites.ts";
+import { g, view } from "../../engine/view.ts";
 import { alpha } from "../../lib/color.ts";
+import { clamp } from "../../lib/math.ts";
 import { roundedBox } from "../../ui/box.ts";
 import { checkMark, drawCheckbox } from "../../ui/checkbox.ts";
 import { paintFlatButton } from "../../ui/flat-button.ts";
 import { drawSlider } from "../../ui/slider.ts";
 import { outlinedText } from "../../ui/text.ts";
-import { isSoundOn } from "../../engine/audio.ts";
-import { drawStill } from "../../engine/sprites.ts";
-import { g, view } from "../../engine/view.ts";
+import { EASY_LEVELS, MAX_LEVEL, difficulty } from "../../world/difficulty.ts";
+import { game } from "../../world/state.ts";
 import { panelLayout, settingsIcon } from "./layout.ts";
 import { checkBumps, levelBump, open, openTime } from "./panel.ts";
 import { drawGithubLink, drawRabbit, drawTurtle, paintWrench } from "./pictures.ts";
-import { clamp } from "../../lib/math.ts";
-import { EASY_LEVELS, MAX_LEVEL, difficulty } from "../../world/difficulty.ts";
-import { game } from "../../world/state.ts";
 
 /* The settings panel is for grown-ups: the only place in the game with words. */
 

@@ -1,6 +1,3 @@
-import { cancelPointers } from "./input.ts";
-import { playButton, playButtonPlace } from "./play-button.ts";
-import { drawTrail } from "./trail.ts";
 import { forgetSizedSprites } from "../engine/sprites.ts";
 import { fitToWindow, g, view } from "../engine/view.ts";
 import { drawCocktail, updateCocktail } from "../features/results/cocktail.ts";
@@ -29,6 +26,9 @@ import { drawFireworks, updateFireworks } from "../world/fireworks.ts";
 import { buildFruitSprites } from "../world/fruits/fruits.ts";
 import { drawParticles, updateParticles } from "../world/particles.ts";
 import { game } from "../world/state.ts";
+import { cancelPointers } from "./input.ts";
+import { playButton, playButtonPlace } from "./play-button.ts";
+import { drawTrail } from "./trail.ts";
 
 /** How long the night party lasts on the results screen. */
 const PARTY_LENGTH = 24;

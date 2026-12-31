@@ -1,6 +1,6 @@
+import { easeInOut } from "../../design/motion.ts";
 import { skyColors } from "../../design/scenery.ts";
 import { SPARKLES } from "../../design/tokens.ts";
-import { easeInOut } from "../../design/motion.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, fillEllipse } from "../../lib/canvas.ts";
