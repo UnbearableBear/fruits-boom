@@ -1,5 +1,5 @@
 import { type AnyFruit, FRUITS, type Fruit, type FruitName, renderInside } from "./fruits.ts";
-import { type Point, clamp, context2d } from "./util.ts";
+import { type Point, clamp, context2d, makeCanvas } from "./util.ts";
 import { view } from "./view.ts";
 
 /* The real shape of each fruit, as a grid of points. The unit is the fruit radius, from its center. */
@@ -18,15 +18,21 @@ interface Silhouette {
 /** Fruits have the same shape at every size, so each one is measured only once. */
 const silhouettes = new Map<FruitName, Silhouette>();
 
-/** Reads the shape from a tiny picture of the fruit. */
-function measure(fruit: Fruit): Silhouette {
-  const c = context2d(renderInside(fruit, GRID / SPRITE / view.D));
+/** Reads the shape from a square picture, three radii wide. */
+export function readShape(image: HTMLCanvasElement): Point[] {
+  const c = context2d(makeCanvas(GRID, GRID), { willReadFrequently: true });
+  c.drawImage(image, 0, 0, GRID, GRID);
   const { data } = c.getImageData(0, 0, GRID, GRID);
   const at = (i: number) => ((i + 0.5) / GRID - 0.5) * SPRITE;
   const points: Point[] = [];
   for (let i = 0; i < GRID * GRID; i++) {
     if (data[i * 4 + 3] >= 128) points.push([at(i % GRID), at(Math.floor(i / GRID))]);
   }
+  return points;
+}
+
+function measure(fruit: Fruit): Silhouette {
+  const points = readShape(renderInside(fruit, GRID / SPRITE / view.D));
   return { points, bottom: Math.max(...points.map(([, y]) => y)) };
 }
 
@@ -41,6 +47,8 @@ function silhouette(fruit: AnyFruit): Silhouette {
 export function measureFruits(): void {
   FRUITS.forEach(silhouette);
 }
+
+export const shapeOf = (fruit: AnyFruit): Point[] => silhouette(fruit).points;
 
 /** How far the fruit goes below its center. */
 export function fruitBottom(fruit: AnyFruit): number {
@@ -60,9 +68,8 @@ export interface Cut {
   centers: Record<1 | -1, Point>;
 }
 
-/** Cuts a fruit along a line. A cut that would barely touch it is moved just enough to leave two pieces. */
-export function cutSilhouette(fruit: AnyFruit, angle: number, wanted: number): Cut {
-  const { points } = silhouette(fruit);
+/** Cuts a shape along a line. A cut that would barely touch it is moved just enough to leave two pieces. */
+export function cutShape(points: Point[], angle: number, wanted: number): Cut {
   const height = ([x, y]: Point) => y * Math.cos(angle) - x * Math.sin(angle);
   const heights = points.map(height).sort((a, b) => a - b);
   const at = (share: number) => heights[Math.floor(share * (heights.length - 1))] ?? 0;

@@ -3,10 +3,11 @@ import { buttons } from "./buttons.ts";
 import { sliceDancers } from "./dancers.ts";
 import { endStroke, strokeGiant } from "./giant.ts";
 import { tapSkyBody } from "./scenery.ts";
-import { fruitAt, popFruit } from "./pop.ts";
+import { popAt } from "./pop.ts";
 import { cancelPanelPress, dragPanel, pressPanel, releasePanel } from "./settings-panel.ts";
 import { slice, wipeMud } from "./slicing.ts";
 import { type Pointer, game } from "./state.ts";
+import { explodeWordAt, sliceTitle } from "./title.ts";
 import { RAINBOW } from "./util.ts";
 import { canvas, view } from "./view.ts";
 
@@ -18,6 +19,7 @@ export function pointerDown(id: number, x: number, y: number): void {
   if (pressPanel(id, x, y)) return;
   if (buttons.some((button) => button.press(id, x, y))) return;
   const playing = game.phase === "playing";
+  const explode = playing ? popAt(x, y) : explodeWordAt(x, y);
   const pointer: Pointer = {
     x,
     y,
@@ -25,11 +27,11 @@ export function pointerDown(id: number, x: number, y: number): void {
     color: (nextColor++ * 3) % RAINBOW.length,
     crossings: [],
     cuts: 0,
-    tap: playing ? { x, y, time: game.time, fruit: fruitAt(x, y) } : null,
+    tap: playing || explode ? { x, y, time: game.time, explode } : null,
     stroke: null,
   };
   game.pointers.set(id, pointer);
-  if (!playing) tapSkyBody(x, y);
+  if (!playing && !explode) tapSkyBody(x, y);
 }
 
 export function pointerMove(id: number, x: number, y: number): void {
@@ -45,8 +47,10 @@ export function pointerMove(id: number, x: number, y: number): void {
     strokeGiant(pointer, pointer.x, pointer.y, x, y);
   } else if (game.phase === "results") {
     sliceDancers(pointer, pointer.x, pointer.y, x, y);
+  } else {
+    sliceTitle(pointer, pointer.x, pointer.y, x, y);
   }
-  if (game.phase !== "home" && distance > R * 0.45 && game.time - lastSwish > 0.25) {
+  if (distance > R * 0.45 && game.time - lastSwish > 0.25) {
     lastSwish = game.time;
     sfx.swish();
   }
@@ -65,10 +69,8 @@ export function pointerUp(id: number): void {
   if (!pointer) return;
   endStroke(pointer);
   const { tap } = pointer;
-  if (tap && game.phase === "playing") {
-    if (tap.fruit) popFruit(tap.fruit);
-    else if (game.time - tap.time < 0.4) tapSkyBody(tap.x, tap.y);
-  }
+  if (tap?.explode) tap.explode();
+  else if (tap && game.phase === "playing" && game.time - tap.time < 0.4) tapSkyBody(tap.x, tap.y);
   game.fadingTrails.push(pointer);
   game.pointers.delete(id);
 }

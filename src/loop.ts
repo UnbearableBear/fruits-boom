@@ -29,7 +29,7 @@ import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { drawTitle, updateTitle } from "./title.ts";
 import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
-import { clamp, context2d, makeCanvas } from "./util.ts";
+import { clamp, context2d, freeCanvas, makeCanvas } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
 
 /** How long the night party lasts on the results screen. */
@@ -72,7 +72,11 @@ function updateFruits(dt: number): void {
     half.y += half.vy * dt;
     half.angle += half.spin * dt;
   }
-  game.halves = game.halves.filter((h) => h.y < H + h.kind.radius * 2);
+  game.halves = game.halves.filter((h) => {
+    const visible = h.y < H + h.kind.radius * 2;
+    if (!visible && h.image) freeCanvas(h.image);
+    return visible;
+  });
 }
 
 function updateStains(dt: number): void {

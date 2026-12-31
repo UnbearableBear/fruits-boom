@@ -20,7 +20,7 @@ export interface FlyingFruit {
 }
 
 export interface FruitHalf {
-  kind: AnyFruit;
+  kind: Pick<Breakable, "inside" | "radius">;
   x: number;
   y: number;
   vx: number;
@@ -52,8 +52,8 @@ export interface Pointer {
   /** What the stroke is going through: a flying fruit or a dancer. */
   crossings: { target: object | null; x: number; y: number; length: number }[];
   cuts: number;
-  /** Until the finger moves. `fruit` is the flying fruit that was touched. */
-  tap: { x: number; y: number; time: number; fruit: FlyingFruit | null } | null;
+  /** Until the finger moves. `explode` is for the fruit, or the word of the title, that was touched. */
+  tap: { x: number; y: number; time: number; explode: (() => void) | null } | null;
   stroke: Stroke | null;
 }
 

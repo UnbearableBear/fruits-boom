@@ -1,6 +1,6 @@
 import { drawFace } from "./faces.ts";
 import { FRUITS, type Fruit } from "./fruits.ts";
-import { fruitBottom } from "./silhouette.ts";
+import { fruitBottom, shapeOf } from "./silhouette.ts";
 import { burstFruit, crossTarget } from "./slicing.ts";
 import { type Pointer, game } from "./state.ts";
 import { clamp, shuffled } from "./util.ts";
@@ -70,7 +70,7 @@ export function sliceDancers(
     if (cutAngle === null) return;
     dancer.cut = true;
     const kind = { ...fruit, radius: r };
-    burstFruit({ kind, x, y, vx: 0, angle }, kind, cutAngle, bx, by);
+    burstFruit({ kind, shape: shapeOf(kind), x, y, vx: 0, angle }, kind, cutAngle, bx, by);
   });
 }
 

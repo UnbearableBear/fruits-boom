@@ -56,6 +56,7 @@ export const driver = {
     pieces: game.pieces.length,
     giant: game.giant !== null,
     swelling: game.swellings.length > 0,
+    halves: game.halves.length,
     score: game.score,
     moon: game.moon,
     total: game.total,
@@ -70,6 +71,11 @@ export const driver = {
   },
   playButton: playButtonPlace,
   titleLetters,
+  /** Slashes one letter of the title from top to bottom. */
+  slashLetter(i: number) {
+    const { x, y, r } = titleLetters()[i];
+    stroke(x - r * 0.3, y - r * 1.6, x + r * 0.3, y + r * 1.6);
+  },
   explosionButton: () => game.giant && explosionButtonPlace(game.giant),
   giantCuts: () => ({ name: game.giant?.kind.name, cuts: game.giant?.strokes.length ?? 0 }),
   dancerPositions,

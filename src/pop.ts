@@ -47,9 +47,9 @@ export function forgetPops(): void {
   prepared.clear();
 }
 
-/** The closest flying fruit under a finger. */
-export function fruitAt(x: number, y: number): FlyingFruit | null {
-  let closest: FlyingFruit | null = null;
+/** What a tap here does to the closest flying fruit. */
+export function popAt(x: number, y: number): (() => void) | null {
+  let closest: FlyingFruit | undefined;
   let best = REACH;
   for (const fruit of game.fruits) {
     const distance = Math.hypot(fruit.x - x, fruit.y - y) / fruit.kind.radius;
@@ -57,10 +57,11 @@ export function fruitAt(x: number, y: number): FlyingFruit | null {
     best = distance;
     closest = fruit;
   }
-  return closest;
+  const touched = closest;
+  return touched ? () => popFruit(touched) : null;
 }
 
-export function popFruit(fruit: FlyingFruit): void {
+function popFruit(fruit: FlyingFruit): void {
   if (fruit.dead) return;
   const { kind, x, y, vx, vy, angle } = fruit;
   if (kind.rotten) {

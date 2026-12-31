@@ -378,41 +378,76 @@ describe.concurrent.each([
   });
 });
 
-test("BOOM explodes again and again in the title", async () => {
+test("the words of the title explode or get cut by themselves, again and again", async () => {
   const { page, errors } = await openGame(390, 844);
-  const { swelling, pieces, between, again } = await page.evaluate(() => {
+  const seen = await page.evaluate(() => {
     const { driver } = window;
-    const seen = { swelling: 0, pieces: 0, between: 0, again: false };
-    for (let i = 0; i < 24; i++) {
+    const seen = { explosions: 0, cuts: 0, calm: 0 };
+    let before = driver.status();
+    for (let i = 0; i < 480; i++) {
       driver.advance(0.25);
-      const { swelling, pieces } = driver.status();
-      if (swelling) seen.swelling++;
-      seen.pieces = Math.max(seen.pieces, pieces);
-    }
-    driver.advance(2);
-    seen.between = driver.status().pieces;
-    for (let i = 0; i < 16; i++) {
-      driver.advance(0.25);
-      seen.again ||= driver.status().swelling;
+      const now = driver.status();
+      if (now.swelling && !before.swelling) seen.explosions++;
+      if (now.halves > before.halves) seen.cuts++;
+      if (!now.swelling && !now.halves && !now.pieces) seen.calm++;
+      before = now;
     }
     return seen;
   });
-  expect(swelling).toBeGreaterThan(2);
-  expect(swelling).toBeLessThan(7);
-  expect(pieces).toBeGreaterThan(5);
-  expect(between).toBe(0);
-  expect(again).toBe(true);
-  // Starting a round in the middle of the explosion stops it.
+  // About one show every 8 seconds, for two minutes.
+  expect(seen.explosions).toBeGreaterThan(1);
+  expect(seen.cuts).toBeGreaterThan(1);
+  expect(seen.explosions + seen.cuts).toBeGreaterThan(10);
+  expect(seen.explosions + seen.cuts).toBeLessThan(18);
+  expect(seen.calm).toBeGreaterThan(200);
+  expect(errors).toEqual([]);
+});
+
+test("the player can explode or cut the words of the title", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const [f] = driver.titleLetters();
+    driver.advance(0.2);
+    // Not there yet.
+    driver.tap(f.x, f.y);
+    const early = driver.status();
+    // All the letters have landed, and nothing has started by itself.
+    driver.advance(1.8);
+    driver.tap(f.x, f.y);
+    driver.slashLetter(7);
+    const both = driver.status();
+    // Both are gone.
+    driver.tap(f.x, f.y);
+    driver.slashLetter(7);
+    const twice = driver.status();
+    // Even the pieces that flew the highest have fallen.
+    driver.advance(6.5);
+    const back = driver.status();
+    driver.slashLetter(0);
+    return { early, both, twice, back, again: driver.status() };
+  });
+  expect(seen.early).toMatchObject({ swelling: false, halves: 0 });
+  expect(seen.both).toMatchObject({ swelling: true, halves: 2, phase: "home", score: 0 });
+  expect(seen.twice.halves).toBe(2);
+  expect(seen.back).toMatchObject({ swelling: false, halves: 0, pieces: 0 });
+  expect(seen.again).toMatchObject({ swelling: false, halves: 2 });
+  expect(errors).toEqual([]);
+});
+
+test("starting a round stops the explosion of the title", async () => {
   const other = await openGame(390, 844);
   const after = await other.page.evaluate(() => {
-    window.driver.advance(3);
+    window.driver.advance(2);
+    const { x, y } = window.driver.titleLetters()[8];
+    window.driver.tap(x, y);
     const before = window.driver.status().swelling;
     window.driver.pressPlay();
     window.driver.advance(0.3);
     return { before, ...window.driver.status() };
   });
   expect(after).toMatchObject({ before: true, swelling: false, pieces: 0, phase: "playing" });
-  expect([...errors, ...other.errors]).toEqual([]);
+  expect(other.errors).toEqual([]);
 });
 
 test("fruits explode quickly when they are touched", async () => {

@@ -6,28 +6,33 @@ import {
   SWELL_TIME,
   crackLines,
   finish,
+  freeSwelling,
   prepareMore,
   prepareSwelling,
   startSwelling,
 } from "./giant.ts";
+import { fruitNamed } from "./fruits.ts";
 import { playButtonPlace } from "./hud.ts";
+import { readShape } from "./silhouette.ts";
+import { burstFruit, crossTarget } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
-import { type Swelling, game } from "./state.ts";
+import { type Breakable, type Pointer, game } from "./state.ts";
 import {
   type Circle,
   type Context,
+  type Point,
   clamp,
   context2d,
-  freeCanvas,
   makeCanvas,
+  pick,
   rand,
 } from "./util.ts";
 import { g, isPortrait, isWide, view } from "./view.ts";
 
 /*
  * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
- * and a wave of jumps runs through them without end. From time to time, "BOOM" explodes like a giant fruit, then
- * comes back. On the results screen, the name is only a small signature.
+ * and a wave of jumps runs through them without end. From time to time, a word explodes or gets cut like a fruit,
+ * then comes back: this shows what to do in the game, and the player can do it too. On the results screen, the name is only a small signature.
  */
 
 const WORDS = ["FRUITS", "BOOM"];
@@ -40,6 +45,8 @@ const COLORS = [
   ["#b5e3fb", "#7dbfe8"],
   ["#d9c6f7", "#ad95e0"],
 ];
+/** Of each word, when it opens. */
+const JUICES = ["#ea8aa8", "#f2a04a"];
 const FIRST_POP = 0.25;
 /** Between two letters, in seconds. */
 const POP_GAP = 0.13;
@@ -48,13 +55,13 @@ const FLIGHT_TIME = 0.45;
 /** The wave of jumps takes this long from one letter to the next, and starts again right after the last one. */
 const JUMP_GAP = 0.15;
 const JUMP_TIME = 0.6;
-/** After the last letter has landed, "BOOM" waits a little, explodes, and comes back a moment later. */
-const EXPLOSION_DELAY = 0.45;
+/** After the last letter has landed, a word explodes or gets cut, then comes back a moment after its last piece. */
+const FIRST_SHOW_DELAY = 0.45;
 const COMEBACK_DELAY = 0.75;
-/** Then it does it again, after this pause. */
-const EXPLOSION_PAUSE = 5;
-/** The next explosion is prepared a little on each frame, from this long before. */
-const PREPARATION_TIME = 1.2;
+/** The two halves of a word are out of sight, or almost. */
+const FALL_TIME = 0.9;
+/** Then there is another show, after this pause. */
+const SHOW_PAUSE = 5;
 
 interface Letter {
   char: string;
@@ -64,7 +71,15 @@ interface Letter {
   radius: number;
   /** Its turn to appear, in reading order. */
   turn: number;
-  explodes: boolean;
+  /** Its word, and its place in it. */
+  word: number;
+  place: number;
+}
+
+/** The word of a letter, and its place in it. */
+function position(turn: number): Pick<Letter, "word" | "place"> {
+  const first = WORDS[0].length;
+  return turn < first ? { word: 0, place: turn } : { word: 1, place: turn - first };
 }
 
 interface Layout {
@@ -98,8 +113,7 @@ function makeLayout(lines: string[], radius: number): Layout {
       const turn = letters.length;
       const colors = COLORS[turn % COLORS.length];
       const angle = (x + widths[j] / 2) / arc;
-      if (char !== " ")
-        letters.push({ char, colors, angle, radius: arc, turn, explodes: turn >= WORDS[0].length });
+      if (char !== " ") letters.push({ char, colors, angle, radius: arc, turn, ...position(turn) });
       x += widths[j];
     });
   });
@@ -179,24 +193,41 @@ function drawLetter(letter: Letter, size: number, part: "border" | "face"): void
 
 const LETTERS = WORDS.join("").length;
 const ALL_LANDED = FIRST_POP + (LETTERS - 1) * POP_GAP + FLIGHT_TIME;
-const FIRST_EXPLOSION = ALL_LANDED + EXPLOSION_DELAY;
-const EXPLODING = WORDS[1].length;
-/** From an explosion to the first letter that comes back, then to the next explosion. */
-const comeback = () => SWELL_TIME + COMEBACK_DELAY;
-const cycle = () => comeback() + (EXPLODING - 1) * POP_GAP + FLIGHT_TIME + EXPLOSION_PAUSE;
 
-/** The time of the last explosion, which is before the start if there was none yet, and of the next one. */
-function explosionTimes(time: number): { last: number; next: number } {
-  const count = Math.max(-1, Math.floor((time - FIRST_EXPLOSION) / cycle()));
-  const last = FIRST_EXPLOSION + count * cycle();
-  return { last, next: last + cycle() };
+/** When the first letter of each word leaves the play button, for the last time so far. */
+const returns = [FIRST_POP, FIRST_POP + WORDS[0].length * POP_GAP];
+
+const popTime = ({ word, place }: Letter): number => returns[word] + place * POP_GAP;
+
+/** When all the letters of a word are back. */
+const landingTime = (word: number): number =>
+  returns[word] + (WORDS[word].length - 1) * POP_GAP + FLIGHT_TIME;
+
+const isThere = (word: number): boolean =>
+  game.phase === "home" && game.phaseTime >= landingTime(word);
+
+/** What the title does next by itself. */
+interface Show {
+  time: number;
+  word: number;
+  explodes: boolean;
 }
 
-/** When a letter leaves the play button, for the last time so far. */
-function popTime({ turn, explodes }: Letter, time: number): number {
-  if (explodes && time >= FIRST_EXPLOSION)
-    return explosionTimes(time).last + comeback() + (turn - WORDS[0].length) * POP_GAP;
-  return FIRST_POP + turn * POP_GAP;
+/** Any of the two words, exploding or cut, but not the same show twice in a row. */
+function nextShow(time: number, last?: Show): Show {
+  const shows = WORDS.flatMap((_, word) =>
+    [true, false].map((explodes) => ({ time, word, explodes })),
+  );
+  return pick(shows.filter((s) => s.word !== last?.word || s.explodes !== last.explodes));
+}
+
+let show: Show | null = null;
+
+/** A word is gone. It comes back after this time, and the title then stays still for a while. */
+function leave(word: number, absence: number): void {
+  returns[word] = game.phaseTime + absence;
+  const time = landingTime(word) + SHOW_PAUSE;
+  show = nextShow(Math.max(time, show?.time ?? 0), show ?? undefined);
 }
 
 /** How far a letter is in its jump, from 0 to 1. It is 0 on the ground. */
@@ -204,12 +235,10 @@ function jumpProgress(letter: Letter, time: number): number {
   const first = ALL_LANDED + letter.turn * JUMP_GAP;
   const since = (time - first) % (LETTERS * JUMP_GAP);
   if (time < first || since >= JUMP_TIME) return 0;
-  if (letter.explodes) {
-    // Only jumps that fit between its return and the next explosion.
-    const start = time - since;
-    if (start < popTime(letter, time) + FLIGHT_TIME) return 0;
-    if (start + JUMP_TIME > explosionTimes(time).next) return 0;
-  }
+  // Only jumps that fit between its return and the next show.
+  const start = time - since;
+  if (start < popTime(letter) + FLIGHT_TIME) return 0;
+  if (show?.word === letter.word && start + JUMP_TIME > show.time) return 0;
   return since / JUMP_TIME;
 }
 
@@ -230,12 +259,22 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
   }
 }
 
-/**
- * "BOOM" cracks from the inside, then explodes like a giant fruit.
- */
-function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void, Swelling> {
+/** A word painted as one picture, that can be cut or explode like a fruit. */
+interface PaintedWord {
+  kind: Breakable;
+  shape: Point[];
+  x: number;
+  y: number;
+  /** Its next explosion, always ready so that a tap does not wait. */
+  explosion: Preparation;
+}
+
+/** They are painted for this size of the screen. */
+let painted: { screen: string; words: PaintedWord[] } | null = null;
+
+function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedWord {
   const { size } = place;
-  const letters = place.letters.filter((letter) => letter.explodes);
+  const letters = place.letters.filter((letter) => letter.word === word);
   const spots = letters.map((letter) => letterPlace(letter, place));
   const xs = spots.map((spot) => spot.x);
   const ys = spots.map((spot) => spot.y);
@@ -259,33 +298,94 @@ function prepareExplosion(place: ReturnType<typeof titlePlace>): Generator<void,
     whole: image,
     inside: image,
     outline: "#ffffff",
-    juice: "#f2a04a",
+    juice: JUICES[word],
     radius: side / 3,
   };
-  return prepareSwelling(kind, { x, y }, crackLines([-78, -4, 72], 4, 125), CRACK_STAGES, () => {
-    freeCanvas(image);
-    game.sunJoy = 2;
-    throwStars(x, y, 26, 0, Math.PI);
-    for (const [i, spot] of spots.entries())
-      addDrops(spot.x, spot.y, letters[i].colors[0], 9, 0.6 * view.S);
-  });
+  return { kind, shape: readShape(image), x, y, explosion: prepareExplosion(kind, x, y, word) };
 }
 
-/** The next explosion, for the size of the title it was started with. */
-let preparation: (Preparation & { size: number }) | null = null;
+/** A word cracks from the inside, then explodes like a giant fruit. */
+function prepareExplosion(kind: Breakable, x: number, y: number, word: number): Preparation {
+  const lines = crackLines([-78, -4, 72], 4, 125);
+  const work = prepareSwelling(kind, { x, y }, lines, CRACK_STAGES, () => {
+    game.sunJoy = 2;
+    throwStars(x, y, 26, 0, Math.PI);
+    const place = titlePlace();
+    for (const letter of place.letters.filter((l) => l.word === word)) {
+      const spot = letterPlace(letter, place);
+      addDrops(spot.x, spot.y, letter.colors[0], 9, 0.6 * view.S);
+    }
+  });
+  return { work, ready: null };
+}
 
-function updateExplosion(time: number, dt: number): void {
-  const now = explosionTimes(time);
-  const explodes = explosionTimes(time - dt).next < now.next;
-  if (!explodes && now.next - time > PREPARATION_TIME) return;
+function paintedWords(): PaintedWord[] {
+  const screen = `${view.W} ${view.H} ${view.D}`;
+  if (painted?.screen !== screen) {
+    forgetTitle();
+    const place = titlePlace();
+    painted = { screen, words: WORDS.map((_, word) => paintWord(word, place)) };
+  }
+  return painted.words;
+}
+
+/** Frees the explosions, which are large, when they are no longer needed. */
+export function forgetTitle(): void {
+  for (const { explosion } of painted?.words ?? [])
+    if (explosion.ready) freeSwelling(explosion.ready);
+  painted = null;
+}
+
+function explodeWord(word: number): void {
+  if (!isThere(word)) return;
+  const target = paintedWords()[word];
+  startSwelling(finish(target.explosion));
+  target.explosion = prepareExplosion(target.kind, target.x, target.y, word);
+  leave(word, SWELL_TIME + COMEBACK_DELAY);
+}
+
+function cutWord(word: number, angle: number, px: number, py: number): void {
+  if (!isThere(word)) return;
+  const { kind, shape, x, y } = paintedWords()[word];
+  burstFruit({ kind, shape, x, y, vx: 0, angle: 0 }, fruitNamed("apple"), angle, px, py);
+  game.sunJoy = Math.max(game.sunJoy, 0.6);
+  leave(word, FALL_TIME + COMEBACK_DELAY);
+}
+
+/** What a tap here does to the title. */
+export function explodeWordAt(x: number, y: number): (() => void) | null {
+  if (game.phase !== "home") return null;
   const place = titlePlace();
-  if (preparation?.size !== place.size) preparation = null;
-  preparation ??= { size: place.size, work: prepareExplosion(place), ready: null };
+  const touched = place.letters.find((letter) => {
+    const spot = letterPlace(letter, place);
+    return isThere(letter.word) && Math.hypot(spot.x - x, spot.y - y) < place.size * 0.65;
+  });
+  return touched ? () => explodeWord(touched.word) : null;
+}
+
+/** Moves a finger from a to b on the first screen: crossing one letter cuts the whole word. */
+export function sliceTitle(pointer: Pointer, ax: number, ay: number, bx: number, by: number): void {
+  const place = titlePlace();
+  for (const letter of place.letters) {
+    if (!isThere(letter.word)) continue;
+    const circle = { ...letterPlace(letter, place), r: place.size / 2 };
+    const angle = crossTarget(pointer, letter, circle, [ax, ay, bx, by]);
+    if (angle !== null) cutWord(letter.word, angle, bx, by);
+  }
+}
+
+function updateShow(): void {
+  show ??= nextShow(ALL_LANDED + FIRST_SHOW_DELAY);
+  const next = paintedWords().find(({ explosion }) => !explosion.ready);
+  if (next) prepareMore(next.explosion);
+  if (game.phaseTime < show.time) return;
+  const { word, explodes } = show;
   if (explodes) {
-    startSwelling(finish(preparation));
-    preparation = null;
+    explodeWord(word);
   } else {
-    prepareMore(preparation);
+    const { x, y } = paintedWords()[word];
+    // Rather upright, so that both halves can be seen.
+    cutWord(word, pick([-1, 1]) * rand(0.8, 1.3), x + rand(-0.4, 0.4) * titlePlace().size, y);
   }
 }
 
@@ -296,9 +396,9 @@ export function updateTitle(dt: number): void {
   const place = titlePlace();
   const now = game.phaseTime;
   const before = now - dt;
-  updateExplosion(now, dt);
+  updateShow();
   for (const letter of place.letters) {
-    const landing = popTime(letter, now) + FLIGHT_TIME;
+    const landing = popTime(letter) + FLIGHT_TIME;
     const lands = now >= landing && before < landing;
     const jumps =
       letter.turn % 4 === 1 && jumpProgress(letter, now) > 0 && !jumpProgress(letter, before);
@@ -318,7 +418,7 @@ export function drawTitle(): void {
   const time = game.phaseTime;
   for (const part of ["border", "face"] as const) {
     for (const letter of place.letters) {
-      const age = time - (home ? popTime(letter, time) : 0.5);
+      const age = time - (home ? popTime(letter) : 0.5);
       if (age <= 0) continue;
       g.save();
       const { x, y } = letterPlace(letter, place);
@@ -334,8 +434,8 @@ export function drawTitle(): void {
         const scale = 0.3 + 0.7 * share;
         g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
         // It turns on its way up, then rocks.
-        // Still when the explosion starts.
-        const calm = letter.explodes ? clamp((explosionTimes(time).next - time) / 0.3, 0, 1) : 1;
+        // Still when the show starts.
+        const calm = show?.word === letter.word ? clamp((show.time - time) / 0.3, 0, 1) : 1;
         const rock = Math.sin(age * 2.4) * 0.05 * calm * (letter.turn % 2 ? 1 : -1);
         const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
         g.rotate(letter.angle + spin + rock);

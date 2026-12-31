@@ -15,6 +15,7 @@ import { setPlaying } from "./platform.ts";
 import { closePanel } from "./settings-panel.ts";
 import { heart, star } from "./sprites.ts";
 import { type QueuedFruit, type Wave, cutShare, game } from "./state.ts";
+import { forgetTitle } from "./title.ts";
 import { TAU, clamp, pick, rand, shuffled } from "./util.ts";
 import { isPortrait, view } from "./view.ts";
 
@@ -58,7 +59,8 @@ export function makePlan(level = difficulty.level): Wave[] {
 /** Gravity: each round starts gently, then speeds up until two thirds of the fruits are out. */
 export function fallSpeed(): number {
   const { H, S } = view;
-  const u = clamp(game.launched / (game.total * 0.66), 0, 1);
+  // There is no round yet on the first screen.
+  const u = game.total ? clamp(game.launched / (game.total * 0.66), 0, 1) : 0;
   const slow = 0.33 + 0.014 * hardness();
   const fast = 0.46 + 0.055 * hardness();
   return (slow + (fast - slow) * u) * H * Math.pow(S / H, 0.25);
@@ -68,6 +70,7 @@ export function startRound(): void {
   setPlaying(true);
   closePanel();
   stopParty();
+  forgetTitle();
   prepareGiant();
   const plan = makePlan();
   Object.assign(game, {

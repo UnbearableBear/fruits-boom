@@ -165,9 +165,11 @@ const CRUNCHINESS: Partial<Record<FruitName, number>> = {
 
 export const sfx = {
   swish: () => {
+    if (!isAllowed()) return;
     play(["whoosh1", "whoosh2"], 0, rand(0.85, 1.1), 0.3);
   },
   cut: (fruit: Fruit) => {
+    if (!isAllowed()) return;
     const pitch = 1 / Math.max(0.9, fruit.scale);
     const crunch = CRUNCHINESS[fruit.name];
     play(CHOP, 0, pitch * rand(0.92, 1.08), 0.75);
