@@ -15,6 +15,8 @@ Run `npm run check` and `npm test` after each change. The toolchain is Vite+ (`v
 
 - `main` is protected: work on a branch and open a pull request. Only the maintainer merges.
 - Never commit `dist/`.
+- Each pull request is checked by `.github/workflows/ci.yml`. A merge into `main` puts the game online at https://fruits-boom.com (Cloudflare Workers, see `wrangler.jsonc`).
+- Every file in `dist/` must be downloadable, or offline mode fails to install: no `_headers` or `_redirects` in `public/`.
 
 ## Good to know
 
