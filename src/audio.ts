@@ -95,7 +95,7 @@ export function play(
   delay: number,
   rate: number,
   volume: number,
-  { sharp = false, from = 0 } = {},
+  sharp = false,
 ): Voice | null {
   const name = Array.isArray(names) ? pick(names) : names;
   const buffer = buffers.get(name);
@@ -106,14 +106,8 @@ export function play(
   source.playbackRate.value = rate;
   gain.gain.value = volume;
   source.connect(gain).connect(sharp ? output : softener);
-  source.start(context.currentTime + delay, from);
+  source.start(context.currentTime + delay);
   return { source, gain };
-}
-
-/** The bang of a firework, close and dry: without its first silence, and with its echo cut short. */
-function bang(delay: number, rate: number, volume: number): void {
-  const voice = play("boom", delay, rate, volume, { sharp: true, from: 0.045 });
-  if (context) voice?.gain.gain.setTargetAtTime(0, context.currentTime + delay + 0.1, 0.13);
 }
 
 /** Plays a sound after a delay, with a fade-in. */
@@ -161,6 +155,7 @@ export function keepMusicOn(): void {
 const CHOP = ["chop1", "chop2", "chop3"];
 const PULP = ["pulp1", "pulp2"];
 const CRUNCH = ["crunch1", "crunch2", "crunch3"];
+const CRACKLE = ["crackle1", "crackle2"];
 const CRUNCHINESS: Partial<Record<FruitName, number>> = {
   apple: 1.35,
   pear: 1.2,
@@ -236,16 +231,13 @@ export const sfx = {
       play(PULP, 0.3 + i * 0.12, rand(0.7, 1), 0.18);
     }
   },
-  titleSwells: () => {
-    if (isAllowed()) sfx.swell();
-  },
-  /** The word "BOOM": a crack and a deeper bang at the same instant, then debris. */
-  titleExplodes: () => {
+  /** The cracks of the word "BOOM" spread in five snaps. */
+  titleCracks: () => {
     if (!isAllowed()) return;
-    bang(0.013, 1, 1.7);
-    bang(0, 0.7, 1.5);
-    for (let i = 0; i < 5; i++)
-      play(CRUNCH, 0.09 + i * 0.055, rand(0.9, 1.1), 0.3, { sharp: true });
+    for (let i = 0; i < 5; i++) play(CRACKLE, i * 0.17, rand(0.75, 1.05), 0.5 + i * 0.1, true);
+  },
+  titleExplodes: () => {
+    if (isAllowed()) play("boom", 0, 1, 1.4, true);
   },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);

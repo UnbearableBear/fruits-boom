@@ -284,7 +284,7 @@ function updateExplosion(time: number, dt: number): void {
   if (explodes) {
     game.swelling = preparation.ready ?? finish(preparation.work);
     preparation = null;
-    sfx.titleSwells();
+    sfx.titleCracks();
   } else if (!preparation.ready) {
     const { done, value } = preparation.work.next();
     if (done) preparation.ready = value;
