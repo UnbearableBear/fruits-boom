@@ -86,8 +86,6 @@ export function launchGiant(): void {
     buttonTime: 0,
     leaving: false,
     vy: 0,
-    cutLayer: null,
-    cutLayerFresh: false,
   };
   clearStrokes();
   sfx.giantArrives();
@@ -100,7 +98,6 @@ export function resizeGiant(): void {
     giant.kind = enlarge(giant.source);
     giant.x = view.W / 2;
     giant.y = giantCenterY();
-    giant.cutLayerFresh = false;
   }
   if (swelling) {
     swelling.x = view.W / 2;
@@ -141,7 +138,6 @@ export function endStroke(pointer: Pointer): void {
   if (!giant || !pointer.stroke) return;
   if (pointer.stroke.inside >= MIN_STROKE) {
     giant.strokes.push(pointer.stroke);
-    giant.cutLayerFresh = false;
   }
   pointer.stroke = null;
 }
@@ -388,14 +384,8 @@ function makePieces(giant: GiantFruit, labels: Int16Array, regions: Region[]): P
 
 /* ---------- Swelling, then bursting ---------- */
 
-function drawCuts(
-  c: Context,
-  size: number,
-  lines: Point[][],
-  fruit: Fruit,
-  pens: [color: string, width: number][],
-) {
-  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+/** In fruit units. */
+function strokeLines(c: Context, lines: Point[][], pens: [color: string, width: number][]): void {
   c.lineCap = "round";
   c.lineJoin = "round";
   for (const [color, width] of pens) {
@@ -408,6 +398,17 @@ function drawCuts(
     }
     c.stroke();
   }
+}
+
+function drawCuts(
+  c: Context,
+  size: number,
+  lines: Point[][],
+  fruit: Fruit,
+  pens: [color: string, width: number][],
+) {
+  c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
+  strokeLines(c, lines, pens);
   // Keep only what is on the fruit.
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "destination-in";
@@ -596,16 +597,15 @@ export function drawGiant(): void {
   g.drawImage(giant.kind.whole, -size / 2, -size / 2, size, size);
   drawFace(giant, strokes.length ? "laugh" : "smile");
   if (strokes.length) {
-    giant.cutLayer ??= makeCanvas(600, 600);
-    if (active.length || !giant.cutLayerFresh) {
-      giant.cutLayerFresh = !active.length;
-      const c = context2d(giant.cutLayer);
-      c.globalCompositeOperation = "source-over";
-      c.clearRect(0, 0, 600, 600);
-      const lines = strokes.map((s) => s.points);
-      drawCuts(c, 600, lines, giant.kind, slitPens(giant.kind));
-    }
-    g.drawImage(giant.cutLayer, -size / 2, -size / 2, size, size);
+    // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
+    g.scale(size / 300, size / 300);
+    giant.kind.path(g);
+    g.clip();
+    strokeLines(
+      g,
+      strokes.map((s) => s.points),
+      slitPens(giant.kind),
+    );
   }
   g.restore();
 }

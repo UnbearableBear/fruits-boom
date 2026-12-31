@@ -4,7 +4,18 @@ import { goFullscreen } from "./platform.ts";
 import { COUNTDOWN_BEAT, COUNT_INTERVAL, FRUITS_PER_ROUND, startRound } from "./round.ts";
 import { sizedSprite } from "./sprites.ts";
 import { type Pointer, game } from "./state.ts";
-import { type Circle, INK, RAINBOW, clamp, easeOutBack, ellipse, fillEllipse } from "./util.ts";
+import {
+  type Circle,
+  INK,
+  RAINBOW,
+  clamp,
+  easeOutBack,
+  ellipse,
+  fillEllipse,
+  type Context,
+  context2d,
+  makeCanvas,
+} from "./util.ts";
 import { g, isPortrait, view } from "./view.ts";
 
 export function playButtonPlace(): Circle {
@@ -38,11 +49,37 @@ export const playButton = new Button({
   onPress: startRound,
 });
 
-function setNumberFont(size: number): void {
-  g.font = `${size}px Lilita, sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.lineJoin = "round";
+function setNumberFont(c: Context, size: number): void {
+  c.font = `${size}px Lilita, sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+}
+
+/** The outlines (with their width) and the fill (without) of a number, from back to front. */
+type NumberLayers = [color: string, outline?: number][];
+
+/**
+ * Draws a digit centered on (x, 0), from an image painted once. Large text that changes size on every frame is
+ * slow, and flashes as a dark square on some phones.
+ */
+function drawDigit(digit: string, x: number, size: number, layers: NumberLayers): void {
+  const box = size * 1.3;
+  const sprite = sizedSprite(`digit ${digit} ${size} ${layers.join()}`, () => {
+    const canvas = makeCanvas(box * view.D, box * view.D);
+    const c = context2d(canvas);
+    c.scale(view.D, view.D);
+    c.translate(box / 2, box / 2);
+    setNumberFont(c, size);
+    for (const [color, outline] of layers) {
+      c.strokeStyle = c.fillStyle = color;
+      c.lineWidth = size * (outline ?? 0);
+      if (outline) c.strokeText(digit, 0, 0);
+      else c.fillText(digit, 0, 0);
+    }
+    return canvas;
+  });
+  g.drawImage(sprite, x - box / 2, -box / 2, box, box);
 }
 
 export function drawCountdown(): void {
@@ -66,7 +103,6 @@ export function drawCountdown(): void {
   const scale = (easeOutBack(entrance) + exit * 0.7) * (1 + 0.03 * Math.sin(age * 9));
   const size = S * 0.66;
   const color = ["#8fd3a0", "#f9d36b", "#f28b8b"][digit - 1];
-  const text = String(digit);
   const halo = S * (0.3 + age * 0.55);
   g.save();
   g.translate(W / 2, H * 0.52);
@@ -75,15 +111,7 @@ export function drawCountdown(): void {
   g.globalAlpha = 1 - exit;
   g.rotate((1 - entrance) * -0.5 + wobble * 0.16);
   g.scale(scale * (1 + wobble * 0.14), scale * (1 - wobble * 0.14));
-  setNumberFont(size);
-  g.lineWidth = size * 0.2;
-  g.strokeStyle = "#fffaf0";
-  g.strokeText(text, 0, 0);
-  g.lineWidth = size * 0.1;
-  g.strokeStyle = INK;
-  g.strokeText(text, 0, 0);
-  g.fillStyle = color;
-  g.fillText(text, 0, 0);
+  drawDigit(String(digit), 0, size, [["#fffaf0", 0.2], [INK, 0.1], [color]]);
   g.restore();
 }
 
@@ -142,12 +170,15 @@ function drawFinalScore(): void {
   g.save();
   g.translate(W / 2, H * (portrait ? 0.2 : 0.17));
   g.scale(k, k);
-  setNumberFont(px);
-  g.lineWidth = px * 0.17;
-  g.strokeStyle = INK;
-  g.strokeText(text, 0, 0);
-  g.fillStyle = "#ffe6a0";
-  g.fillText(text, 0, 0);
+  setNumberFont(g, px);
+  const left = -g.measureText(text).width / 2;
+  // Every outline first, so that none covers the digit next to it.
+  for (const layers of [[[INK, 0.17]], [["#ffe6a0"]]] as NumberLayers[]) {
+    Array.from(text).forEach((digit, i) => {
+      const x = left + g.measureText(text.slice(0, i)).width + g.measureText(digit).width / 2;
+      drawDigit(digit, x, px, layers);
+    });
+  }
   g.restore();
 }
 

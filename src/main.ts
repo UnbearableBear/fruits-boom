@@ -32,7 +32,11 @@ startAudio();
 listenToPointers();
 listenToMouse();
 initPlatform();
-window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
+  resize();
+  // Resizing empties the canvas: fill it at once, or it could show black.
+  if (view.W) draw();
+});
 document.addEventListener("visibilitychange", () => {
   cancelPointers();
   pauseAudio(document.hidden);

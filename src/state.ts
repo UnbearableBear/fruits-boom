@@ -70,8 +70,6 @@ export interface GiantFruit {
   buttonTime: number;
   leaving: boolean;
   vy: number;
-  cutLayer: HTMLCanvasElement | null;
-  cutLayerFresh: boolean;
 }
 
 export interface Piece {
