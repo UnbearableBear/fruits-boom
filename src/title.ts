@@ -2,21 +2,20 @@ import { keepMusicOn, sfx } from "./audio.ts";
 import { addDrops, addSprite } from "./effects.ts";
 import {
   CRACK_STAGES,
-  type Preparation,
   SWELL_TIME,
   crackLines,
   finish,
   freeSwelling,
+  makeSwelling,
   prepareMore,
-  prepareSwelling,
   startSwelling,
-} from "./giant.ts";
+} from "./explosion.ts";
 import { fruitNamed } from "./fruits.ts";
 import { playButtonPlace } from "./hud.ts";
 import { readShape } from "./silhouette.ts";
-import { burstFruit, crossTarget } from "./slicing.ts";
+import { crossTarget, cutThrough } from "./slicing.ts";
 import { drawStill, heart, star } from "./sprites.ts";
-import { type Breakable, type Pointer, game } from "./state.ts";
+import { type Breakable, type Pointer, type Swelling, game } from "./state.ts";
 import {
   RAINBOW,
   type Circle,
@@ -57,11 +56,11 @@ const FLIGHT_TIME = 0.45;
 /** The wave of jumps takes this long from one letter to the next, and starts again right after the last one. */
 const JUMP_GAP = 0.15;
 const JUMP_TIME = 0.6;
-/** After the last letter has landed, a word explodes or gets cut, then comes back a moment after its last piece. */
+/** After the last letter has landed, a word explodes or gets cut, then comes back a moment after its explosion. */
 const FIRST_SHOW_DELAY = 0.45;
 const COMEBACK_DELAY = 0.75;
-/** The two halves of a word are out of sight, or almost. */
-const FALL_TIME = 0.9;
+/** A word that was cut explodes sooner than with cracks, but not as soon as a small fruit. */
+const CUT_TIME = 0.6;
 /** The slash that cuts a word by itself is slow, so that children can follow it. */
 const SLASH_TIME = 0.7;
 const SLASH_TRAIL_TIME = 0.45;
@@ -261,8 +260,8 @@ interface PaintedWord {
   shape: Point[];
   x: number;
   y: number;
-  /** Its next explosion, always ready so that a tap does not wait. */
-  explosion: Preparation;
+  /** Its next cracks, always ready so that a tap does not wait. */
+  cracks: Swelling;
 }
 
 /** They are painted for this size of the screen. */
@@ -297,22 +296,24 @@ function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedW
     juice: JUICES[word],
     radius: side / 3,
   };
-  return { kind, shape: readShape(image), x, y, explosion: prepareExplosion(kind, x, y, word) };
+  return { kind, shape: readShape(image), x, y, cracks: makeCracks(kind, { x, y }, word) };
 }
 
-/** A word cracks from the inside, then explodes like a giant fruit. */
-function prepareExplosion(kind: Breakable, x: number, y: number, word: number): Preparation {
+function makeCracks(kind: Breakable, place: { x: number; y: number }, word: number): Swelling {
   const lines = crackLines([-78, -4, 72], 4, 125);
-  const work = prepareSwelling(kind, { x, y }, lines, CRACK_STAGES, () => {
-    game.sunJoy = 2;
-    throwStars(x, y, 26, 0, Math.PI);
-    const place = titlePlace();
-    for (const letter of place.letters.filter((l) => l.word === word)) {
-      const spot = letterPlace(letter, place);
-      addDrops(spot.x, spot.y, letter.colors[0], 9, 0.6 * view.S);
-    }
-  });
-  return { work, ready: null };
+  const cracks = makeSwelling(kind, place, "cracks", lines, () => burstWord(word));
+  return Object.assign(cracks, { stageCount: CRACK_STAGES });
+}
+
+function burstWord(word: number): void {
+  const { x, y } = paintedWords()[word];
+  game.sunJoy = 2;
+  throwStars(x, y, 26, 0, Math.PI);
+  const place = titlePlace();
+  for (const letter of place.letters.filter((l) => l.word === word)) {
+    const spot = letterPlace(letter, place);
+    addDrops(spot.x, spot.y, letter.colors[0], 9, 0.6 * view.S);
+  }
 }
 
 function paintedWords(): PaintedWord[] {
@@ -327,8 +328,7 @@ function paintedWords(): PaintedWord[] {
 
 /** Frees the explosions, which are large, when they are no longer needed. */
 export function forgetTitle(): void {
-  for (const { explosion } of painted?.words ?? [])
-    if (explosion.ready) freeSwelling(explosion.ready);
+  for (const { cracks } of painted?.words ?? []) freeSwelling(cracks);
   painted = null;
   endSlash();
 }
@@ -336,17 +336,19 @@ export function forgetTitle(): void {
 function explodeWord(word: number): void {
   if (!isThere(word)) return;
   const target = paintedWords()[word];
-  startSwelling(finish(target.explosion));
-  target.explosion = prepareExplosion(target.kind, target.x, target.y, word);
+  startSwelling(finish(target.cracks));
+  target.cracks = makeCracks(target.kind, target, word);
   leave(word, SWELL_TIME + COMEBACK_DELAY);
 }
 
 function cutWord(word: number, angle: number, px: number, py: number): void {
   if (!isThere(word)) return;
   const { kind, shape, x, y } = paintedWords()[word];
-  burstFruit({ kind, shape, x, y, vx: 0, angle: 0 }, fruitNamed("apple"), angle, px, py);
-  game.sunJoy = Math.max(game.sunJoy, 0.6);
-  leave(word, FALL_TIME + COMEBACK_DELAY);
+  const line = cutThrough({ x, y, shape, angle: 0, radius: kind.radius }, angle, px, py);
+  const swelling = makeSwelling(kind, { x, y }, "cut", [line], () => burstWord(word));
+  sfx.cut(fruitNamed("apple"));
+  startSwelling(Object.assign(swelling, { duration: CUT_TIME }));
+  leave(word, CUT_TIME + COMEBACK_DELAY);
 }
 
 /** What a tap here does to the title. */
@@ -427,8 +429,8 @@ function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slas
 
 function updateShow(): void {
   show ??= nextShow(ALL_LANDED + FIRST_SHOW_DELAY);
-  const next = paintedWords().find(({ explosion }) => !explosion.ready);
-  if (next) prepareMore(next.explosion);
+  const next = paintedWords().find(({ cracks }) => cracks.work);
+  if (next) prepareMore(next.cracks);
   if (slash) updateSlash(slash);
   else if (game.phaseTime < show.time) return;
   else if (show.explodes) explodeWord(show.word);

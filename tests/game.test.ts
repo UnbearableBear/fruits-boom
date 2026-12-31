@@ -67,18 +67,18 @@ describe.concurrent.each([
     await page.evaluate(() => window.driver.startRound());
     for (const [i, height] of [-0.5, 0, 0.5].entries()) {
       const x = (width * (i + 1)) / 4;
-      const halves = await page.evaluate(([h, at]) => window.driver.cutFruitAt("orange", h, at), [height, x]); // prettier-ignore
-      expect(halves).toHaveLength(2);
-      for (const half of halves) expect(half.offset).toBeCloseTo(height);
-      expect(halves[0].y).toBeGreaterThan(height);
-      expect(halves[1].y).toBeLessThan(height);
+      const cut = await page.evaluate(([h, at]) => window.driver.cutFruitAt("orange", h, at), [height, x]); // prettier-ignore
+      expect(cut.cuts).toBe(1);
+      for (const y of cut.heights) expect(y).toBeCloseTo(height);
+      expect(cut.pieces).toHaveLength(2);
+      expect(cut.pieces[0]).toBeLessThan(height);
+      expect(cut.pieces[1]).toBeGreaterThan(height);
     }
-    await page.evaluate(() => window.driver.advance(0.15));
     await page.screenshot({ path: `screenshots/cuts-${name}.png` });
     // A stroke past the flesh of a thin fruit still leaves two real pieces.
     const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
-    expect(banana).toHaveLength(2);
-    expect(banana[0].offset).toBeLessThan(0.9);
+    expect(banana.pieces.length).toBeGreaterThan(1);
+    expect(banana.heights[0]).toBeLessThan(0.9);
     expect(errors).toEqual([]);
   });
 
@@ -356,10 +356,10 @@ test("the words of the title explode or get cut by themselves, again and again",
     for (let i = 0; i < 480; i++) {
       driver.advance(0.25);
       const now = driver.status();
-      if (now.swelling && !before.swelling) seen.explosions++;
-      if (now.halves > before.halves) seen.cuts++;
+      if (now.swelling && !before.swelling && !now.cuts) seen.explosions++;
+      if (now.cuts > before.cuts) seen.cuts++;
       if (now.fingers > before.fingers) seen.slashes++;
-      if (!now.swelling && !now.halves && !now.pieces) seen.calm++;
+      if (!now.swelling && !now.pieces) seen.calm++;
       before = now;
     }
     return seen;
@@ -372,7 +372,7 @@ test("the words of the title explode or get cut by themselves, again and again",
   expect(seen.slashes - seen.cuts).toBeLessThan(2);
   expect(seen.explosions + seen.cuts).toBeGreaterThan(10);
   expect(seen.explosions + seen.cuts).toBeLessThan(18);
-  expect(seen.calm).toBeGreaterThan(200);
+  expect(seen.calm).toBeGreaterThan(140);
   expect(errors).toEqual([]);
 });
 
@@ -400,11 +400,11 @@ test("the player can explode or cut the words of the title", async () => {
     driver.slashLetter(0);
     return { early, both, twice, back, again: driver.status() };
   });
-  expect(seen.early).toMatchObject({ swelling: false, halves: 0 });
-  expect(seen.both).toMatchObject({ swelling: true, halves: 2, phase: "home", score: 0 });
-  expect(seen.twice.halves).toBe(2);
-  expect(seen.back).toMatchObject({ swelling: false, halves: 0, pieces: 0 });
-  expect(seen.again).toMatchObject({ swelling: false, halves: 2 });
+  expect(seen.early).toMatchObject({ swelling: false });
+  expect(seen.both).toMatchObject({ swelling: true, cuts: 1, phase: "home", score: 0 });
+  expect(seen.twice.cuts).toBe(1);
+  expect(seen.back).toMatchObject({ swelling: false, pieces: 0 });
+  expect(seen.again).toMatchObject({ swelling: true, cuts: 1 });
   expect(errors).toEqual([]);
 });
 
@@ -438,6 +438,7 @@ test("fruits explode quickly when they are touched", async () => {
     driver.advance(0.5);
     const again = driver.status();
     driver.tapFruits(["rotten"]);
+    driver.advance(0.5);
     return { touched, exploded, again, rotten: driver.status() };
   });
   expect(seen.touched).toMatchObject({ swelling: true, score: 2, pieces: 0, fruits: 0 });

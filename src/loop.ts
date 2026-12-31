@@ -3,19 +3,12 @@ import { drawCocktail, updateCocktail } from "./cocktail.ts";
 import { drawFireworks, drawParticles, updateFireworks, updateParticles } from "./effects.ts";
 import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
 import { buildFruitSprites } from "./fruits.ts";
-import {
-  explosionButton,
-  drawGiant,
-  drawPieces,
-  drawSwelling,
-  resizeGiant,
-  updatePieces,
-  updateSwellings,
-} from "./giant.ts";
+import { drawPieces, drawSwelling, updatePieces, updateSwellings } from "./explosion.ts";
+import { drawGiant, explosionButton, resizeGiant } from "./giant.ts";
 import { drawCountdown, playButton, drawTrail } from "./hud.ts";
 import { cancelPointers } from "./input.ts";
 import { forgetPops, preparePops } from "./pop.ts";
-import { fallSpeed, updateCountdown, updateSpawner } from "./round.ts";
+import { updateCountdown, updateSpawner } from "./round.ts";
 import {
   buildScenery,
   drawGround,
@@ -27,8 +20,8 @@ import {
 import { drawSettings, updatePanel } from "./settings-panel.ts";
 import { forgetSizedSprites, mudSprites } from "./sprites.ts";
 import { drawTitle, updateTitle } from "./title.ts";
-import { type FlyingFruit, type FruitHalf, game } from "./state.ts";
-import { clamp, context2d, freeCanvas, makeCanvas } from "./util.ts";
+import { type FlyingFruit, game } from "./state.ts";
+import { clamp } from "./util.ts";
 import { fitToWindow, g, view } from "./view.ts";
 
 /** How long the night party lasts on the results screen. */
@@ -64,18 +57,6 @@ function updateFruits(dt: number): void {
     }
   }
   game.fruits = game.fruits.filter((f) => !f.dead);
-  const gravity = fallSpeed() * 1.7;
-  for (const half of game.halves) {
-    half.vy += gravity * dt;
-    half.x += half.vx * dt;
-    half.y += half.vy * dt;
-    half.angle += half.spin * dt;
-  }
-  game.halves = game.halves.filter((h) => {
-    const visible = h.y < H + h.kind.radius * 2;
-    if (!visible && h.image) freeCanvas(h.image);
-    return visible;
-  });
 }
 
 function updateStains(dt: number): void {
@@ -110,34 +91,6 @@ export function step(dt: number): void {
   updateFireworks(dt);
 }
 
-/** Its side of the cut fruit, painted once: a tilted mask on every frame is slow. */
-function paintHalf({ kind, cutAngle, cutOffset, side }: FruitHalf): HTMLCanvasElement {
-  const { width } = kind.inside;
-  const unit = width / 3;
-  const image = makeCanvas(width, width);
-  const c = context2d(image);
-  c.translate(width / 2, width / 2);
-  c.rotate(cutAngle);
-  c.beginPath();
-  c.rect(-width, cutOffset * unit - (side > 0 ? 0 : width), width * 2, width);
-  c.clip();
-  c.rotate(-cutAngle);
-  c.drawImage(kind.inside, -width / 2, -width / 2);
-  return image;
-}
-
-function drawHalf(half: FruitHalf): void {
-  const { radius } = half.kind;
-  const size = radius * 3;
-  g.save();
-  g.translate(half.x, half.y);
-  g.rotate(half.angle);
-  g.translate(-half.cx * radius, -half.cy * radius);
-  half.image ??= paintHalf(half);
-  g.drawImage(half.image, -size / 2, -size / 2, size, size);
-  g.restore();
-}
-
 function drawFruit(fruit: FlyingFruit): void {
   const { kind } = fruit;
   const size = kind.radius * 3;
@@ -149,7 +102,7 @@ function drawFruit(fruit: FlyingFruit): void {
   g.scale(squash, 2 - squash);
   g.drawImage(kind.whole, -size / 2, -size / 2, size, size);
   if (kind.rotten) {
-    drawSickFace(fruit);
+    drawSickFace(kind);
   } else {
     const nearTop = fruit.vy < 0 && fruit.vy > -0.25 * view.H;
     drawFace({ ...fruit, kind }, nearTop ? "wow" : "smile");
@@ -184,7 +137,6 @@ export function draw(): void {
   // Fireworks stay behind the landscape.
   drawFireworks();
   drawGround();
-  game.halves.forEach(drawHalf);
   // Rotten fruits go in front.
   game.fruits.sort((a, b) => Number(a.kind.rotten) - Number(b.kind.rotten));
   game.fruits.forEach(drawFruit);
@@ -214,7 +166,7 @@ export function resize(): void {
   forgetPops();
   forgetSizedSprites();
   buildScenery();
-  for (const moving of [...game.fruits, ...game.halves]) {
+  for (const moving of game.fruits) {
     moving.vx *= kx;
     moving.vy *= ky;
   }
@@ -224,8 +176,8 @@ export function resize(): void {
     queued.height *= ky;
     queued.vx *= kx;
   }
-  const { fruits, halves, particles, mud, fireworks, pieces } = game;
-  for (const thing of [...fruits, ...halves, ...particles, ...mud, ...fireworks, ...pieces]) {
+  const { fruits, particles, mud, fireworks, pieces } = game;
+  for (const thing of [...fruits, ...particles, ...mud, ...fireworks, ...pieces]) {
     thing.x *= kx;
     thing.y *= ky;
   }

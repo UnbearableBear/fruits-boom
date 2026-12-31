@@ -40,30 +40,18 @@ export function measureFruits(): void {
   FRUITS.forEach(shapeOf);
 }
 
-const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / (values.length || 1);
-const center = (points: Point[]): Point => [
-  average(points.map(([x]) => x)),
-  average(points.map(([, y]) => y)),
-];
-
-export interface Cut {
-  /** Distance from the fruit center to the cut, along its normal. */
-  offset: number;
-  /** Center of the piece on each side of the cut. */
-  centers: Record<1 | -1, Point>;
-}
-
-/** Cuts a shape along a line. A cut that would barely touch it is moved just enough to leave two pieces. */
-export function cutShape(points: Point[], angle: number, wanted: number): Cut {
-  const height = ([x, y]: Point) => y * Math.cos(angle) - x * Math.sin(angle);
-  const heights = points.map(height).sort((a, b) => a - b);
+/**
+ * A straight cut through a shape, in hundredths of its radius. A cut that would barely touch it is moved just enough to
+ * leave two pieces.
+ */
+export function cutLine(shape: Point[], angle: number, wanted: number): Point[] {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const heights = shape.map(([x, y]) => y * cos - x * sin).sort((a, b) => a - b);
   const at = (share: number) => heights[Math.floor(share * (heights.length - 1))] ?? 0;
-  const offset = clamp(wanted, at(SMALLEST_PIECE), at(1 - SMALLEST_PIECE));
-  return {
-    offset,
-    centers: {
-      1: center(points.filter((p) => height(p) > offset)),
-      [-1]: center(points.filter((p) => height(p) <= offset)),
-    },
-  };
+  const offset = clamp(wanted, at(SMALLEST_PIECE), at(1 - SMALLEST_PIECE)) * 100;
+  const line: Point[] = [];
+  for (let along = -215; along <= 215; along += 10)
+    line.push([along * cos - offset * sin, along * sin + offset * cos]);
+  return line;
 }

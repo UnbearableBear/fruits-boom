@@ -55,7 +55,7 @@ export const driver = {
     pieces: game.pieces.length,
     giant: game.giant !== null,
     swelling: game.swellings.length > 0,
-    halves: game.halves.length,
+    cuts: game.swellings.filter((swelling) => swelling.cause === "cut").length,
     fingers: game.pointers.size,
     score: game.score,
     moon: game.moon,
@@ -129,13 +129,15 @@ export const driver = {
     const r = kind.radius;
     const y = view.H / 2;
     game.fruits = [stillFruit(kind, x, y)];
-    const before = game.halves.length;
     stroke(x - r * 1.5, y + height * r, x + r * 1.5, y + height * r);
-    game.fruits = [];
+    const swelling = game.swellings[game.swellings.length - 1];
+    const before = game.pieces.length;
+    const { angle, lines } = swelling;
+    const heights = lines[0].map(([a, b]) => (a * Math.sin(angle) + b * Math.cos(angle)) / 100);
+    for (let i = 0; i < 60 && game.swellings.includes(swelling); i++) step(1 / 60);
     draw();
-    return game.halves
-      .slice(before)
-      .map((half) => ({ offset: half.cutOffset, y: (half.y - y) / r }));
+    const pieces = game.pieces.slice(before).map((piece) => (piece.y - swelling.y) / r);
+    return { cuts: lines.length, heights, pieces: pieces.sort((a, b) => a - b) };
   },
   startRound() {
     startRound();
@@ -155,7 +157,7 @@ export const driver = {
     let burstStep = 0;
     while (game.phase === "playing" && steps++ < 12000) {
       step(1 / 60);
-      if (game.pieces.length) burstStep ||= steps;
+      if (game.swellings.some((swelling) => swelling.giant)) burstStep = steps + 1;
       const { giant } = game;
       if (giant && giant.time > 1 && !giant.leaving) {
         const r = giant.kind.radius;

@@ -1,63 +1,39 @@
 import { sfx } from "./audio.ts";
+import { explodeFruit } from "./pop.ts";
 import { hardness } from "./difficulty.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import type { Fruit } from "./fruits.ts";
 import { star } from "./sprites.ts";
-import { type Breakable, type FlyingFruit, type Pointer, game } from "./state.ts";
-import { cutShape, shapeOf } from "./silhouette.ts";
+import { type FlyingFruit, type Pointer, game } from "./state.ts";
+import { cutLine, shapeOf } from "./silhouette.ts";
 import { type Circle, type Point, chordLength, clamp, rand, segmentDistance } from "./util.ts";
 import { view } from "./view.ts";
 
 /** A fruit, or a word of the title. */
-interface Sliceable extends Pick<FlyingFruit, "x" | "y" | "vx" | "angle"> {
-  kind: Pick<Breakable, "inside" | "radius">;
+interface Sliceable extends Pick<FlyingFruit, "x" | "y" | "angle"> {
   shape: Point[];
+  radius: number;
 }
 
-/** Splits it along the line through (px, py). Returns the middle of the cut. */
-function splitFruit(fruit: Sliceable, angle: number, px: number, py: number): Point {
-  const { kind, x, y } = fruit;
-  const speed = 0.2 * view.S;
-  const nx = -Math.sin(angle);
-  const ny = Math.cos(angle);
-  const wanted = ((px - x) * nx + (py - y) * ny) / kind.radius;
-  const cutAngle = angle - fruit.angle;
-  const { offset, centers } = cutShape(fruit.shape, cutAngle, wanted);
-  const cos = Math.cos(fruit.angle) * kind.radius;
-  const sin = Math.sin(fruit.angle) * kind.radius;
-  for (const side of [1, -1] as const) {
-    const [cx, cy] = centers[side];
-    game.halves.push({
-      kind,
-      x: x + cx * cos - cy * sin,
-      y: y + cx * sin + cy * cos,
-      cx,
-      cy,
-      vx: fruit.vx * 0.6 + nx * speed * side,
-      vy: -0.1 * view.S + ny * speed * side * 0.6,
-      angle: fruit.angle,
-      cutAngle,
-      cutOffset: offset,
-      side,
-      spin: side * rand(0.5, 1.1),
-    });
-  }
-  return [x + nx * offset * kind.radius, y + ny * offset * kind.radius];
+/** The cut made by a finger that went through (px, py) at this angle. */
+export function cutThrough(target: Sliceable, angle: number, px: number, py: number): Point[] {
+  const { x, y, radius, shape } = target;
+  const offset = ((py - y) * Math.cos(angle) - (px - x) * Math.sin(angle)) / radius;
+  return cutLine(shape, angle - target.angle, offset);
 }
+
+export const ROTTEN_JUICE = "#6b5a1e";
 
 /** Rotten fruit: mud splashes on the screen, then drips away or gets wiped with the finger. */
-export function cutRotten(fruit: FlyingFruit, angle: number, px: number, py: number): void {
+export function splashMud(x: number, y: number): void {
   const { W, H, S, R } = view;
-  fruit.dead = true;
-  game.streak = 0;
-  const [x, y] = splitFruit({ ...fruit, shape: shapeOf(fruit.kind) }, angle, px, py);
-  addDrops(x, y, "#6b5a1e", 22, 0.7 * S);
+  addDrops(x, y, ROTTEN_JUICE, 22, 0.7 * S);
   sfx.yuck();
   game.sunJoy = 0;
   game.disgust = 2;
   game.mud.push({
-    x: fruit.x,
-    y: fruit.y,
+    x,
+    y,
     size: R * 5.2,
     life: 6,
     sprite: 0,
@@ -65,7 +41,7 @@ export function cutRotten(fruit: FlyingFruit, angle: number, px: number, py: num
   });
   for (let i = 0; i < (hardness() > 4 ? 4 : 3); i++) {
     game.mud.push({
-      x: clamp(fruit.x + rand(-0.42, 0.42) * W, W * 0.08, W * 0.92),
+      x: clamp(x + rand(-0.42, 0.42) * W, W * 0.08, W * 0.92),
       y: rand(0.2, 0.78) * H,
       size: R * rand(2.6, 4),
       life: rand(4.5, 6),
@@ -92,22 +68,8 @@ export function spillJuice({ juice }: Pick<Fruit, "juice">, x: number, y: number
   }
 }
 
-/** The cut itself: two pieces, juice, stars and sound. */
-export function burstFruit(
-  fruit: Sliceable & { kind: Pick<Fruit, "juice"> },
-  sound: Fruit,
-  angle: number,
-  px: number,
-  py: number,
-): void {
-  const [x, y] = splitFruit(fruit, angle, px, py);
-  spillJuice(fruit.kind, x, y);
-  sfx.cut(sound);
-}
-
 /** A good fruit was cut or touched. */
-export function scoreFruit(fruit: FlyingFruit): void {
-  fruit.dead = true;
+export function scoreFruit(): void {
   game.score++;
   game.streak++;
   game.sunJoy = Math.max(game.sunJoy, 0.6);
@@ -160,13 +122,11 @@ export function slice(pointer: Pointer, ax: number, ay: number, bx: number, by: 
     if (fruit.dead || y > view.H + r * 0.5) continue;
     const angle = crossTarget(pointer, fruit, { x, y, r }, [ax, ay, bx, by]);
     if (angle === null) continue;
-    if (kind.rotten) {
-      cutRotten(fruit, angle, bx, by);
-    } else {
-      scoreFruit(fruit);
-      burstFruit({ ...fruit, kind, shape: shapeOf(kind) }, kind, angle, bx, by);
-      celebrateCombo(++pointer.cuts);
-    }
+    explodeFruit(
+      fruit,
+      cutThrough({ x, y, angle: fruit.angle, radius: r, shape: shapeOf(kind) }, angle, bx, by),
+    );
+    if (!kind.rotten) celebrateCombo(++pointer.cuts);
   }
 }
 

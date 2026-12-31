@@ -58,8 +58,7 @@ export function makePlan(level = difficulty.level): Wave[] {
 /** Gravity: each round starts gently, then speeds up until two thirds of the fruits are out. */
 export function fallSpeed(): number {
   const { H, S } = view;
-  // There is no round yet on the first screen.
-  const u = game.total ? clamp(game.launched / (game.total * 0.66), 0, 1) : 0;
+  const u = clamp(game.launched / (game.total * 0.66), 0, 1);
   const slow = 0.33 + 0.014 * hardness();
   const fast = 0.46 + 0.055 * hardness();
   return (slow + (fast - slow) * u) * H * Math.pow(S / H, 0.25);
@@ -85,7 +84,6 @@ export function startRound(): void {
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
     countdownDigit: 4,
     goFlash: 0,
-    halves: [],
     giant: null,
     swellings: [],
     pieces: [],

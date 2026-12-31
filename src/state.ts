@@ -1,4 +1,3 @@
-import type { FaceOwner } from "./faces.ts";
 import type { AnyFruit, Fruit } from "./fruits.ts";
 import type { Point } from "./util.ts";
 
@@ -17,25 +16,6 @@ export interface FlyingFruit {
   blinkOffset: number;
   blinkEvery: number;
   dead: boolean;
-}
-
-export interface FruitHalf {
-  kind: Pick<Breakable, "inside" | "radius">;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  /** Center of this piece within the fruit, in fruit radii: it turns around it. */
-  cx: number;
-  cy: number;
-  /** The cut, within the fruit. Its distance from the center is in fruit radii. */
-  cutAngle: number;
-  cutOffset: number;
-  side: number;
-  spin: number;
-  /** Painted when first drawn. */
-  image?: HTMLCanvasElement;
 }
 
 /** A finger stroke on the giant fruit, in fruit units. `inside` is its length within the fruit. */
@@ -104,10 +84,14 @@ export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "
 export interface Swelling {
   kind: Breakable;
   giant: GiantFruit | null;
+  /** Cracks from the inside, or cuts made by a finger. */
+  cause: "cracks" | "cut";
   /** Only fruits have a face. */
-  face: FaceOwner | null;
-  /** From the first crack to the explosion, in seconds. */
+  drawFace: ((progress: number) => void) | null;
+  /** Until the explosion, in seconds. */
   duration: number;
+  /** A flying fruit makes less noise. */
+  small: boolean;
   /** Its images are used by other explosions. */
   shared: boolean;
   time: number;
@@ -124,7 +108,10 @@ export interface Swelling {
   lines: Point[][];
   pieces: Piece[];
   /** The cuts and their light. With several stages, they spread from the start of each line. */
-  stages: Record<"slit" | "halo" | "core", HTMLCanvasElement>[];
+  stages: Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>[];
+  stageCount: number;
+  /** Makes the stages, then the pieces. Null once it is over. */
+  work: Generator<void, void> | null;
   onBurst: (swelling: Swelling) => void;
 }
 
@@ -210,7 +197,6 @@ export const game = {
 
   // Things on screen
   fruits: [] as FlyingFruit[],
-  halves: [] as FruitHalf[],
   giant: null as GiantFruit | null,
   swellings: [] as Swelling[],
   pieces: [] as Piece[],
