@@ -1,7 +1,8 @@
-import { easeOutBack } from "../../design/motion.ts";
+import { duration, easeOutBack, progress } from "../../design/motion.ts";
 import { GLASS_JUICE, GLASS_SURFACE, glassColors, parasolColors } from "../../design/pictures.ts";
+import { glassSize } from "../../design/sizes.ts";
 import { drawDisc, drawStill, sizedSprite } from "../../engine/sprites.ts";
-import { g, isPortrait, view } from "../../engine/view.ts";
+import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
 import { TAU, clamp } from "../../lib/math.ts";
@@ -51,8 +52,7 @@ export function updateCocktail(dt: number): void {
 
 function glassPlace(): { x: number; bottom: number; h: number } {
   const { W, H } = view;
-  if (isPortrait()) return { x: W / 2, bottom: H * 0.54, h: Math.min(H * 0.33, W * 0.85) };
-  return { x: W / 2, bottom: H * 0.565, h: H * 0.41 };
+  return { x: W / 2, bottom: H * (isPortrait() ? 0.54 : 0.565), h: fitScreen(glassSize) };
 }
 
 /** The outline of the glass, or of the juice, between two heights. */
@@ -173,6 +173,7 @@ const STICK = {
   length: 0.92,
   lean: -0.36,
 };
+const PARASOL_LINE = 0.007;
 const STICK_WIDTH = 0.018;
 
 /** The canopy of a paper parasol, from the middle of its lower edge. */
@@ -183,7 +184,7 @@ function paintCanopy(c: Context): void {
   c.lineJoin = "round";
   const edges = [-1, -0.68, -0.24, 0.24, 0.68, 1].map((x) => x * a);
   c.strokeStyle = parasolColors.outline;
-  c.lineWidth = 0.007;
+  c.lineWidth = PARASOL_LINE;
   for (let i = 0; i < edges.length - 1; i++) {
     const [left, right] = [edges[i], edges[i + 1]];
     c.beginPath();
@@ -209,10 +210,10 @@ function drawParasol(level: number, h: number): void {
   if (age <= 0) return;
   const { x, y, length, lean } = STICK;
   // It comes from above.
-  const foot = y - 0.5 * (1 - easeOutBack(clamp(age / 0.45, 0, 1)));
+  const foot = y - 0.5 * (1 - easeOutBack(progress(age, duration.slow)));
   const surface = surfaceY(level);
   const sunk = clamp((foot - surface) / Math.cos(lean), 0, length);
-  const opacity = clamp(age / 0.12, 0, 1);
+  const opacity = progress(age, duration.instant);
   const w = STICK_WIDTH * h;
   g.save();
   g.translate(x * h, foot * h);
@@ -247,7 +248,7 @@ export function drawCocktail(): void {
       },
       h * (TOP + GLASS_LINE),
     );
-  const entrance = easeOutBack(clamp(game.phaseTime / 0.3, 0, 1));
+  const entrance = easeOutBack(progress(game.phaseTime, duration.normal));
   g.save();
   g.translate(x, bottom);
   g.scale(entrance, entrance);

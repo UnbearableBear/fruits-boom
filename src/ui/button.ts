@@ -1,3 +1,5 @@
+import { duration } from "../design/motion.ts";
+import { stroke } from "../design/sizes.ts";
 import { type ButtonColors, color } from "../design/tokens.ts";
 import { play } from "../engine/audio.ts";
 import { drawStill } from "../engine/sprites.ts";
@@ -8,9 +10,6 @@ import { type Circle, inCircle } from "../lib/geometry.ts";
 import { TAU } from "../lib/math.ts";
 
 /* Thick buttons, for children. They sink into a white base while pressed, and work once released. */
-
-/** Shortest time a button stays down, so that a quick tap shows too. */
-const PRESS_TIME = 0.12;
 
 interface ButtonOptions {
   /** Where the button is, or null while it cannot be pressed: it is not drawn either. */
@@ -91,7 +90,8 @@ export class Button {
     this.sink += ((hold?.inside ? 1 : 0) - this.sink) * Math.min(1, dt * 35);
     if (!hold) return;
     hold.time += dt;
-    if (!hold.released || hold.time < PRESS_TIME) return;
+    // It stays down for a moment, so that a quick tap shows too.
+    if (!hold.released || hold.time < duration.instant) return;
     this.hold = null;
     this.sink = 0;
     play("tap", 0, 1.2, 0.6);
@@ -134,7 +134,7 @@ export class Button {
     c.fill();
     // Light along the upper edge.
     c.lineCap = "round";
-    c.lineWidth = r * 0.05;
+    c.lineWidth = r * stroke.hairline;
     c.strokeStyle = alpha(color.onAccent, 0.65 - 0.4 * sink);
     c.beginPath();
     c.arc(0, top, face * 0.91, Math.PI * 1.15, Math.PI * 1.85);

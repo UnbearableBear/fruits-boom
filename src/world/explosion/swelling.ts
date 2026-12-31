@@ -1,4 +1,5 @@
-import { easeInOut } from "../../design/motion.ts";
+import { easeInOut, swellTime } from "../../design/motion.ts";
+import { confettiLife, confettiSize } from "../../design/sizes.ts";
 import { SPARKLES } from "../../design/tokens.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
@@ -15,9 +16,6 @@ import { makePieces, splitFruit } from "./pieces.ts";
  * The only way things break in this game: light shines out of their cuts while they swell, then they explode, exactly
  * along these cuts. They were made by a finger, or are cracks that spread from the inside when a finger touched it.
  */
-
-/** From the start to the explosion, in seconds. */
-export const SWELL_TIME = 1.15;
 
 function freeStages({ stages }: Swelling): void {
   for (const stage of stages) Object.values(stage).forEach(freeCanvas);
@@ -60,7 +58,7 @@ export function makeSwelling(
   const swelling: Swelling = {
     giant: false,
     drawFace: null,
-    duration: SWELL_TIME,
+    duration: swellTime.large,
     small: false,
     shared: false,
     time: 0,
@@ -175,8 +173,8 @@ function updateSwelling(swelling: Swelling, dt: number): void {
       addSprite(star(pick(SPARKLES)), swelling.x + px * unit, swelling.y + py * unit, {
         vx: rand(-0.16, 0.16) * S,
         vy: rand(-0.3, -0.05) * S,
-        life: rand(0.5, 0.9),
-        size: rand(0.2, 0.36) * R,
+        life: rand(...confettiLife.short),
+        size: rand(...confettiSize.small) * R,
         gravity: 0.12 * S,
         drag: 0.5,
         spin: rand(-4, 4),

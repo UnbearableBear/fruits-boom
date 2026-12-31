@@ -1,3 +1,4 @@
+import type { Fit, ScreenSize } from "../design/sizes.ts";
 import { context2d } from "../lib/canvas.ts";
 
 const element = document.querySelector<HTMLCanvasElement>("#game");
@@ -21,6 +22,15 @@ export function isPortrait(): boolean {
 /** Is there room for the name of the game on one line? */
 export function isWide(): boolean {
   return view.W > view.H * 1.7;
+}
+
+/** The largest size that fits in the screen. */
+export function fit([width, height]: Fit): number {
+  return Math.min(view.W * width, view.H * height);
+}
+
+export function fitScreen({ portrait, landscape }: ScreenSize): number {
+  return fit(isPortrait() ? portrait : landscape);
 }
 
 /** Computers get their full resolution, up to 4K. Phones and tablets are capped so that they stay smooth. */

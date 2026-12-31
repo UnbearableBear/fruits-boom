@@ -1,3 +1,4 @@
+import { pen } from "../design/sizes.ts";
 import { CONFETTI, color } from "../design/tokens.ts";
 import { type Sprite } from "../engine/sprites.ts";
 import { context2d, makeCanvas } from "../lib/canvas.ts";
@@ -30,7 +31,7 @@ function makeStar(color: string): Sprite {
   c.lineJoin = "round";
   c.fillStyle = color;
   c.fill();
-  c.lineWidth = 5;
+  c.lineWidth = pen.medium;
   c.strokeStyle = color;
   c.stroke();
   return sprite;
@@ -47,7 +48,7 @@ function makeHeart(shade: string): Sprite {
   c.closePath();
   c.fillStyle = shade;
   c.fill();
-  c.lineWidth = 3;
+  c.lineWidth = pen.fine;
   c.strokeStyle = alpha(color.onAccent, 0.9);
   c.stroke();
   return sprite;

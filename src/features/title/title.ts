@@ -1,14 +1,14 @@
-import { easeInOut } from "../../design/motion.ts";
+import { duration, easeInOut, jelly, progress, swellTime } from "../../design/motion.ts";
 import { titleColors } from "../../design/pictures.ts";
+import { confettiLife, confettiSize } from "../../design/sizes.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Circle, type Point, inCircle } from "../../lib/geometry.ts";
-import { TAU, clamp, pick, rand } from "../../lib/math.ts";
+import { TAU, pick, rand } from "../../lib/math.ts";
 import { type Segment, endCuts, followCut, isBeingCut, openCuts } from "../../world/cutting.ts";
 import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
 import {
-  SWELL_TIME,
   dropSwelling,
   finish,
   makeSwelling,
@@ -34,18 +34,16 @@ const FIRST_POP = 0.25;
 /** Between two letters, in seconds. */
 const POP_GAP = 0.13;
 /** From the play button to their place. */
-const FLIGHT_TIME = 0.45;
+const FLIGHT_TIME = duration.slow;
 /** The wave of jumps takes this long from one letter to the next, and starts again right after the last one. */
 const JUMP_GAP = 0.15;
 const JUMP_TIME = 0.6;
 /** After the last letter has landed, a word explodes or gets cut, then comes back a moment after its explosion. */
 const FIRST_SHOW_DELAY = 0.45;
 const COMEBACK_DELAY = 0.75;
-/** A word that was cut explodes sooner than with cracks, but not as soon as a small fruit. */
-const CUT_TIME = 0.6;
 /** The slash that cuts a word by itself is slow, so that children can follow it. */
-const SLASH_TIME = 0.7;
-const SLASH_TRAIL_TIME = 0.45;
+const SLASH_TIME = duration.grand;
+const SLASH_TRAIL_TIME = duration.slow;
 /** How far it waves, as a share of its length. */
 const SLASH_WAVE = 0.035;
 /** Then there is another show, after this pause. */
@@ -110,8 +108,8 @@ function throwStars(x: number, y: number, count: number, angle: number, spread: 
     addSprite(i % 2 ? heart() : star(), x, y, {
       vx: Math.sin(direction) * speed,
       vy: -Math.cos(direction) * speed,
-      life: rand(0.9, 1.5),
-      size: rand(0.3, 0.5) * R,
+      life: rand(...confettiLife.medium),
+      size: rand(...confettiSize.medium) * R,
       gravity: 0.45 * S,
       drag: 0.8,
       spin: rand(-4, 4),
@@ -201,7 +199,7 @@ function explodeWord(word: number): void {
   const target = paintedWords()[word];
   startSwelling(finish(target.cracks));
   target.cracks = makeCracks(target, word);
-  leave(word, SWELL_TIME + COMEBACK_DELAY);
+  leave(word, swellTime.large + COMEBACK_DELAY);
 }
 
 /** The path is seen from the center of the word. */
@@ -212,9 +210,9 @@ function cutWord(word: number, path: Point[]): void {
   const onBurst = () => burstWord(word);
   sfx.cut(fruitNamed("apple"));
   startSwelling(
-    makeSwelling({ kind, x, y, cause: "cut", lines: [path], duration: CUT_TIME, onBurst }),
+    makeSwelling({ kind, x, y, cause: "cut", lines: [path], duration: swellTime.medium, onBurst }),
   );
-  leave(word, CUT_TIME + COMEBACK_DELAY);
+  leave(word, swellTime.medium + COMEBACK_DELAY);
 }
 
 /** What a tap here does to the title. */
@@ -294,8 +292,8 @@ function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slas
     endSlash();
     return;
   }
-  const progress = clamp((game.phaseTime - start) / SLASH_TIME, 0, 1);
-  const share = easeInOut(progress);
+  const done = progress(game.phaseTime - start, SLASH_TIME);
+  const share = easeInOut(done);
   // A wave, as nobody slashes straight.
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
   const wave = Math.sin(share * TAU) * SLASH_WAVE;
@@ -305,7 +303,7 @@ function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slas
   pointer.trail.push({ x: pointer.x, y: pointer.y, time: game.time });
   // Only this word: on wide screens, the slash ends over the other one.
   sliceWord(pointer, word, [ax, ay, pointer.x, pointer.y]);
-  if (progress < 1) return;
+  if (done < 1) return;
   endCuts(pointer);
   endSlash();
 }
@@ -340,9 +338,6 @@ export function updateTitle(dt: number): void {
   }
 }
 
-/** Squashed by its landing, a letter wobbles like jelly. */
-const wobble = (t: number) => Math.exp(-6 * t) * Math.sin(17 * t);
-
 /** The letters fly out of the play button. */
 export function drawTitle(button: Circle): void {
   if (game.phase !== "home") return;
@@ -360,18 +355,18 @@ export function drawTitle(button: Circle): void {
       if (age <= 0) continue;
       g.save();
       const { x, y } = letterPlace(letter, place);
-      const flight = clamp(age / FLIGHT_TIME, 0, 1);
+      const flight = progress(age, FLIGHT_TIME);
       const share = 1 - (1 - flight) ** 2;
       const jump = jumpProgress(letter, time);
       const height = Math.sin(jump * Math.PI) * 0.22;
       // Stretched in the air, squashed just before and after.
       const stretch =
-        Math.sin(jump * Math.PI * 3) * -0.1 - wobble(Math.max(0, age - FLIGHT_TIME)) * 0.4;
+        Math.sin(jump * Math.PI * 3) * -0.1 - jelly(Math.max(0, age - FLIGHT_TIME)) * 0.4;
       const scale = 0.3 + 0.7 * share;
       g.translate(button.x + (x - button.x) * share, button.y + (y - button.y) * share);
       // It turns on its way up, then rocks.
       // Still when the show starts.
-      const calm = show?.word === letter.word ? clamp((show.time - time) / 0.3, 0, 1) : 1;
+      const calm = show?.word === letter.word ? progress(show.time - time, duration.normal) : 1;
       const rock = Math.sin(age * 2.4) * 0.05 * calm * (letter.turn % 2 ? 1 : -1);
       const spin = (1 - share) * (letter.angle < 0 ? 3 : -3);
       g.rotate(letter.angle + spin + rock);

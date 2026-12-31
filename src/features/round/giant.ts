@@ -1,10 +1,11 @@
-import { easeOutBack } from "../../design/motion.ts";
+import { duration, easeOutBack, progress } from "../../design/motion.ts";
 import { EXPLOSION_COLORS } from "../../design/pictures.ts";
+import { confettiLife, confettiSize, controlSize, giantSize, stroke } from "../../design/sizes.ts";
 import { color, explosionColors } from "../../design/tokens.ts";
-import { g, isPortrait, view } from "../../engine/view.ts";
+import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context } from "../../lib/canvas.ts";
 import { type Circle, smoothLine, toLocal } from "../../lib/geometry.ts";
-import { TAU, clamp, rand } from "../../lib/math.ts";
+import { TAU, rand } from "../../lib/math.ts";
 import { Button } from "../../ui/button.ts";
 import { fallSpeed } from "../../world/difficulty.ts";
 import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
@@ -46,7 +47,7 @@ const ORDER: FruitName[] = [
   "apple",
   "lemon",
 ];
-const ENTRANCE_TIME = 0.7;
+const ENTRANCE_TIME = duration.grand;
 /** A stroke must run this far inside the fruit to count (its radius is 100). */
 const MIN_STROKE = 25;
 /** It leaves by itself if nobody touches it. */
@@ -55,11 +56,7 @@ const PATIENCE = 13;
 let nextGiant = 0;
 
 function giantRadius(name: FruitName): number {
-  const { W, H } = view;
-  return (
-    (isPortrait() ? Math.min(W * 0.35, H * 0.22) : Math.min(H * 0.36, W * 0.25)) /
-    (name === "pineapple" ? 1.15 : 1)
-  );
+  return fitScreen(giantSize) / (name === "pineapple" ? 1.15 : 1);
 }
 
 function giantCenterY(): number {
@@ -162,10 +159,11 @@ export function endStroke(pointer: Pointer): void {
 
 export function explosionButtonPlace(giant: GiantFruit): Circle {
   const { W, H } = view;
-  if (isPortrait()) return { x: W / 2, y: H * 0.77, r: Math.min(W * 0.17, H * 0.085) };
+  const size = fitScreen(controlSize.large);
+  if (isPortrait()) return { x: W / 2, y: H * 0.77, r: size };
   const { radius } = giant.kind;
   const margin = W / 2 - radius;
-  return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(H * 0.18, margin * 0.33) };
+  return { x: W / 2 + radius + margin * 0.46, y: H * 0.54, r: Math.min(size, margin * 0.33) };
 }
 
 /** The cracks of a giant fruit that explodes without any cut, prepared a little on each frame. */
@@ -181,7 +179,7 @@ const explosionOf = (giant: GiantFruit) => ({
   x: giant.x,
   y: giant.y,
   giant: true,
-  drawFace: (progress: number) => drawFace(giant, progress > 0.55 ? "wow" : "laugh"),
+  drawFace: (swollen: number) => drawFace(giant, swollen > 0.55 ? "wow" : "laugh"),
   onBurst: burst,
 });
 
@@ -237,8 +235,8 @@ function burst({ x, y, kind, lines, pieces }: Swelling): void {
     addSprite(i % 2 ? star() : heart(), x, y, {
       vx: Math.cos(angle) * speed * 0.7,
       vy: Math.sin(angle) * speed * 0.7 - 0.15 * S,
-      life: rand(1.2, 2),
-      size: rand(0.35, 0.6) * R,
+      life: rand(...confettiLife.long),
+      size: rand(...confettiSize.large) * R,
       gravity: 0.35 * S,
       drag: 0.7,
       spin: rand(-6, 6),
@@ -261,7 +259,7 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
     }
     return;
   }
-  const entrance = clamp(giant.time / ENTRANCE_TIME, 0, 1);
+  const entrance = progress(giant.time, ENTRANCE_TIME);
   const start = H + radius * 1.6;
   giant.y = start + (giantCenterY() - start) * easeOutBack(entrance);
   if (entrance < 1) return;
@@ -324,8 +322,7 @@ const EXPLOSION: [color: string, size: number, points: number, inner: number, ro
   ];
 
 /** The explosion button fades in shortly after the giant fruit has arrived, in seconds. */
-const BUTTON_DELAY = 0.12;
-const BUTTON_FADE = 0.45;
+const BUTTON_DELAY = duration.instant;
 
 export const explosionButton = new Button({
   place: () => {
@@ -334,13 +331,13 @@ export const explosionButton = new Button({
       ? explosionButtonPlace(giant)
       : null;
   },
-  opacity: () => clamp(((game.giant?.buttonTime ?? 0) - BUTTON_DELAY) / BUTTON_FADE, 0, 1),
+  opacity: () => progress((game.giant?.buttonTime ?? 0) - BUTTON_DELAY, duration.slow),
   colors: explosionColors,
   symbol: (c, r, shadow) => {
     EXPLOSION.forEach(([shade, size, points, inner, rotation], i) => {
       starPath(c, r * size, points, inner, rotation);
       if (i === 0) {
-        c.lineWidth = r * 0.1;
+        c.lineWidth = r * stroke.thin;
         c.strokeStyle = shadow ?? color.onAccent;
         c.stroke();
       }

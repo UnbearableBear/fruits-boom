@@ -1,16 +1,17 @@
-import { isPortrait, view } from "../../engine/view.ts";
+import { controlSize, panelSize } from "../../design/sizes.ts";
+import { fitScreen, view } from "../../engine/view.ts";
 import { type Circle } from "../../lib/geometry.ts";
 
 export function settingsIcon(): Circle {
   const { W, H } = view;
-  const r = isPortrait() ? Math.min(W * 0.075, H * 0.042) : Math.min(H * 0.088, W * 0.042);
+  const r = fitScreen(controlSize.small);
   return { x: W - r * 1.45, y: H - r * 1.4, r };
 }
 
 /** `h` is the unit for sizes. The panel itself is a bit taller. */
 export function panelLayout() {
   const { W, H } = view;
-  const w = isPortrait() ? Math.min(W * 0.92, H * 0.75) : Math.min(W * 0.74, H * 1.55);
+  const w = fitScreen(panelSize);
   const h = Math.min(H * 0.7, w * 0.72);
   const height = h * 1.17;
   const top = H * 0.46 - height / 2;

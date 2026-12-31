@@ -53,6 +53,8 @@ export default defineConfig({
       "game/layers": "error",
       "game/colors": "error",
       "game/fonts": "error",
+      "game/sizes": "error",
+      "game/motion": "error",
     },
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
     jsPlugins: [

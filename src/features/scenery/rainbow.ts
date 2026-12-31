@@ -1,6 +1,7 @@
+import { rainbowSize } from "../../design/sizes.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { sizedSprite } from "../../engine/sprites.ts";
-import { g, isPortrait, view } from "../../engine/view.ts";
+import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
 import { game } from "../../world/state.ts";
 
@@ -8,7 +9,7 @@ import { game } from "../../world/state.ts";
 function paintRainbow(c: Context, grown: number): void {
   const { W, H } = view;
   const portrait = isPortrait();
-  const radius = portrait ? W * 0.74 : Math.min(W * 0.46, H * 0.98);
+  const radius = fitScreen(rainbowSize);
   const band = radius * 0.045;
   c.save();
   c.translate(W / 2, portrait ? H * 0.88 : H * 1.02);

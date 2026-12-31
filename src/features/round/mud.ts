@@ -1,4 +1,5 @@
 import { rottenColors } from "../../design/fruits.ts";
+import { progress } from "../../design/motion.ts";
 import { mudColors } from "../../design/pictures.ts";
 import { type Sprite } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
@@ -83,6 +84,9 @@ export function splashMud(x: number, y: number): void {
   }
 }
 
+/** Mud disappears slowly, at the end of its life, in seconds. */
+const FADE_TIME = 1.6;
+
 let lastWipe = 0;
 
 export function wipeMud(ax: number, ay: number, bx: number, by: number): void {
@@ -111,7 +115,7 @@ export function drawMud(): void {
     if (mud.time < 0) continue;
     const size = mud.size * Math.min(1, 0.3 + mud.time * 8);
     g.save();
-    g.globalAlpha = clamp(mud.life / 1.6, 0, 1) * 0.97;
+    g.globalAlpha = progress(mud.life, FADE_TIME) * 0.97;
     g.translate(mud.x, mud.y + mud.time * view.H * 0.012);
     g.drawImage(mudSprites[mud.sprite], -size / 2, -size / 2, size, size);
     g.restore();

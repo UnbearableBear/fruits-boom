@@ -1,8 +1,9 @@
-import { easeInOut } from "../../design/motion.ts";
+import { duration, easeInOut } from "../../design/motion.ts";
 import { skyColors } from "../../design/scenery.ts";
+import { confettiLife, confettiSize, pen, skySize } from "../../design/sizes.ts";
 import { SPARKLES } from "../../design/tokens.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
-import { g, isPortrait, view } from "../../engine/view.ts";
+import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, fillEllipse } from "../../lib/canvas.ts";
 import { type Circle, inCircle } from "../../lib/geometry.ts";
 import { TAU, clamp } from "../../lib/math.ts";
@@ -12,17 +13,14 @@ import { game } from "../../world/state.ts";
 import { star } from "../../world/stickers.ts";
 
 /** The only thing in the scenery that reacts to a tap: the sun or the moon swells, then casts stars. */
-const SWELL = 0.7;
+const SWELL = duration.grand;
 let castTime = 9;
 
 /** Where the sun and the moon stand when they are up. */
 function skySpot(): Circle {
   const { W, H } = view;
-  if (isPortrait()) {
-    const r = Math.min(W * 0.095, H * 0.065);
-    return { x: W - r * 2, y: r * 1.8 + H * 0.025, r };
-  }
-  const r = Math.min(H * 0.105, W * 0.075);
+  const r = fitScreen(skySize);
+  if (isPortrait()) return { x: W - r * 2, y: r * 1.8 + H * 0.025, r };
   return { x: W - r * 2.2, y: r * 1.75, r };
 }
 
@@ -44,7 +42,7 @@ function drawClosedEye(c: Context, x: number): void {
 function paintSkyFace(c: Context, joy: number, ink: string): void {
   c.strokeStyle = ink;
   c.fillStyle = ink;
-  c.lineWidth = 6;
+  c.lineWidth = pen.bold;
   c.lineCap = "round";
   for (const x of [-21, 21]) {
     if (joy > 0.3) drawClosedEye(c, x);
@@ -147,8 +145,8 @@ function castStars(): void {
     addSprite(star(SPARKLES[0]), x + Math.cos(a) * r, y + Math.sin(a) * r, {
       vx: Math.cos(a) * 0.5 * S,
       vy: Math.sin(a) * 0.5 * S,
-      life: 0.9,
-      size: 0.34 * R,
+      life: confettiLife.short[1],
+      size: confettiSize.small[1] * R,
       gravity: 0.3 * S,
       drag: 1.2,
       spin: 4,

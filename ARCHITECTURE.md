@@ -23,6 +23,14 @@ Colors have two levels, like the design tokens of the web:
 1. `design/palette.ts` has the **primitive** colors, in scales such as `green[300]`. Only `design/` uses them.
 2. The other files of `design/` give them a **meaning**: `color.ink`, `levelColors.easy`, `fruitColors.kiwi.seed`. This is what the rest of the code uses.
 
+Everything else that makes the look has a name too:
+
+- `design/sizes.ts`: the size of the controls on any screen, text, corners, lines and confetti. `fitScreen(controlSize.large)` gives a size that suits the screen.
+- `design/motion.ts`: five durations, from `instant` to `grand`, and the curves. `progress(age, duration.normal)` tells how far something is.
+- `design/type.ts`: the font.
+
+The rhythm of the game, such as the time between two fruits, is not a matter of look: it stays with the rules of the game. So do sizes that only make sense inside one picture, as constants with a name.
+
 To change the look of something, change what its name points to. Add a color to the palette only if none is close enough.
 
 - Two kinds of buttons, on purpose: the thick ones of `ui/button.ts` are for children and sink under the finger, and the flat ones of `ui/flat-button.ts` are for grown-ups.
@@ -37,6 +45,7 @@ To change the look of something, change what its name points to. Add a color to 
 | Layers, features that ignore each other, no runtime dependency           | `game/layers` in `lint/architecture.ts` |
 | No circular imports                                                      | `import/no-cycle`                       |
 | No color outside the palette, no font outside `design/type.ts`           | `game/colors`, `game/fonts`             |
+| No raw line width, screen size or duration                               | `game/sizes`, `game/motion`             |
 | No unused file, export or dependency                                     | [knip](https://knip.dev)                |
 | No unused or duplicate color, no unused sound, same sky color everywhere | `tests/design.test.ts`                  |
 

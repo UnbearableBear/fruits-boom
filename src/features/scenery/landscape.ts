@@ -145,6 +145,9 @@ function paintSky(colors: SceneryColors): HTMLCanvasElement {
   return layer;
 }
 
+/** Of the grass, for its size. */
+const BLADE_WIDTH = 0.4;
+
 function paintGround(colors: SceneryColors): HTMLCanvasElement {
   const { W, H, S } = view;
   const [layer, c] = screenCanvas(groundTop(), true);
@@ -210,7 +213,7 @@ function paintGround(colors: SceneryColors): HTMLCanvasElement {
       fillEllipse(c, colors.flowerCenter, x, y, k * 0.6, k * 0.6);
     } else {
       c.strokeStyle = colors.blade;
-      c.lineWidth = k * 0.4;
+      c.lineWidth = k * BLADE_WIDTH;
       c.lineCap = "round";
       c.beginPath();
       c.moveTo(x - k, y - k);

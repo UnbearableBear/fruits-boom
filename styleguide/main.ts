@@ -1,7 +1,9 @@
 import * as fruitTokens from "../src/design/fruits.ts";
+import { duration, easeOutBack, progress } from "../src/design/motion.ts";
 import * as palette from "../src/design/palette.ts";
 import * as pictures from "../src/design/pictures.ts";
 import { DAY, NIGHT, skyColors } from "../src/design/scenery.ts";
+import { confettiSize, pen, stroke, textOutline } from "../src/design/sizes.ts";
 import * as tokens from "../src/design/tokens.ts";
 import { FONT } from "../src/design/type.ts";
 import { canvas, fitToWindow, g, view } from "../src/engine/view.ts";
@@ -22,6 +24,7 @@ const { color, playColors, explosionColors, levelColors } = tokens;
 document.body.style.setProperty("--ink", color.ink);
 document.body.style.setProperty("--surface", color.surface);
 document.body.style.setProperty("--shadow", color.shadow);
+document.body.style.setProperty("--positive", color.positive);
 
 function add<K extends keyof HTMLElementTagNameMap>(parent: Element, tag: K, text = "") {
   const element = document.createElement(tag);
@@ -113,8 +116,8 @@ for (const [name, accent] of Object.entries(levelColors)) {
   );
   specimen(controls, `text, ${name}`, 80, 80, () =>
     outlinedText(g, "3", 0, 0, 56, accent, [
-      [color.surface, 0.2],
-      [color.ink, 0.1],
+      [color.surface, textOutline.outer],
+      [color.ink, textOutline.inner],
     ]),
   );
 }
@@ -146,6 +149,45 @@ tokens.CONFETTI.forEach((shade) =>
   specimen(stickers, "", 60, 60, () => g.drawImage(star(shade), -24, -24)),
 );
 specimen(stickers, "", 60, 60, () => g.drawImage(heart(), -24, -24));
+
+for (const [name, range] of Object.entries(confettiSize))
+  specimen(stickers, `${name}: from ${range.join(" to ")}`, 100, 60, () =>
+    range.forEach((size, i) => {
+      const side = size * view.R;
+      g.drawImage(star(), (i ? 22 : -22) - side / 2, -side / 2, side, side);
+    }),
+  );
+
+const lines = section("Lines: of controls and symbols, then of pictures");
+const line = (width: number) => {
+  g.strokeStyle = color.ink;
+  g.lineWidth = width;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(-34, 0);
+  g.lineTo(34, 0);
+  g.stroke();
+};
+for (const [name, share] of Object.entries(stroke))
+  specimen(lines, `stroke ${name}`, 110, 50, () => line(share * 50));
+for (const [name, width] of Object.entries(pen))
+  specimen(lines, `pen ${name}`, 110, 50, () => line(width));
+
+const motions = section("Durations, with the pop of everything that appears");
+const balls = Object.entries(duration).map(([name, time]) => {
+  const figure = add(motions, "figure");
+  const ball = add(figure, "div");
+  ball.className = "ball";
+  add(figure, "figcaption", `${name}: ${time} s`);
+  return { ball, time };
+});
+function animate(now: number): void {
+  requestAnimationFrame(animate);
+  const age = (now / 1000) % 1.5;
+  for (const { ball, time } of balls)
+    ball.style.transform = `scale(${easeOutBack(progress(age, time))})`;
+}
+requestAnimationFrame(animate);
 
 swatches("Tokens", tokens);
 swatches("Landscape", { day: DAY, night: NIGHT, sky: skyColors });

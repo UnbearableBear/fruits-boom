@@ -1,4 +1,5 @@
 import { fruitColors, fruitLight, rottenColors } from "../../design/fruits.ts";
+import { pen } from "../../design/sizes.ts";
 import { view } from "../../engine/view.ts";
 import { context2d, fillEllipse, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
@@ -52,7 +53,7 @@ function render(fruit: Fruit, radius: number, draw: Draw): HTMLCanvasElement {
   c.restore();
   fruit.path(c);
   c.strokeStyle = fruit.outline;
-  c.lineWidth = 5;
+  c.lineWidth = pen.medium;
   c.stroke();
   fruit.drawTop?.(c);
   return sprite;

@@ -1,3 +1,4 @@
+import { duration } from "../../design/motion.ts";
 import { isSoundOn, play, setSoundOn } from "../../engine/audio.ts";
 import { inCircle } from "../../lib/geometry.ts";
 import { clamp } from "../../lib/math.ts";
@@ -125,7 +126,7 @@ export function releasePanel(id: number): void {
 
 export function updatePanel(dt: number): void {
   openTime += dt;
-  levelBump = Math.max(0, levelBump - dt * 5);
-  checkBumps.auto = Math.max(0, checkBumps.auto - dt * 5);
-  checkBumps.sound = Math.max(0, checkBumps.sound - dt * 5);
+  levelBump = Math.max(0, levelBump - dt / duration.fast);
+  checkBumps.auto = Math.max(0, checkBumps.auto - dt / duration.fast);
+  checkBumps.sound = Math.max(0, checkBumps.sound - dt / duration.fast);
 }

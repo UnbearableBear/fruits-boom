@@ -105,7 +105,84 @@ const fonts = defineRule({
   },
 });
 
-export default definePlugin({
-  meta: { name: "game" },
-  rules: { layers, colors, fonts },
+/** The parts of the syntax tree that the next rules look at. */
+interface Node {
+  type: string;
+  value?: unknown;
+  name?: string;
+  operator?: string;
+  left?: Node;
+  right?: Node;
+}
+
+const isNumber = (node?: Node) => node?.type === "Literal" && typeof node.value === "number";
+
+/** A number alone, or something multiplied by one. */
+const isRawSize = (node?: Node): boolean =>
+  isNumber(node) ||
+  (node?.type === "BinaryExpression" &&
+    node.operator === "*" &&
+    (isRawSize(node.left) || isRawSize(node.right)));
+
+/** `W * 0.2` or `H * 0.1`. */
+const isShareOfScreen = (node: Node) =>
+  node.type === "BinaryExpression" &&
+  node.operator === "*" &&
+  isNumber(node.right) &&
+  ["W", "H"].includes(node.left?.name ?? "");
+
+const sizes = defineRule({
+  create(context) {
+    const from = here(context);
+    if (from === null || from.startsWith("design/")) return {};
+    return {
+      AssignmentExpression({ left, right }) {
+        if (left.type !== "MemberExpression" || left.property.type !== "Identifier") return;
+        if (left.property.name === "lineWidth" && isRawSize(right as Node))
+          context.report({
+            node: right,
+            message: "Use `stroke` or `pen` from src/design/sizes.ts, or a constant with a name.",
+          });
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || callee.property.type !== "Identifier") return;
+        const args = node.arguments as Node[];
+        if (callee.property.name === "min" && args.length > 1 && args.every(isShareOfScreen))
+          context.report({
+            node,
+            message: "Add this size to src/design/sizes.ts, and use fit() or fitScreen().",
+          });
+      },
+    };
+  },
 });
+
+const motion = defineRule({
+  create(context) {
+    const from = here(context);
+    if (from === null || from.startsWith("design/")) return {};
+    return {
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier") return;
+        const [value, second, third] = node.arguments as (Node | undefined)[];
+        const isRawProgress = node.callee.name === "progress" && isNumber(second);
+        const isRawClamp =
+          node.callee.name === "clamp" &&
+          second?.value === 0 &&
+          third?.value === 1 &&
+          value?.operator === "/" &&
+          isNumber(value.right);
+        if (isRawProgress || isRawClamp)
+          context.report({
+            node,
+            message: "Use progress() with a `duration` from src/design/motion.ts.",
+          });
+      },
+    };
+  },
+});
+
+export const rules = { layers, colors, fonts, sizes, motion };
+
+export default definePlugin({ meta: { name: "game" }, rules });

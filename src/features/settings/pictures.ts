@@ -1,4 +1,5 @@
 import { rabbitColors, turtleColors } from "../../design/pictures.ts";
+import { pen, stroke } from "../../design/sizes.ts";
 import { color } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g } from "../../engine/view.ts";
@@ -15,7 +16,7 @@ export function drawTurtle(x: number, y: number, size: number): void {
   fillEllipse(g, turtleColors.skin, 42, -2, 13, 12);
   fillEllipse(g, color.ink, 46, -5, 2.4, 3);
   g.strokeStyle = color.ink;
-  g.lineWidth = 2.5;
+  g.lineWidth = pen.fine;
   g.lineCap = "round";
   g.beginPath();
   g.arc(45, 1, 5, 0.3, 1.9);
@@ -53,14 +54,14 @@ export function paintWrench(c: Context, r: number, background: string): void {
   c.rotate(Math.PI / 4);
   c.lineCap = "round";
   c.strokeStyle = color.ink;
-  c.lineWidth = r * 0.28;
+  c.lineWidth = r * stroke.heavy;
   c.beginPath();
   c.moveTo(0, -r * 0.2);
   c.lineTo(0, r * 0.5);
   c.stroke();
   fillEllipse(c, color.ink, 0, -r * 0.36, r * 0.33, r * 0.33);
   c.strokeStyle = background;
-  c.lineWidth = r * 0.24;
+  c.lineWidth = r * stroke.heavy;
   c.beginPath();
   c.moveTo(0, -r * 0.8);
   c.lineTo(0, -r * 0.42);

@@ -1,4 +1,5 @@
-import { easeOutBack } from "../../design/motion.ts";
+import { duration, easeOutBack, jelly, progress } from "../../design/motion.ts";
+import { confettiLife, confettiSize, stroke, textOutline, textSize } from "../../design/sizes.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
@@ -30,8 +31,8 @@ export function updateCountdown(dt: number): void {
         {
           vx: Math.cos(a) * rand(0.4, 0.75) * S,
           vy: Math.sin(a) * rand(0.4, 0.75) * S,
-          life: rand(0.6, 0.9),
-          size: rand(0.3, 0.5) * R,
+          life: rand(...confettiLife.short),
+          size: rand(...confettiSize.medium) * R,
           gravity: 0.2 * S,
           drag: 1.6,
           spin: rand(-5, 5),
@@ -41,7 +42,7 @@ export function updateCountdown(dt: number): void {
   }
   if (game.countdown <= 0) {
     game.countdown = 0;
-    game.goFlash = 0.5;
+    game.goFlash = duration.slow;
     game.waitTime = 0.3;
     game.sunJoy = 1.5;
     sfx.go();
@@ -55,8 +56,8 @@ export function updateCountdown(dt: number): void {
 function drawDigit(digit: string, size: number, shade: string): void {
   drawStill(`digit ${digit}`, 0, 0, size * 0.65, 1, (c) => {
     outlinedText(c, digit, 0, 0, size, shade, [
-      [color.surface, 0.2],
-      [color.ink, 0.1],
+      [color.surface, textOutline.outer],
+      [color.ink, textOutline.inner],
     ]);
   });
 }
@@ -65,10 +66,10 @@ export function drawCountdown(): void {
   if (game.phase !== "playing") return;
   const { W, H, S } = view;
   if (game.goFlash > 0) {
-    const u = 1 - game.goFlash / 0.5;
+    const u = 1 - game.goFlash / duration.slow;
     g.globalAlpha = 1 - u;
     g.strokeStyle = color.surface;
-    g.lineWidth = S * 0.09 * (1 - u);
+    g.lineWidth = S * stroke.thin * (1 - u);
     ellipse(g, W / 2, H * 0.5, S * (0.25 + u * 0.8), S * (0.25 + u * 0.8));
     g.stroke();
     g.globalAlpha = 1;
@@ -76,11 +77,11 @@ export function drawCountdown(): void {
   const digit = game.countdownDigit;
   if (!game.countdown || digit > 3) return;
   const age = clamp(COUNTDOWN_BEAT * digit - game.countdown, 0, COUNTDOWN_BEAT);
-  const entrance = clamp(age / 0.32, 0, 1);
-  const exit = clamp((age - (COUNTDOWN_BEAT - 0.18)) / 0.18, 0, 1);
-  const wobble = Math.sin(age * 13) * Math.exp(-age * 4);
+  const entrance = progress(age, duration.normal);
+  const exit = progress(age - (COUNTDOWN_BEAT - duration.fast), duration.fast);
+  const wobble = jelly(age);
   const scale = (easeOutBack(entrance) + exit * 0.7) * (1 + 0.03 * Math.sin(age * 9));
-  const size = S * 0.66;
+  const size = S * textSize.countdown;
   const shade = [levelColors.easy, levelColors.medium, levelColors.hardest][digit - 1];
   const halo = S * (0.3 + age * 0.55);
   g.save();

@@ -1,11 +1,11 @@
-import { easeOutBack } from "../../design/motion.ts";
+import { duration, easeOutBack, progress } from "../../design/motion.ts";
+import { corner, textOutline, textSize } from "../../design/sizes.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { setFont } from "../../design/type.ts";
 import { isSoundOn } from "../../engine/audio.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { alpha } from "../../lib/color.ts";
-import { clamp } from "../../lib/math.ts";
 import { roundedBox } from "../../ui/box.ts";
 import { checkMark, drawCheckbox } from "../../ui/checkbox.ts";
 import { paintFlatButton } from "../../ui/flat-button.ts";
@@ -50,7 +50,7 @@ function drawBars(x: number, y: number, width: number, height: number): void {
 
 function drawIcon(): void {
   const { x, y, r } = settingsIcon();
-  const shown = game.phase === "home" ? 1 : clamp(game.phaseTime / 0.4, 0, 1);
+  const shown = game.phase === "home" ? 1 : progress(game.phaseTime, duration.slow);
   if (shown <= 0) return;
   g.save();
   g.translate(x, y);
@@ -71,7 +71,7 @@ export function drawSettings(): void {
   const { level } = difficulty;
   const accent = levelColor(level);
   const p = panelLayout();
-  const shown = clamp(openTime / 0.25, 0, 1);
+  const shown = progress(openTime, duration.normal);
   const pop = easeOutBack(shown);
   g.fillStyle = alpha(color.overlay, 0.42 * shown);
   g.fillRect(0, 0, view.W, view.H);
@@ -79,13 +79,13 @@ export function drawSettings(): void {
   g.translate(p.x, p.y);
   g.scale(pop, pop);
   g.translate(-p.x, -p.y);
-  const corner = p.h * 0.13;
-  roundedBox(g, color.shadow, p.x - p.w / 2, p.top + p.h * 0.03, p.w, p.height, corner);
-  roundedBox(g, color.surface, p.x - p.w / 2, p.top, p.w, p.height, corner);
+  const rounded = p.h * corner.panel;
+  roundedBox(g, color.shadow, p.x - p.w / 2, p.top + p.h * 0.03, p.w, p.height, rounded);
+  roundedBox(g, color.surface, p.x - p.w / 2, p.top, p.w, p.height, rounded);
 
   const headY = p.y - p.h * 0.335;
-  const size = p.h * 0.27 * (1 + 0.25 * levelBump);
-  outlinedText(g, String(level + 1), p.x, headY, size, accent, [[color.ink, 0.16]]);
+  const size = p.h * textSize.number * (1 + 0.25 * levelBump);
+  outlinedText(g, String(level + 1), p.x, headY, size, accent, [[color.ink, textOutline.inner]]);
   drawTurtle(p.sliderLeft + p.w * 0.05, headY, p.h * 0.115);
   drawRabbit(p.sliderRight - p.w * 0.04, p.y - p.h * 0.32, p.h * 0.115);
   drawBars(p.x, p.y + p.h * 0.055, ((p.sliderRight - p.sliderLeft) * 10) / 9, p.h * 0.23);
@@ -93,7 +93,7 @@ export function drawSettings(): void {
   drawSlider(g, { left, right, y: sliderY, share: level / MAX_LEVEL, r: p.h * 0.07, accent });
 
   // Both boxes are aligned on the longest label.
-  const text = p.h * 0.078;
+  const text = p.h * textSize.label;
   setFont(g, text, "left");
   const x = p.x - (g.measureText(AUTO_LABEL).width + p.h * 0.17) / 2 + p.h * 0.0575;
   const { auto, sound } = checkBumps;

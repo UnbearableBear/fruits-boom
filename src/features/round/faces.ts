@@ -1,5 +1,6 @@
 import { rottenColors } from "../../design/fruits.ts";
 import { faceColors } from "../../design/pictures.ts";
+import { pen, stroke } from "../../design/sizes.ts";
 import { color } from "../../design/tokens.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { g } from "../../engine/view.ts";
@@ -61,18 +62,18 @@ function paintFace(c: Context, kind: Fruit, expression: Expression, closed: bool
   for (const side of [-1, 1]) {
     if (closed) {
       c.strokeStyle = color.ink;
-      c.lineWidth = 6.5;
+      c.lineWidth = pen.bold;
       c.beginPath();
       c.arc(side * 17 * 1.1, -8, 12, Math.PI * 1.08, Math.PI * 1.92);
       c.stroke();
     } else {
       fillEllipse(c, faceColors.eye, side * 17, -15, 16.5, 21);
-      c.lineWidth = 3;
+      c.lineWidth = pen.fine;
       c.strokeStyle = kind.outline;
       c.stroke();
     }
     c.strokeStyle = color.ink;
-    c.lineWidth = 7.5;
+    c.lineWidth = pen.bold;
     c.beginPath();
     c.moveTo(side * 15, -45 - lift * 5);
     c.quadraticCurveTo(side * 23, -50 - lift * 5, side * 31, -44 - lift * 3);
@@ -111,7 +112,7 @@ export function drawStink({ kind, x, y }: FlyingFruit): void {
     );
   }
   g.lineCap = "round";
-  g.lineWidth = r * 0.09;
+  g.lineWidth = r * stroke.thin;
   g.strokeStyle = rottenColors.fumes;
   [-0.55, 0, 0.55].forEach((offset, i) => {
     g.beginPath();
@@ -159,7 +160,7 @@ function paintSickFace(c: Context): void {
   c.lineJoin = "round";
   for (const x of [-27, 27]) {
     fillEllipse(c, faceColors.sickEye, x, -10, 16, 18);
-    c.lineWidth = 4;
+    c.lineWidth = pen.medium;
     c.strokeStyle = color.ink;
     c.stroke();
     fillEllipse(c, color.ink, x, -3, 6, 7);
@@ -174,7 +175,7 @@ function paintSickFace(c: Context): void {
     c.lineTo(x + 16, -12);
     c.stroke();
   }
-  c.lineWidth = 6;
+  c.lineWidth = pen.bold;
   c.beginPath();
   c.moveTo(-24, 32);
   c.quadraticCurveTo(-14, 18, -5, 28);
@@ -182,6 +183,6 @@ function paintSickFace(c: Context): void {
   c.quadraticCurveTo(18, 19, 25, 31);
   c.stroke();
   fillEllipse(c, faceColors.drool, 12, 39, 8, 12);
-  c.lineWidth = 4;
+  c.lineWidth = pen.medium;
   c.stroke();
 }

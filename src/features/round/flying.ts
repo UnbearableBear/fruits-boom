@@ -1,3 +1,5 @@
+import { swellTime } from "../../design/motion.ts";
+import { confettiLife, confettiSize } from "../../design/sizes.ts";
 import { g, view } from "../../engine/view.ts";
 import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
@@ -27,8 +29,8 @@ function spillJuice({ juice }: Pick<Fruit, "juice">, x: number, y: number): void
     addSprite(star(), x, y, {
       vx: rand(-0.3, 0.3) * S,
       vy: rand(-0.5, 0) * S,
-      life: rand(0.5, 0.8),
-      size: rand(0.2, 0.34) * R,
+      life: rand(...confettiLife.short),
+      size: rand(...confettiSize.small) * R,
       gravity: 0.7 * S,
       drag: 0.5,
       spin: rand(-5, 5),
@@ -80,7 +82,6 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
 
 /* Flying fruits explode like the giant ones, only quicker: along the cut, or along cracks when they are touched. */
 
-const POP_TIME = 0.35;
 /** Fingers are large and fruits move: a touch this close counts, in fruit radii. */
 const REACH = 1.25;
 
@@ -138,7 +139,7 @@ function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
     vy,
     angle,
     small: true,
-    duration: POP_TIME,
+    duration: swellTime.small,
     drawFace: (progress: number) => {
       if (kind.rotten) drawSickFace(kind);
       else drawFace({ ...fruit, kind }, progress > 0.55 ? "wow" : "laugh");

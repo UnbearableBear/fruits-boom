@@ -111,19 +111,3 @@ export const brown = {
 };
 
 export const earth = { 300: "#b09868", 400: "#94794f" };
-
-/** Bright colors, only for the fireworks: they are thin lines on a light sky. */
-export const vivid = {
-  red: "#ef5777",
-  pink: "#ff7aa2",
-  magenta: "#f78fd0",
-  orange: "#ff8c42",
-  gold: "#ffc857",
-  amber: "#e9a820",
-  lime: "#c6e86b",
-  green: "#2fae6d",
-  sky: "#9be7ff",
-  blue: "#2f9be0",
-  indigo: "#6a6fe8",
-  purple: "#b257d6",
-};

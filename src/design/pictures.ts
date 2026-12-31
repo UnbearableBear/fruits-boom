@@ -5,12 +5,12 @@ import {
   cream,
   earth,
   green,
+  indigo,
   lime,
   orange,
   pink,
   red,
   violet,
-  vivid,
   white,
   yellow,
 } from "./palette.ts";
@@ -79,25 +79,24 @@ export const lightColors = { edge: yellow[200], core: cream[50] };
 /** The symbol of the explosion button, from the outside to the center. */
 export const EXPLOSION_COLORS = [red[500], orange[400], yellow[400], cream[50]];
 
-/** Two for each firework: at the start of the trails, and at their heads. */
+/** Two for each firework: for the trails, then for their heads. No blue: it would not show on the sky. */
 export const FIREWORKS = [
-  [vivid.red, vivid.gold],
-  [vivid.orange, yellow[300]],
-  [vivid.amber, vivid.pink],
-  [vivid.green, vivid.lime],
-  [vivid.blue, vivid.sky],
-  [vivid.indigo, vivid.magenta],
-  [vivid.purple, vivid.gold],
+  [red[400], yellow[200]],
+  [orange[300], yellow[200]],
+  [pink[300], pink[200]],
+  [green[400], green[100]],
+  [indigo[300], pink[200]],
+  [violet[400], yellow[200]],
 ];
 
 export const fireworkColors = {
-  willow: [vivid.amber, yellow[200]],
+  willow: [orange[200], yellow[200]],
   /** At night, fireworks are lighter: their colors are mixed with this one. */
   night: white,
   headNight: cream[50],
-  rocket: vivid.amber,
+  rocket: orange[300],
   rocketNight: yellow[200],
-  ember: vivid.gold,
+  ember: yellow[400],
   emberNight: yellow[100],
   flash: alpha(yellow[100], 0.7),
   flashEnd: alpha(yellow[100], 0),

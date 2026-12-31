@@ -1,7 +1,8 @@
 import { LETTER_COLORS, titleColors } from "../../design/pictures.ts";
+import { textOutline, titleSize } from "../../design/sizes.ts";
 import { setFont } from "../../design/type.ts";
 import { drawStill } from "../../engine/sprites.ts";
-import { isWide, view } from "../../engine/view.ts";
+import { fit, isWide, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
 import { type Circle } from "../../lib/geometry.ts";
 
@@ -76,10 +77,10 @@ function layout(lines: string[], radius: number): Layout {
 export function titlePlace(): Layout & { x: number; y: number; size: number } {
   const { W, H } = view;
   if (isWide()) {
-    const size = Math.min(H * 0.19, W * 0.095);
+    const size = fit(titleSize.wide);
     return { ...layout([WORDS.join(" ")], 5.6), x: W / 2, y: H * 0.165, size };
   }
-  const size = Math.min(W * 0.25, H * 0.142);
+  const size = fit(titleSize.narrow);
   return { ...layout(WORDS, 3.4), x: W / 2, y: H * 0.245, size };
 }
 
@@ -111,12 +112,12 @@ export function paintLetter(
   c.lineJoin = "round";
   if (part === "border") {
     c.strokeStyle = titleColors.border;
-    c.lineWidth = size * 0.27;
+    c.lineWidth = size * textOutline.outer;
     c.strokeText(char, 0, 0);
     return;
   }
   c.strokeStyle = outline;
-  c.lineWidth = size * 0.1;
+  c.lineWidth = size * textOutline.inner;
   c.strokeText(char, 0, 0);
   c.fillStyle = color;
   c.fillText(char, 0, 0);

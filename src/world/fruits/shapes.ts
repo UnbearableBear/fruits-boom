@@ -1,4 +1,5 @@
 import { fruitColors, fruitLight, plantColors } from "../../design/fruits.ts";
+import { pen } from "../../design/sizes.ts";
 import { type Context, ellipse, fillEllipse } from "../../lib/canvas.ts";
 import { type Point } from "../../lib/geometry.ts";
 import { TAU } from "../../lib/math.ts";
@@ -50,11 +51,11 @@ function drawSegments(
     c.fillStyle = color;
     c.fill();
     c.lineJoin = "round";
-    c.lineWidth = 6;
+    c.lineWidth = pen.bold;
     c.strokeStyle = color;
     c.stroke();
     c.strokeStyle = fruitLight.segmentShine;
-    c.lineWidth = 4;
+    c.lineWidth = pen.medium;
     c.lineCap = "round";
     c.beginPath();
     c.moveTo(0, -radius * 0.45);
@@ -89,7 +90,7 @@ function drawLeaf(
   c.quadraticCurveTo(length * 0.5, length * 0.42, 0, 0);
   c.fillStyle = color;
   c.fill();
-  c.lineWidth = 4.5;
+  c.lineWidth = pen.medium;
   c.lineJoin = "round";
   c.strokeStyle = plantColors.leafOutline;
   c.stroke();
@@ -99,13 +100,13 @@ function drawLeaf(
 function drawStem(c: Context, x: number, y: number, height: number, bend: number): void {
   c.lineCap = "round";
   c.strokeStyle = plantColors.stemOutline;
-  c.lineWidth = 15;
+  c.lineWidth = pen.thick;
   c.beginPath();
   c.moveTo(x, y);
   c.quadraticCurveTo(x, y - height * 0.6, x + bend, y - height);
   c.stroke();
   c.strokeStyle = plantColors.stem;
-  c.lineWidth = 7;
+  c.lineWidth = pen.bold;
   c.stroke();
 }
 
@@ -198,7 +199,7 @@ export const SHAPES: FruitShape[] = [
     path: circle(100),
     drawSkin(c) {
       c.strokeStyle = fruitColors.watermelon.stripe;
-      c.lineWidth = 15;
+      c.lineWidth = pen.thick;
       c.lineCap = "round";
       for (const x of [-78, -40, 0, 40, 78]) {
         c.beginPath();
@@ -244,7 +245,7 @@ export const SHAPES: FruitShape[] = [
     drawFlesh(c) {
       fillScaled(c, applePath, fruitColors.apple.flesh, 0.87, 0.87);
       c.strokeStyle = fruitColors.apple.core;
-      c.lineWidth = 5;
+      c.lineWidth = pen.medium;
       c.save();
       c.scale(0.42, 0.42);
       applePath(c);
@@ -294,7 +295,7 @@ export const SHAPES: FruitShape[] = [
     path: bananaPath,
     drawSkin(c) {
       c.strokeStyle = fruitColors.banana.ridge;
-      c.lineWidth = 6;
+      c.lineWidth = pen.bold;
       c.lineCap = "round";
       c.beginPath();
       c.moveTo(-104, -30);
@@ -318,7 +319,7 @@ export const SHAPES: FruitShape[] = [
     path: (c) => ellipse(c, 0, 22, 76, 88),
     drawSkin(c) {
       c.strokeStyle = fruitColors.pineapple.scales;
-      c.lineWidth = 5;
+      c.lineWidth = pen.medium;
       for (let i = -6; i < 7; i++) {
         for (const side of [-1, 1]) {
           c.beginPath();
@@ -353,7 +354,7 @@ export const SHAPES: FruitShape[] = [
       fillEllipse(c, fruitColors.pineapple.flesh, 0, 22, 64, 76);
       fillEllipse(c, fruitColors.pineapple.core, 0, 22, 20, 46);
       c.strokeStyle = fruitColors.pineapple.fibers;
-      c.lineWidth = 5;
+      c.lineWidth = pen.medium;
       c.lineCap = "round";
       around(14, 1, (x, y) => {
         c.beginPath();
@@ -371,7 +372,7 @@ export const SHAPES: FruitShape[] = [
     path: (c) => ellipse(c, 0, 0, 98, 86),
     drawSkin(c) {
       c.strokeStyle = fruitColors.kiwi.hair;
-      c.lineWidth = 4;
+      c.lineWidth = pen.medium;
       c.lineCap = "round";
       for (let i = 0; i < 34; i++) {
         const a = i * 2.4;
@@ -416,7 +417,7 @@ export const SHAPES: FruitShape[] = [
       c.save();
       c.translate(0, 34);
       c.strokeStyle = fruitColors.pear.core;
-      c.lineWidth = 5;
+      c.lineWidth = pen.medium;
       ellipse(c, 0, 0, 26, 32);
       c.stroke();
       drawSeed(c, -10, 2, 0.3, fruitColors.pear.seed, 1.2);
@@ -447,7 +448,7 @@ export const SHAPES: FruitShape[] = [
     path: circle(92),
     drawSkin(c) {
       c.strokeStyle = fruitColors.plum.crease;
-      c.lineWidth = 6;
+      c.lineWidth = pen.bold;
       c.beginPath();
       c.moveTo(0, -92);
       c.quadraticCurveTo(-50, -50, -46, 0);
