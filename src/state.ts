@@ -92,8 +92,13 @@ export interface Piece {
   size: number;
 }
 
+/** What can explode: a giant fruit, or a word of the title. Its pictures are three radii wide. */
+export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
+
 export interface Swelling {
-  giant: GiantFruit;
+  kind: Breakable;
+  /** Only fruits have a face. */
+  giant: GiantFruit | null;
   time: number;
   progress: number;
   scale: number;

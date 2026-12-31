@@ -40,6 +40,7 @@ export const driver = {
     fruits: game.fruits.length,
     pieces: game.pieces.length,
     giant: game.giant !== null,
+    swelling: game.swelling !== null,
     score: game.score,
     moon: game.moon,
     total: game.total,

@@ -6,7 +6,14 @@ import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts
 import { lengthInside, outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
 import { heart, star } from "./sprites.ts";
-import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
+import {
+  type Breakable,
+  type GiantFruit,
+  type Piece,
+  type Pointer,
+  type Stroke,
+  game,
+} from "./state.ts";
 import {
   type Circle,
   type Context,
@@ -40,7 +47,7 @@ const ORDER: FruitName[] = [
   "lemon",
 ];
 const ENTRANCE_TIME = 0.7;
-const SWELL_TIME = 1.15;
+export const SWELL_TIME = 1.15;
 /** A stroke must run this far inside the fruit to count (its radius is 100). */
 const MIN_STROKE = 25;
 /** It leaves by itself if nobody touches it. */
@@ -107,9 +114,12 @@ export function resizeGiant(): void {
     giant.x = view.W / 2;
     giant.y = giantCenterY();
   }
-  if (swelling) {
+  if (swelling?.giant) {
     swelling.x = view.W / 2;
     swelling.y = giantCenterY();
+  } else {
+    // A word of the title: its place and its shape change too much to go on.
+    game.swelling = null;
   }
 }
 
@@ -165,10 +175,10 @@ function detonate(giant: GiantFruit): void {
   if (!strokes.length) return;
   clearStrokes();
   strokes.sort((a, b) => b.inside - a.inside);
-  startSwelling(
-    giant,
-    strokes.map((s) => s.points),
-  );
+  const lines = strokes.map((s) => s.points);
+  game.giant = null;
+  startSwelling(giant.kind, giant, lines, (pieces) => burst(giant, lines, pieces), giant);
+  sfx.swell();
 }
 
 /* ---------- Splitting the fruit along the strokes ---------- */
@@ -233,7 +243,7 @@ function findRegions(c: Context): { labels: Int16Array; regions: Region[] } {
 }
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
-function splitFruit(fruit: Fruit, lines: Point[][]) {
+function splitFruit(fruit: Breakable, lines: Point[][]) {
   const N = GRID;
   const c = context2d(makeCanvas(N, N), { willReadFrequently: true });
   c.drawImage(fruit.inside, 0, 0, N, N);
@@ -325,7 +335,7 @@ const OUTLINE_OFFSETS: Point[] = [
 const MARGIN = 5;
 
 /** Cuts the picture of one region out of the fruit, with smooth edges and an outline. */
-function renderRegion(fruit: Fruit, labels: Int16Array, region: Region): HTMLCanvasElement {
+function renderRegion(fruit: Breakable, labels: Int16Array, region: Region): HTMLCanvasElement {
   const w = region.x1 - region.x0 + 1 + MARGIN * 2;
   const h = region.y1 - region.y0 + 1 + MARGIN * 2;
   const mask = makeCanvas(w, h);
@@ -369,9 +379,13 @@ function renderRegion(fruit: Fruit, labels: Int16Array, region: Region): HTMLCan
   return piece;
 }
 
-function makePieces(giant: GiantFruit, labels: Int16Array, regions: Region[]): Piece[] {
+function makePieces(
+  kind: Breakable,
+  center: { x: number; y: number },
+  labels: Int16Array,
+  regions: Region[],
+): Piece[] {
   const { S, D } = view;
-  const { kind } = giant;
   const k = kind.inside.width / GRID / D;
   const parts = regions.map((region) => {
     const x = region.sumX / region.count;
@@ -401,8 +415,8 @@ function makePieces(giant: GiantFruit, labels: Int16Array, regions: Region[]): P
       cx,
       cy,
       scale: 1,
-      x: giant.x + dx,
-      y: giant.y + dy,
+      x: center.x + dx,
+      y: center.y + dy,
       vx: (awayX / distance) * speed,
       vy: (awayY / distance) * speed * 0.8 - 0.2 * S,
       angle: 0,
@@ -434,7 +448,7 @@ function drawCuts(
   c: Context,
   size: number,
   lines: Point[][],
-  fruit: Fruit,
+  fruit: Breakable,
   pens: [color: string, width: number][],
 ) {
   c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
@@ -445,7 +459,7 @@ function drawCuts(
   c.drawImage(fruit.whole, 0, 0, size, size);
 }
 
-const slitPens = (fruit: Fruit): [string, number][] => [
+const slitPens = (fruit: Breakable): [string, number][] => [
   [fruit.outline, 9.5],
   ["#fffaf0", 7.2],
   [fruit.juice, 4],
@@ -459,36 +473,41 @@ const CORE_PENS: [string, number][] = [
   ["#fffdf0", 5],
 ];
 
-function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
-  const { labels, regions, extensions } = splitFruit(giant.kind, strokes);
-  const pieces = makePieces(giant, labels, regions);
+/** Makes something swell, with light coming out of its cuts, until it breaks along them. */
+export function startSwelling(
+  kind: Breakable,
+  { x, y }: { x: number; y: number },
+  strokes: Point[][],
+  onBurst: (pieces: Piece[]) => void,
+  giant: GiantFruit | null = null,
+): void {
+  const { labels, regions, extensions } = splitFruit(kind, strokes);
+  const pieces = makePieces(kind, { x, y }, labels, regions);
   const lines = [...strokes, ...extensions];
   const layer = (pens: [string, number][]) => {
     const canvas = makeCanvas(700, 700);
-    drawCuts(context2d(canvas), 700, lines, giant.kind, pens);
+    drawCuts(context2d(canvas), 700, lines, kind, pens);
     return canvas;
   };
-  game.giant = null;
   game.swelling = {
+    kind,
     giant,
     time: 0,
     progress: 0,
     scale: 1,
-    x: giant.x,
-    y: giant.y,
+    x,
+    y,
     shakeX: 0,
     shakeY: 0,
-    radius: giant.kind.radius,
+    radius: kind.radius,
     lines,
     pieces,
-    glow: {
-      slit: layer(slitPens(giant.kind)),
-      halo: layer(HALO_PENS),
-      core: layer(CORE_PENS),
+    glow: { slit: layer(slitPens(kind)), halo: layer(HALO_PENS), core: layer(CORE_PENS) },
+    onBurst: () => {
+      game.pieces.push(...pieces);
+      onBurst(pieces);
     },
-    onBurst: () => burst(giant, strokes, pieces),
   };
-  sfx.swell();
 }
 
 /** Between the explosion and the results, in seconds. */
@@ -498,7 +517,6 @@ function burst(giant: GiantFruit, strokes: Point[][], pieces: Piece[]): void {
   const { S, R } = view;
   const { x, y, kind } = giant;
   const count = pieces.length;
-  game.pieces.push(...pieces);
   // Time to watch the pieces drift apart before the results.
   game.waitTime = -PAUSE_AFTER_BURST;
   game.score++;
@@ -637,7 +655,7 @@ export function drawGiant(): void {
 export function drawSwelling(): void {
   const { swelling } = game;
   if (!swelling) return;
-  const { giant, glow, progress } = swelling;
+  const { kind, giant, glow, progress } = swelling;
   const size = swelling.radius * 3;
   const pulse = 0.5 + 0.5 * Math.sin(swelling.time * 11 - 1.2);
   const light = clamp(progress * 2.2, 0, 1);
@@ -646,8 +664,8 @@ export function drawSwelling(): void {
   g.save();
   g.translate(swelling.x + swelling.shakeX, swelling.y + swelling.shakeY);
   g.scale(swelling.scale, swelling.scale);
-  drawLayer(giant.kind.whole);
-  drawFace(giant, progress > 0.55 ? "wow" : "laugh");
+  drawLayer(kind.whole);
+  if (giant) drawFace(giant, progress > 0.55 ? "wow" : "laugh");
   drawLayer(glow.slit);
   g.globalAlpha = light * (0.62 + 0.38 * pulse);
   drawLayer(glow.halo);

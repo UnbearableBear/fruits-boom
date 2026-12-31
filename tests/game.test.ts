@@ -355,6 +355,38 @@ describe.concurrent.each([
   });
 });
 
+test("BOOM explodes once in the title, then comes back", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const { swelling, pieces, later } = await page.evaluate(() => {
+    const { driver } = window;
+    const seen = { swelling: 0, pieces: 0, later: 0 };
+    for (let i = 0; i < 24; i++) {
+      driver.advance(0.25);
+      const { swelling, pieces } = driver.status();
+      if (swelling) seen.swelling++;
+      seen.pieces = Math.max(seen.pieces, pieces);
+    }
+    driver.advance(6);
+    seen.later = driver.status().pieces;
+    return seen;
+  });
+  expect(swelling).toBeGreaterThan(2);
+  expect(swelling).toBeLessThan(7);
+  expect(pieces).toBeGreaterThan(5);
+  expect(later).toBe(0);
+  // Starting a round in the middle of the explosion stops it.
+  const other = await openGame(390, 844);
+  const after = await other.page.evaluate(() => {
+    window.driver.advance(3);
+    const before = window.driver.status().swelling;
+    window.driver.pressPlay();
+    window.driver.advance(0.3);
+    return { before, ...window.driver.status() };
+  });
+  expect(after).toMatchObject({ before: true, swelling: false, pieces: 0, phase: "playing" });
+  expect([...errors, ...other.errors]).toEqual([]);
+});
+
 test("the title stays in proportion with the play button on any screen", async () => {
   const sizes = [[360, 800], [768, 1024], [800, 820], [1024, 768], [1280, 800], [1920, 1080], [1400, 600]]; // prettier-ignore
   await Promise.all(
