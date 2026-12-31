@@ -6,13 +6,13 @@ import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { g } from "../../engine/view.ts";
 import { type Context, ellipse, fillEllipse } from "../../lib/canvas.ts";
 import { TAU } from "../../lib/math.ts";
-import { type Fruit, type RottenFruit } from "../../world/fruits/fruits.ts";
+import { type AnyFruit, type Fruit, type RottenFruit } from "../../world/fruits/fruits.ts";
 import { type FlyingFruit, game } from "../../world/state.ts";
 
 export type Expression = "smile" | "wow" | "laugh";
 
 interface FaceOwner {
-  kind: Fruit;
+  kind: AnyFruit;
   x: number;
   y: number;
   angle: number;
@@ -23,6 +23,10 @@ interface FaceOwner {
 /** Draws a face whose eyes follow the closest finger. The context must be centered on the fruit. */
 export function drawFace(owner: FaceOwner, expression: Expression): void {
   const { kind } = owner;
+  if (kind.rotten) {
+    drawSickFace(kind);
+    return;
+  }
   const k = (kind.radius / 100) * kind.faceScale;
   let lookX = 0;
   let lookY = -2;
@@ -146,7 +150,7 @@ export function drawFlies(fruit: FlyingFruit): void {
   }
 }
 
-export function drawSickFace(kind: RottenFruit): void {
+function drawSickFace(kind: RottenFruit): void {
   const k = (kind.radius / 100) * kind.faceScale;
   g.save();
   g.translate(0, (kind.faceY * kind.radius) / 100);

@@ -12,7 +12,7 @@ import { drawRainbow } from "../features/scenery/rainbow.ts";
 import { drawSunAndMoon, updateSkyBody } from "../features/scenery/sun-and-moon.ts";
 import { drawSettings } from "../features/settings/drawing.ts";
 import { updatePanel } from "../features/settings/panel.ts";
-import { drawTitle, updateTitle } from "../features/title/title.ts";
+import { drawTitle, forgetTitle, updateTitle } from "../features/title/title.ts";
 import { clamp } from "../lib/math.ts";
 import { buttons } from "../ui/button.ts";
 import { updateCuts } from "../world/cutting.ts";
@@ -25,13 +25,11 @@ import {
 import { drawFireworks, updateFireworks } from "../world/fireworks.ts";
 import { buildFruitSprites } from "../world/fruits/fruits.ts";
 import { drawParticles, updateParticles } from "../world/particles.ts";
-import { game } from "../world/state.ts";
+import { PARTY_LENGTH, game } from "../world/state.ts";
 import { cancelPointers } from "./input.ts";
 import { playButton, playButtonPlace } from "./play-button.ts";
 import { drawTrail } from "./trail.ts";
 
-/** How long the night party lasts on the results screen. */
-const PARTY_LENGTH = 24;
 /** How long the sun and the moon take to swap, in seconds. */
 const DUSK = 2;
 const DAWN = 4;
@@ -139,4 +137,5 @@ export function resize(): void {
   }
   resizeGiant();
   cancelPointers();
+  forgetTitle();
 }

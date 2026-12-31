@@ -54,10 +54,14 @@ export interface Pointer {
   stroke: Stroke | null;
 }
 
+/** A finger, or the slash that the title makes by itself. */
+export function newPointer(x: number, y: number, color: number): Pointer {
+  return { x, y, trail: [], color, crossings: [], cuts: 0, tap: null, stroke: null };
+}
+
 export interface GiantFruit {
   /** The source fruit, re-rendered at giant size. */
   kind: Fruit;
-  source: Fruit;
   x: number;
   y: number;
   angle: number;
@@ -67,8 +71,6 @@ export interface GiantFruit {
   lastTouched: number;
   lastSound: number;
   strokes: Stroke[];
-  /** Time since it arrived: drives the explosion button. */
-  buttonTime: number;
   leaving: boolean;
   vy: number;
 }
@@ -158,8 +160,6 @@ export interface Rocket {
   startX: number;
   endX: number;
   endY: number;
-  started: boolean;
-  dead: boolean;
 }
 
 export interface Firework {
@@ -189,6 +189,9 @@ export interface QueuedFruit {
   vx: number;
 }
 
+/** How long the party lasts on the results screen, in seconds. */
+export const PARTY_LENGTH = 24;
+
 /** Everything that changes while playing, shared by all modules. */
 export const game = {
   time: 0,
@@ -205,7 +208,6 @@ export const game = {
   queue: [] as QueuedFruit[],
   waitTime: 0,
   countdown: 0,
-  countdownDigit: 0,
   goFlash: 0,
 
   // Things on screen

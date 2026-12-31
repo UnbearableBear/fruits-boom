@@ -6,10 +6,23 @@ export type Sprite = HTMLCanvasElement;
 /** Sprites painted when first needed, at the current screen size. */
 const sized = new Map<string, Sprite>();
 
-export function sizedSprite(key: string, paint: () => Sprite): Sprite {
+export function sizedSprite(
+  key: string,
+  width: number,
+  height: number,
+  paint: (c: Context) => void,
+): Sprite {
   let sprite = sized.get(key);
-  if (!sprite) sized.set(key, (sprite = paint()));
+  if (!sprite) {
+    sized.set(key, (sprite = makeCanvas(width, height)));
+    paint(context2d(sprite));
+  }
   return sprite;
+}
+
+/** Draws a square image, centered on 0,0. */
+export function drawCentered(image: Sprite, size: number): void {
+  g.drawImage(image, -size / 2, -size / 2, size, size);
 }
 
 /**
@@ -29,13 +42,10 @@ export function drawStill(
   const density = scale * view.D;
   const width = Math.ceil(halfWidth * 2 * density);
   const height = Math.ceil(half * 2 * density);
-  const sprite = sizedSprite(`${key} ${width} ${height}`, () => {
-    const canvas = makeCanvas(width, height);
-    const c = context2d(canvas);
+  const sprite = sizedSprite(`${key} ${width} ${height}`, width, height, (c) => {
     c.translate(width / 2, height / 2);
     c.scale(density, density);
     paint(c);
-    return canvas;
   });
   const w = width / density;
   const h = height / density;
@@ -45,14 +55,22 @@ export function drawStill(
 /** A plain ellipse, from an image of a disc. Discs double from one image to the next, so few are needed. */
 export function drawDisc(color: string, x: number, y: number, rx: number, ry = rx): void {
   const radius = 2 ** Math.max(2, Math.ceil(Math.log2(Math.max(rx, ry) * view.D)));
-  const sprite = sizedSprite(`disc ${color} ${radius}`, () => {
-    const canvas = makeCanvas(radius * 2 + 2, radius * 2 + 2);
-    fillEllipse(context2d(canvas), color, radius + 1, radius + 1, radius, radius);
-    return canvas;
-  });
+  const side = radius * 2 + 2;
+  const sprite = sizedSprite(`disc ${color} ${radius}`, side, side, (c) =>
+    fillEllipse(c, color, radius + 1, radius + 1, radius, radius),
+  );
   const w = rx * (1 + 1 / radius);
   const h = ry * (1 + 1 / radius);
   g.drawImage(sprite, x - w, y - h, w * 2, h * 2);
+}
+
+/** Frees the ones that are no longer needed: those whose key starts like this. */
+export function forgetSprites(prefix: string): void {
+  for (const [key, sprite] of sized) {
+    if (!key.startsWith(prefix)) continue;
+    freeCanvas(sprite);
+    sized.delete(key);
+  }
 }
 
 export function forgetSizedSprites(): void {

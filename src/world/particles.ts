@@ -1,5 +1,6 @@
+import { confettiLife, confettiSize } from "../design/sizes.ts";
 import { color } from "../design/tokens.ts";
-import { drawDisc } from "../engine/sprites.ts";
+import { type Sprite, drawCentered, drawDisc } from "../engine/sprites.ts";
 import { g, view } from "../engine/view.ts";
 import { TAU, clamp, rand } from "../lib/math.ts";
 import { game } from "./state.ts";
@@ -33,6 +34,35 @@ export function addSprite(
     drag,
     angle: rand(0, 6),
     spin,
+  });
+}
+
+/** Speeds and gravity are shares of the scale of the drawing. */
+interface Confetti {
+  vx: number;
+  vy: number;
+  life: keyof typeof confettiLife;
+  size: keyof typeof confettiSize;
+  gravity: number;
+  drag: number;
+  /** The fastest, one way or the other. */
+  spin: number;
+}
+
+/** Throws a star or a heart. */
+export function addConfetti(image: Sprite, x: number, y: number, options: Confetti): void {
+  const { S, R } = view;
+  const { vx, vy, gravity, drag, spin } = options;
+  const [shortest, longest] = confettiLife[options.life];
+  const [smallest, largest] = confettiSize[options.size];
+  addSprite(image, x, y, {
+    vx: vx * S,
+    vy: vy * S,
+    life: rand(shortest, longest),
+    size: rand(smallest, largest) * R,
+    gravity: gravity * S,
+    drag,
+    spin: rand(-spin, spin),
   });
 }
 
@@ -82,7 +112,7 @@ export function drawParticles(): void {
     const sin = p.spin ? Math.sin(p.angle) * D : 0;
     g.setTransform(cos, sin, -sin, cos, p.x * D, p.y * D);
     if (p.image) {
-      g.drawImage(p.image, -p.size / 2, -p.size / 2, p.size, p.size);
+      drawCentered(p.image, p.size);
     } else {
       drawDisc(p.color ?? color.onAccent, 0, 0, p.size);
     }

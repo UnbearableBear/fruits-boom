@@ -14,9 +14,9 @@ import { dropPieces, dropSwellings } from "../../world/explosion/swelling.ts";
 import { addRocket } from "../../world/fireworks.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fruits.ts";
 import { sfx, stopParty } from "../../world/sounds.ts";
-import { type QueuedFruit, type Wave, cutShare, game } from "../../world/state.ts";
+import { PARTY_LENGTH, type QueuedFruit, type Wave, cutShare, game } from "../../world/state.ts";
 import { COUNTDOWN_BEAT } from "./countdown.ts";
-import { launchGiant, prepareGiant, updateGiant } from "./giant.ts";
+import { launchGiant, updateGiant } from "./giant.ts";
 
 /* home -> playing (groups and bursts of fruits, some rotten, then a giant) -> results. Only the green button starts. */
 
@@ -58,7 +58,6 @@ export function startRound(): void {
   stopParty();
   dropSwellings();
   dropPieces();
-  prepareGiant();
   const plan = makePlan();
   Object.assign(game, {
     phase: "playing",
@@ -71,7 +70,6 @@ export function startRound(): void {
     queue: [],
     waitTime: 0,
     countdown: COUNTDOWN_BEAT * 3 + 0.15,
-    countdownDigit: 4,
     goFlash: 0,
     giant: null,
     mud: [],
@@ -87,7 +85,7 @@ function endRound(): void {
   game.phase = "results";
   game.phaseTime = 0;
   // One short party, then everything calms down.
-  game.sunJoy = 24;
+  game.sunJoy = PARTY_LENGTH;
   sfx.party();
   for (let i = 0; i < 5 + Math.ceil(cutShare() * 7); i++)
     addRocket(i * 0.8, 0.14, 0.86, 0.12, 0.34);

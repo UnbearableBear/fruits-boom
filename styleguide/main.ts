@@ -6,8 +6,9 @@ import { DAY, NIGHT, skyColors } from "../src/design/scenery.ts";
 import { confettiSize, pen, stroke, textOutline } from "../src/design/sizes.ts";
 import * as tokens from "../src/design/tokens.ts";
 import { FONT } from "../src/design/type.ts";
+import { drawCentered } from "../src/engine/sprites.ts";
 import { canvas, fitToWindow, g, view } from "../src/engine/view.ts";
-import { type Expression, drawFace, drawSickFace } from "../src/features/round/faces.ts";
+import { type Expression, drawFace } from "../src/features/round/faces.ts";
 import type { Context } from "../src/lib/canvas.ts";
 import { Button } from "../src/ui/button.ts";
 import { checkMark, drawCheckbox } from "../src/ui/checkbox.ts";
@@ -15,7 +16,7 @@ import { paintFlatButton } from "../src/ui/flat-button.ts";
 import { drawSlider } from "../src/ui/slider.ts";
 import { outlinedText } from "../src/ui/text.ts";
 import { FRUITS, ROTTEN, buildFruitSprites } from "../src/world/fruits/fruits.ts";
-import { buildStickers, heart, star } from "../src/world/stickers.ts";
+import { heart, star } from "../src/world/stickers.ts";
 
 /* Everything that the game is made of, drawn by the code of the game. Only for development: it is never built. */
 
@@ -78,7 +79,6 @@ await document.fonts.load(`40px ${FONT}`);
 fitToWindow();
 view.R = 60;
 buildFruitSprites();
-buildStickers();
 
 const buttons = section("Buttons: thick for children, flat for grown-ups");
 const symbol = (c: Context, r: number, shadow?: string) => {
@@ -124,14 +124,12 @@ for (const [name, accent] of Object.entries(levelColors)) {
 
 const fruits = section("Fruits");
 for (const kind of [...FRUITS, ...ROTTEN]) {
-  const size = kind.radius * 3;
   const name = kind.rotten ? `rotten ${kind.source.name}` : kind.name;
   for (const side of ["whole", "inside"] as const)
     specimen(fruits, side === "whole" ? name : "", 180, 200, () => {
-      g.drawImage(kind[side], -size / 2, -size / 2, size, size);
+      drawCentered(kind[side], kind.radius * 3);
       if (side === "inside") return;
-      if (kind.rotten) drawSickFace(kind);
-      else drawFace({ kind, x: 0, y: 0, angle: 0, blinkOffset: 1, blinkEvery: 3 }, "smile");
+      drawFace({ kind, x: 0, y: 0, angle: 0, blinkOffset: 1, blinkEvery: 3 }, "smile");
     });
 }
 
@@ -140,15 +138,15 @@ const expressions: Expression[] = ["smile", "wow", "laugh"];
 for (const expression of expressions)
   specimen(faces, expression, 180, 180, () => {
     const [kind] = FRUITS;
-    g.drawImage(kind.whole, -100, -100, 200, 200);
+    drawCentered(kind.whole, 200);
     drawFace({ kind, x: 0, y: 0, angle: 0, blinkOffset: 1, blinkEvery: 3 }, expression);
   });
 
 const stickers = section("Stars and hearts");
 tokens.CONFETTI.forEach((shade) =>
-  specimen(stickers, "", 60, 60, () => g.drawImage(star(shade), -24, -24)),
+  specimen(stickers, "", 60, 60, () => drawCentered(star(shade), 48)),
 );
-specimen(stickers, "", 60, 60, () => g.drawImage(heart(), -24, -24));
+specimen(stickers, "", 60, 60, () => drawCentered(heart(), 48));
 
 for (const [name, range] of Object.entries(confettiSize))
   specimen(stickers, `${name}: from ${range.join(" to ")}`, 100, 60, () =>

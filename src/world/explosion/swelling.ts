@@ -1,10 +1,10 @@
 import { easeInOut, swellTime } from "../../design/motion.ts";
-import { confettiLife, confettiSize } from "../../design/sizes.ts";
 import { SPARKLES } from "../../design/tokens.ts";
+import { drawCentered } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { clamp, pick, rand } from "../../lib/math.ts";
-import { addSprite } from "../particles.ts";
+import { addConfetti } from "../particles.ts";
 import { sfx } from "../sounds.ts";
 import { type Piece, type Swelling, game } from "../state.ts";
 import { star } from "../stickers.ts";
@@ -152,7 +152,6 @@ export function updateSwellings(dt: number): void {
 }
 
 function updateSwelling(swelling: Swelling, dt: number): void {
-  const { S, R } = view;
   swelling.time += dt;
   const u = clamp(swelling.time / swelling.duration, 0, 1);
   // A flying fruit slows down in the air.
@@ -170,14 +169,14 @@ function updateSwelling(swelling: Swelling, dt: number): void {
     const [px, py] = pick(line.slice(0, Math.ceil(line.length * shown)));
     if (Math.hypot(px, py) < 96) {
       const unit = (swelling.kind.radius / 100) * k;
-      addSprite(star(pick(SPARKLES)), swelling.x + px * unit, swelling.y + py * unit, {
-        vx: rand(-0.16, 0.16) * S,
-        vy: rand(-0.3, -0.05) * S,
-        life: rand(...confettiLife.short),
-        size: rand(...confettiSize.small) * R,
-        gravity: 0.12 * S,
+      addConfetti(star(pick(SPARKLES)), swelling.x + px * unit, swelling.y + py * unit, {
+        vx: rand(-0.16, 0.16),
+        vy: rand(-0.3, -0.05),
+        life: "short",
+        size: "small",
+        gravity: 0.12,
         drag: 0.5,
-        spin: rand(-4, 4),
+        spin: 4,
       });
     }
   }
@@ -225,8 +224,7 @@ export function drawSwelling(swelling: Swelling): void {
   const shakeY = Math.cos(game.time * 51) * 0.04 * shake;
   const pulse = 0.5 + 0.5 * Math.sin(swelling.time * 11 - 1.2);
   const light = clamp(progress * 2.2, 0, 1);
-  const drawLayer = (image?: HTMLCanvasElement) =>
-    image && g.drawImage(image, -size / 2, -size / 2, size, size);
+  const drawLayer = (image?: HTMLCanvasElement) => image && drawCentered(image, size);
   g.save();
   g.translate(swelling.x + shakeX, swelling.y + shakeY);
   g.rotate(swelling.angle);

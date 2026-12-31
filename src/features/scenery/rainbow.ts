@@ -2,7 +2,7 @@ import { rainbowSize } from "../../design/sizes.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { sizedSprite } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
-import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
+import { type Context } from "../../lib/canvas.ts";
 import { game } from "../../world/state.ts";
 
 /** Paints the rainbow, grown from 0 to 1, for a context in screen units. */
@@ -35,13 +35,10 @@ export function drawRainbow(): void {
   // Fully grown, it no longer moves. Its feet are behind the hills.
   const top = Math.floor(isPortrait() ? H * 0.88 - W * 0.75 : H * 0.17);
   const height = Math.ceil(H * 0.88) - top;
-  const image = sizedSprite("rainbow", () => {
-    const canvas = makeCanvas(W * D, height * D);
-    const c = context2d(canvas);
+  const image = sizedSprite("rainbow", W * D, height * D, (c) => {
     c.scale(D, D);
     c.translate(0, -top);
     paintRainbow(c, 1);
-    return canvas;
   });
   g.drawImage(image, 0, top, image.width / D, image.height / D);
 }

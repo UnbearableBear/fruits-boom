@@ -1,12 +1,12 @@
 import { duration, easeOutBack, jelly, progress } from "../../design/motion.ts";
-import { confettiLife, confettiSize, stroke, textOutline, textSize } from "../../design/sizes.ts";
+import { stroke, textOutline, textSize } from "../../design/sizes.ts";
 import { color, levelColors } from "../../design/tokens.ts";
 import { drawStill } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { ellipse, fillEllipse } from "../../lib/canvas.ts";
 import { TAU, clamp, rand } from "../../lib/math.ts";
 import { outlinedText } from "../../ui/text.ts";
-import { addSprite } from "../../world/particles.ts";
+import { addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { game } from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
@@ -15,27 +15,29 @@ import { heart, star } from "../../world/stickers.ts";
 
 export const COUNTDOWN_BEAT = 0.95;
 
+const currentDigit = () => Math.ceil(game.countdown / COUNTDOWN_BEAT);
+
 export function updateCountdown(dt: number): void {
-  const { W, H, S, R } = view;
+  const { W, H, S } = view;
+  const before = currentDigit();
   game.countdown -= dt;
-  const digit = Math.ceil(game.countdown / COUNTDOWN_BEAT);
-  if (digit < game.countdownDigit && digit > 0 && digit < 4) {
-    game.countdownDigit = digit;
+  const digit = currentDigit();
+  if (digit < before && digit > 0) {
     sfx.countdown(digit);
     for (let i = 0; i < 14; i++) {
       const a = (i * TAU) / 14;
-      addSprite(
+      addConfetti(
         i % 2 ? star() : heart(),
         W / 2 + Math.cos(a) * S * 0.2,
         H * 0.5 + Math.sin(a) * S * 0.2,
         {
-          vx: Math.cos(a) * rand(0.4, 0.75) * S,
-          vy: Math.sin(a) * rand(0.4, 0.75) * S,
-          life: rand(...confettiLife.short),
-          size: rand(...confettiSize.medium) * R,
-          gravity: 0.2 * S,
+          vx: Math.cos(a) * rand(0.4, 0.75),
+          vy: Math.sin(a) * rand(0.4, 0.75),
+          life: "short",
+          size: "medium",
+          gravity: 0.2,
           drag: 1.6,
-          spin: rand(-5, 5),
+          spin: 5,
         },
       );
     }
@@ -74,7 +76,7 @@ export function drawCountdown(): void {
     g.stroke();
     g.globalAlpha = 1;
   }
-  const digit = game.countdownDigit;
+  const digit = currentDigit();
   if (!game.countdown || digit > 3) return;
   const age = clamp(COUNTDOWN_BEAT * digit - game.countdown, 0, COUNTDOWN_BEAT);
   const entrance = progress(age, duration.normal);

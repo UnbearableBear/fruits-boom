@@ -1,7 +1,8 @@
 import { duration, easeOutBack, progress } from "../../design/motion.ts";
 import { EXPLOSION_COLORS } from "../../design/pictures.ts";
-import { confettiLife, confettiSize, controlSize, giantSize, stroke } from "../../design/sizes.ts";
+import { controlSize, giantSize, stroke } from "../../design/sizes.ts";
 import { color, explosionColors } from "../../design/tokens.ts";
+import { drawCentered } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context } from "../../lib/canvas.ts";
 import { type Circle, smoothLine, toLocal } from "../../lib/geometry.ts";
@@ -9,6 +10,7 @@ import { TAU, rand } from "../../lib/math.ts";
 import { Button } from "../../ui/button.ts";
 import { fallSpeed } from "../../world/difficulty.ts";
 import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
+import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
 import {
   dropSwelling,
   dropSwellings,
@@ -17,9 +19,9 @@ import {
   startSwelling,
 } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
-import { type Fruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
+import { type Fruit, freeFruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
 import { type FruitName } from "../../world/fruits/shapes.ts";
-import { addDrops, addSprite } from "../../world/particles.ts";
+import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import {
   type GiantFruit,
@@ -30,7 +32,6 @@ import {
 } from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
 import { drawFace } from "./faces.ts";
-import { lengthInside, outlinePath } from "./outline.ts";
 
 /*
  * The giant fruit can be slashed freely, lifting the finger or not. Pressing the explosion button
@@ -63,8 +64,9 @@ function giantCenterY(): number {
   return view.H * (isPortrait() ? 0.44 : 0.52);
 }
 
-function enlarge(source: Fruit): Fruit {
-  const radius = giantRadius(source.name);
+function enlarge(name: FruitName): Fruit {
+  const source = fruitNamed(name);
+  const radius = giantRadius(name);
   return { ...source, ...renderFruit(source, radius), radius, faceScale: source.faceScale * 0.85 };
 }
 
@@ -72,20 +74,10 @@ function clearStrokes(): void {
   for (const pointer of game.pointers.values()) pointer.stroke = null;
 }
 
-const nextSource = () => fruitNamed(ORDER[nextGiant % ORDER.length]);
-
-/** Traces the giant fruit of this round before the countdown: it takes a moment on phones. */
-export function prepareGiant(): void {
-  outlinePath(nextSource());
-}
-
 export function launchGiant(): void {
-  const source = nextSource();
-  nextGiant++;
-  const kind = enlarge(source);
+  const kind = enlarge(ORDER[nextGiant++ % ORDER.length]);
   game.giant = {
     kind,
-    source,
     x: view.W / 2,
     y: view.H + kind.radius * 1.6,
     angle: 0,
@@ -95,7 +87,6 @@ export function launchGiant(): void {
     lastTouched: 0,
     lastSound: -1,
     strokes: [],
-    buttonTime: 0,
     leaving: false,
     vy: 0,
   };
@@ -107,7 +98,9 @@ export function launchGiant(): void {
 export function resizeGiant(): void {
   const { giant } = game;
   if (giant) {
-    giant.kind = enlarge(giant.source);
+    dropCracks();
+    freeFruit(giant.kind);
+    giant.kind = enlarge(giant.kind.name);
     giant.x = view.W / 2;
     giant.y = giantCenterY();
   }
@@ -138,7 +131,7 @@ export function strokeGiant(
   const to = toLocal(place, bx, by);
   pointer.stroke ??= { points: [from], inside: 0 };
   pointer.stroke.points.push(to);
-  const inside = lengthInside(giant.kind, from, to);
+  const inside = lengthOn(smallCopy(giant.kind.whole), from, to);
   if (!inside) return;
   pointer.stroke.inside += inside;
   giant.lastTouched = giant.time;
@@ -184,8 +177,6 @@ const explosionOf = (giant: GiantFruit) => ({
 });
 
 function cracksOf(giant: GiantFruit): Swelling {
-  // The fruit is painted again when the size of the screen changes.
-  if (cracks?.kind !== giant.kind) dropCracks();
   cracks ??= makeSwelling({
     ...explosionOf(giant),
     cause: "cracks",
@@ -215,7 +206,7 @@ function detonate(giant: GiantFruit): void {
 const PAUSE_AFTER_BURST = 2;
 
 function burst({ x, y, kind, lines, pieces }: Swelling): void {
-  const { S, R } = view;
+  const { S } = view;
   const count = pieces.length;
   // Time to watch the pieces drift apart before the results.
   game.waitTime = -PAUSE_AFTER_BURST;
@@ -231,18 +222,20 @@ function burst({ x, y, kind, lines, pieces }: Swelling): void {
   }
   for (let i = 0; i < Math.min(30, 8 + count * 2); i++) {
     const angle = rand(0, TAU);
-    const speed = rand(0.3, 1) * S;
-    addSprite(i % 2 ? star() : heart(), x, y, {
-      vx: Math.cos(angle) * speed * 0.7,
-      vy: Math.sin(angle) * speed * 0.7 - 0.15 * S,
-      life: rand(...confettiLife.long),
-      size: rand(...confettiSize.large) * R,
-      gravity: 0.35 * S,
+    const speed = rand(0.3, 1) * 0.7;
+    addConfetti(i % 2 ? star() : heart(), x, y, {
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 0.15,
+      life: "long",
+      size: "large",
+      gravity: 0.35,
       drag: 0.7,
-      spin: rand(-6, 6),
+      spin: 6,
     });
   }
   celebrate(Math.min(6, 2 + Math.floor(count / 4)), 0.4, "giant");
+  // The pieces have their own pictures.
+  freeFruit(kind);
 }
 
 export function updateGiant(giant: GiantFruit, dt: number): void {
@@ -256,6 +249,7 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
     if (giant.y > H + radius * 2) {
       game.giant = null;
       game.streak = 0;
+      freeFruit(giant.kind);
     }
     return;
   }
@@ -263,7 +257,6 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
   const start = H + radius * 1.6;
   giant.y = start + (giantCenterY() - start) * easeOutBack(entrance);
   if (entrance < 1) return;
-  giant.buttonTime += dt;
   if (giant.strokes.length) {
     dropCracks();
     return;
@@ -281,7 +274,6 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
 export function drawGiant(): void {
   const { giant } = game;
   if (!giant) return;
-  const size = giant.kind.radius * 3;
   const active = activeStrokes();
   const strokes = [
     ...giant.strokes.map((s) => s.points),
@@ -291,7 +283,7 @@ export function drawGiant(): void {
   g.save();
   g.translate(giant.x, giant.y);
   g.scale(1 + breath, 1 - breath);
-  g.drawImage(giant.kind.whole, -size / 2, -size / 2, size, size);
+  drawCentered(giant.kind.whole, giant.kind.radius * 3);
   drawFace(giant, strokes.length ? "laugh" : "smile");
   drawOpenCuts(giant.kind, strokes);
   g.restore();
@@ -322,16 +314,14 @@ const EXPLOSION: [color: string, size: number, points: number, inner: number, ro
   ];
 
 /** The explosion button fades in shortly after the giant fruit has arrived, in seconds. */
-const BUTTON_DELAY = duration.instant;
+const BUTTON_TIME = ENTRANCE_TIME + duration.instant;
 
 export const explosionButton = new Button({
   place: () => {
     const { giant } = game;
-    return giant && !giant.leaving && giant.buttonTime > BUTTON_DELAY
-      ? explosionButtonPlace(giant)
-      : null;
+    return giant && !giant.leaving && giant.time > BUTTON_TIME ? explosionButtonPlace(giant) : null;
   },
-  opacity: () => progress((game.giant?.buttonTime ?? 0) - BUTTON_DELAY, duration.slow),
+  opacity: () => progress((game.giant?.time ?? 0) - BUTTON_TIME, duration.slow),
   colors: explosionColors,
   symbol: (c, r, shadow) => {
     EXPLOSION.forEach(([shade, size, points, inner, rotation], i) => {

@@ -1,7 +1,7 @@
 import { fruitColors, fruitLight, rottenColors } from "../../design/fruits.ts";
 import { pen } from "../../design/sizes.ts";
 import { view } from "../../engine/view.ts";
-import { context2d, fillEllipse, makeCanvas } from "../../lib/canvas.ts";
+import { context2d, fillEllipse, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
 import { TAU } from "../../lib/math.ts";
 import { type Draw, type FruitName, type FruitShape, SHAPES } from "./shapes.ts";
@@ -23,6 +23,7 @@ export interface Fruit extends FruitShape, Sprites {
 
 export interface RottenFruit extends Sprites {
   rotten: true;
+  name: FruitName;
   source: Fruit;
   outline: string;
   juice: string;
@@ -102,6 +103,7 @@ export const ROTTEN: RottenFruit[] = ROTTEN_NAMES.map((name) => {
   const { scale, faceY, faceScale } = source;
   return {
     rotten: true,
+    name,
     source,
     outline: rottenColors.outline,
     juice: rottenColors.juice,
@@ -140,13 +142,21 @@ function spoil(image: HTMLCanvasElement): HTMLCanvasElement {
   return sprite;
 }
 
+/** Frees the pictures of a fruit, which are large. */
+export function freeFruit({ whole, inside }: Sprites): void {
+  freeCanvas(whole);
+  freeCanvas(inside);
+}
+
 /** Redraws every fruit for the current screen size. */
 export function buildFruitSprites(): void {
   for (const fruit of FRUITS) {
+    freeFruit(fruit);
     fruit.radius = view.R * fruit.scale;
     Object.assign(fruit, renderFruit(fruit, fruit.radius));
   }
   for (const rotten of ROTTEN) {
+    freeFruit(rotten);
     rotten.radius = rotten.source.radius;
     rotten.whole = spoil(rotten.source.whole);
     rotten.inside = spoil(rotten.source.inside);

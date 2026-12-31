@@ -45,7 +45,7 @@ To change the look of something, change what its name points to. Add a color to 
 | Layers, features that ignore each other, no runtime dependency           | `game/layers` in `lint/architecture.ts` |
 | No circular imports                                                      | `import/no-cycle`                       |
 | No color outside the palette, no font outside `design/type.ts`           | `game/colors`, `game/fonts`             |
-| No raw line width, screen size or duration                               | `game/sizes`, `game/motion`             |
+| No raw line width, screen size or duration, in the usual spellings       | `game/sizes`, `game/motion`             |
 | No unused file, export or dependency                                     | [knip](https://knip.dev)                |
 | No unused or duplicate color, no unused sound, same sky color everywhere | `tests/design.test.ts`                  |
 

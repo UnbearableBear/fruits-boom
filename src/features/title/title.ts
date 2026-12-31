@@ -1,7 +1,7 @@
 import { duration, easeInOut, jelly, progress, swellTime } from "../../design/motion.ts";
 import { titleColors } from "../../design/pictures.ts";
-import { confettiLife, confettiSize } from "../../design/sizes.ts";
 import { RAINBOW } from "../../design/tokens.ts";
+import { drawCentered, forgetSprites } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Circle, type Point, inCircle } from "../../lib/geometry.ts";
@@ -16,9 +16,15 @@ import {
   startSwelling,
 } from "../../world/explosion/swelling.ts";
 import { fruitNamed } from "../../world/fruits/fruits.ts";
-import { addDrops, addSprite } from "../../world/particles.ts";
+import { addDrops, addConfetti } from "../../world/particles.ts";
 import { keepMusicOn, sfx } from "../../world/sounds.ts";
-import { type Breakable, type Pointer, type Swelling, game } from "../../world/state.ts";
+import {
+  type Breakable,
+  type Pointer,
+  type Swelling,
+  game,
+  newPointer,
+} from "../../world/state.ts";
 import { heart, star } from "../../world/stickers.ts";
 import {
   type Letter,
@@ -101,18 +107,17 @@ function jumpProgress(letter: Letter, time: number): number {
 }
 
 function throwStars(x: number, y: number, count: number, angle: number, spread: number): void {
-  const { S, R } = view;
   for (let i = 0; i < count; i++) {
     const direction = angle + rand(-spread, spread);
-    const speed = rand(0.25, 0.5) * S;
-    addSprite(i % 2 ? heart() : star(), x, y, {
+    const speed = rand(0.25, 0.5);
+    addConfetti(i % 2 ? heart() : star(), x, y, {
       vx: Math.sin(direction) * speed,
       vy: -Math.cos(direction) * speed,
-      life: rand(...confettiLife.medium),
-      size: rand(...confettiSize.medium) * R,
-      gravity: 0.45 * S,
+      life: "medium",
+      size: "medium",
+      gravity: 0.45,
       drag: 0.8,
-      spin: rand(-4, 4),
+      spin: 4,
     });
   }
 }
@@ -127,9 +132,10 @@ interface PaintedWord {
 }
 
 /** They are painted for this size of the screen. */
-let painted: { screen: string; words: PaintedWord[] } | null = null;
+let painted: PaintedWord[] | null = null;
 
-function paintWord(word: number, place: ReturnType<typeof titlePlace>): PaintedWord {
+function paintWord(word: number): PaintedWord {
+  const place = titlePlace();
   const { size } = place;
   const spots = wordSpots(word, place);
   const xs = spots.map((spot) => spot.x);
@@ -175,22 +181,17 @@ function burstWord(word: number): void {
 }
 
 function paintedWords(): PaintedWord[] {
-  const screen = `${view.W} ${view.H} ${view.D}`;
-  if (painted?.screen !== screen) {
-    forgetTitle();
-    const place = titlePlace();
-    painted = { screen, words: WORDS.map((_, word) => paintWord(word, place)) };
-  }
-  return painted.words;
+  return (painted ??= WORDS.map((_, word) => paintWord(word)));
 }
 
-/** Frees the pictures, which are large, when they are no longer needed. No word may be exploding. */
+/** Frees the pictures, which are large, when they are no longer needed or have to change size. No word may be exploding. */
 export function forgetTitle(): void {
-  for (const { kind, cracks } of painted?.words ?? []) {
+  for (const { kind, cracks } of painted ?? []) {
     dropSwelling(cracks);
     freeCanvas(kind.whole);
   }
   painted = null;
+  forgetSprites("title ");
   endSlash();
 }
 
@@ -264,17 +265,8 @@ function startSlash(word: number): void {
   const dx = Math.cos(angle) * reach;
   const dy = Math.sin(angle) * reach;
   const from: Point = [x - dx, y - dy];
-  const pointer: Pointer = {
-    x: from[0],
-    y: from[1],
-    trail: [],
-    trailTime: SLASH_TRAIL_TIME,
-    color: Math.floor(rand(0, RAINBOW.length)),
-    crossings: [],
-    cuts: 0,
-    tap: null,
-    stroke: null,
-  };
+  const pointer = newPointer(...from, Math.floor(rand(0, RAINBOW.length)));
+  pointer.trailTime = SLASH_TRAIL_TIME;
   game.pointers.set(SLASH_ID, pointer);
   slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime };
   sfx.swish();
@@ -346,7 +338,7 @@ export function drawTitle(button: Circle): void {
   const time = game.phaseTime;
   // A word that is being cut is one still picture.
   const cuts = WORDS.map((_, word) => {
-    return painted && isThere(word) ? openCuts(painted.words[word].kind) : [];
+    return painted && isThere(word) ? openCuts(painted[word].kind) : [];
   });
   for (const part of ["border", "face"] as const) {
     for (const letter of place.letters) {
@@ -376,17 +368,11 @@ export function drawTitle(button: Circle): void {
       g.restore();
     }
   }
-  painted?.words.forEach(({ kind, x, y }, word) => {
+  painted?.forEach(({ kind, x, y }, word) => {
     if (!cuts[word].length) return;
     g.save();
     g.translate(x, y);
-    g.drawImage(
-      kind.whole,
-      -kind.radius * 1.5,
-      -kind.radius * 1.5,
-      kind.radius * 3,
-      kind.radius * 3,
-    );
+    drawCentered(kind.whole, kind.radius * 3);
     drawOpenCuts(kind, cuts[word]);
     g.restore();
   });

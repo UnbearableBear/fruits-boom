@@ -15,7 +15,7 @@ import { explodeWordAt, sliceTitle } from "../features/title/title.ts";
 import { buttons } from "../ui/button.ts";
 import { endCuts } from "../world/cutting.ts";
 import { sfx } from "../world/sounds.ts";
-import { type Pointer, game } from "../world/state.ts";
+import { type Pointer, game, newPointer } from "../world/state.ts";
 
 /** During a round, a finger that stays longer is not a tap, in seconds. */
 const TAP_TIME = 0.4;
@@ -29,16 +29,9 @@ export function pointerDown(id: number, x: number, y: number): void {
   if (buttons.some((button) => button.press(id, x, y))) return;
   const playing = game.phase === "playing";
   const explode = playing ? popAt(x, y) : explodeWordAt(x, y);
-  const pointer: Pointer = {
-    x,
-    y,
-    trail: [{ x, y, time: game.time }],
-    color: (nextColor++ * 3) % RAINBOW.length,
-    crossings: [],
-    cuts: 0,
-    tap: playing || explode ? { x, y, time: game.time, explode } : null,
-    stroke: null,
-  };
+  const pointer = newPointer(x, y, (nextColor++ * 3) % RAINBOW.length);
+  pointer.trail.push({ x, y, time: game.time });
+  if (playing || explode) pointer.tap = { x, y, time: game.time, explode };
   game.pointers.set(id, pointer);
   if (!playing && !explode) tapSkyBody(x, y);
 }

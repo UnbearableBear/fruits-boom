@@ -1,6 +1,6 @@
 import { type Voice, fadeIn, fadeOut, isAllowed, play, stop } from "../engine/audio.ts";
 import { rand } from "../lib/math.ts";
-import { type Fruit } from "./fruits/fruits.ts";
+import { type AnyFruit } from "./fruits/fruits.ts";
 import { type FruitName } from "./fruits/shapes.ts";
 
 /** The music of the first screen, or the music and the cheering of the final party. */
@@ -42,7 +42,7 @@ export const sfx = {
     if (!isAllowed()) return;
     play(["whoosh1", "whoosh2"], 0, rand(0.85, 1.1), 0.3);
   },
-  cut: (fruit: Fruit) => {
+  cut: (fruit: AnyFruit) => {
     if (!isAllowed()) return;
     const pitch = 1 / Math.max(0.9, fruit.scale);
     const crunch = CRUNCHINESS[fruit.name];

@@ -8,7 +8,6 @@ import { initPlatform } from "./engine/platform.ts";
 import { view } from "./engine/view.ts";
 import { buildMud } from "./features/round/mud.ts";
 import { initClouds } from "./features/scenery/clouds.ts";
-import { buildStickers } from "./world/stickers.ts";
 
 /**
  * A rotation sends many resize events. Everything is repainted once, after the last one: repainting for each fills
@@ -33,7 +32,6 @@ function frame(now: number): void {
 // The numbers are drawn on the canvas, so the font has to be there first.
 await document.fonts.load(`40px ${FONT}`).catch(() => []);
 resize();
-buildStickers();
 buildMud();
 initClouds();
 startAudio();

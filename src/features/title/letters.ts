@@ -5,6 +5,7 @@ import { drawStill } from "../../engine/sprites.ts";
 import { fit, isWide, view } from "../../engine/view.ts";
 import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
 import { type Circle } from "../../lib/geometry.ts";
+import { outlinedText } from "../../ui/text.ts";
 
 /*
  * The name of the game, curved like a rainbow. On the home screen, its letters pop out of the play button one by one,
@@ -108,19 +109,9 @@ export function paintLetter(
   size: number,
   part: "border" | "face",
 ): void {
-  setFont(c, size);
-  c.lineJoin = "round";
-  if (part === "border") {
-    c.strokeStyle = titleColors.border;
-    c.lineWidth = size * textOutline.outer;
-    c.strokeText(char, 0, 0);
-    return;
-  }
-  c.strokeStyle = outline;
-  c.lineWidth = size * textOutline.inner;
-  c.strokeText(char, 0, 0);
-  c.fillStyle = color;
-  c.fillText(char, 0, 0);
+  const { border } = titleColors;
+  if (part === "border") outlinedText(c, char, 0, 0, size, border, [[border, textOutline.outer]]);
+  else outlinedText(c, char, 0, 0, size, color, [[outline, textOutline.inner]]);
 }
 
 /** Letters are images painted once: large text that moves is slow. */

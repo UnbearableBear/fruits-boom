@@ -1,5 +1,5 @@
 import { swellTime } from "../../design/motion.ts";
-import { confettiLife, confettiSize } from "../../design/sizes.ts";
+import { drawCentered } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
@@ -14,26 +14,25 @@ import {
 } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fruits.ts";
-import { addDrops, addSprite } from "../../world/particles.ts";
+import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
 import { type FlyingFruit, type Pointer, type Swelling, game } from "../../world/state.ts";
 import { star } from "../../world/stickers.ts";
-import { drawFace, drawFlies, drawSickFace, drawStink } from "./faces.ts";
+import { drawFace, drawFlies, drawStink } from "./faces.ts";
 import { splashMud } from "./mud.ts";
 
 /** Drops and stars, where a fruit opens. */
 function spillJuice({ juice }: Pick<Fruit, "juice">, x: number, y: number): void {
-  const { S, R } = view;
-  addDrops(x, y, juice, 14, 0.55 * S);
+  addDrops(x, y, juice, 14, 0.55 * view.S);
   for (let i = 0; i < 4; i++) {
-    addSprite(star(), x, y, {
-      vx: rand(-0.3, 0.3) * S,
-      vy: rand(-0.5, 0) * S,
-      life: rand(...confettiLife.short),
-      size: rand(...confettiSize.small) * R,
-      gravity: 0.7 * S,
+    addConfetti(star(), x, y, {
+      vx: rand(-0.3, 0.3),
+      vy: rand(-0.5, 0),
+      life: "short",
+      size: "small",
+      gravity: 0.7,
       drag: 0.5,
-      spin: rand(-5, 5),
+      spin: 5,
     });
   }
 }
@@ -53,9 +52,7 @@ function scoreFruit(): void {
 function celebrateCombo(count: number): void {
   if (count < 2) return;
   celebrate(2, 0.3, "streak");
-  if (count === 2) {
-    game.sunJoy = 2;
-  }
+  if (count === 2) game.sunJoy = 2;
 }
 
 /** Fruits wait below the screen before they fly. */
@@ -141,8 +138,7 @@ function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
     small: true,
     duration: swellTime.small,
     drawFace: (progress: number) => {
-      if (kind.rotten) drawSickFace(kind);
-      else drawFace({ ...fruit, kind }, progress > 0.55 ? "wow" : "laugh");
+      drawFace(fruit, progress > 0.55 ? "wow" : "laugh");
     },
     onBurst: (burst: Swelling) => {
       if (kind.rotten) splashMud(burst.x, burst.y);
@@ -150,7 +146,7 @@ function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
     },
   };
   if (cut) {
-    sfx.cut(kind.rotten ? kind.source : kind);
+    sfx.cut(kind);
     addDrops(x, y, kind.juice, 6, 0.4 * view.S);
     startSwelling(makeSwelling({ kind, cause: "cut", lines: [cut], ...motion }));
   } else {
@@ -180,20 +176,15 @@ export function updateFruits(dt: number): void {
 
 export function drawFruit(fruit: FlyingFruit): void {
   const { kind } = fruit;
-  const size = kind.radius * 3;
   const squash = 1 + 0.02 * Math.sin(game.time * 4 + fruit.phase);
   if (kind.rotten) drawStink(fruit);
   g.save();
   g.translate(fruit.x, fruit.y);
   g.rotate(fruit.angle);
   g.scale(squash, 2 - squash);
-  g.drawImage(kind.whole, -size / 2, -size / 2, size, size);
-  if (kind.rotten) {
-    drawSickFace(kind);
-  } else {
-    const nearTop = fruit.vy < 0 && fruit.vy > -0.25 * view.H;
-    drawFace({ ...fruit, kind }, nearTop ? "wow" : "smile");
-  }
+  drawCentered(kind.whole, kind.radius * 3);
+  const nearTop = fruit.vy < 0 && fruit.vy > -0.25 * view.H;
+  drawFace(fruit, nearTop ? "wow" : "smile");
   const cuts = openCuts(fruit);
   if (cuts.length) drawOpenCuts(kind, cuts);
   g.restore();

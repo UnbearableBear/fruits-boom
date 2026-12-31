@@ -1,7 +1,7 @@
 import { rottenColors } from "../../design/fruits.ts";
 import { progress } from "../../design/motion.ts";
 import { mudColors } from "../../design/pictures.ts";
-import { type Sprite } from "../../engine/sprites.ts";
+import { type Sprite, drawCentered } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
 import { context2d, ellipse, fillEllipse, makeCanvas } from "../../lib/canvas.ts";
 import { segmentDistance } from "../../lib/geometry.ts";
@@ -117,7 +117,7 @@ export function drawMud(): void {
     g.save();
     g.globalAlpha = progress(mud.life, FADE_TIME) * 0.97;
     g.translate(mud.x, mud.y + mud.time * view.H * 0.012);
-    g.drawImage(mudSprites[mud.sprite], -size / 2, -size / 2, size, size);
+    drawCentered(mudSprites[mud.sprite], size);
     g.restore();
   }
 }

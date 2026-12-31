@@ -3,7 +3,7 @@ import { GLASS_JUICE, GLASS_SURFACE, glassColors, parasolColors } from "../../de
 import { glassSize } from "../../design/sizes.ts";
 import { drawDisc, drawStill, sizedSprite } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
-import { type Context, context2d, makeCanvas } from "../../lib/canvas.ts";
+import { type Context } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
 import { TAU, clamp } from "../../lib/math.ts";
 import { sfx } from "../../world/sounds.ts";
@@ -122,9 +122,7 @@ function drawJuice(level: number, h: number): void {
   const width = Math.ceil(TOP * 2 * unit);
   // Some room under the juice, for its round bottom.
   const height = Math.ceil((JUICE_BOTTOM + 0.04 - JUICE_TOP) * unit);
-  const image = sizedSprite(`juice ${width}`, () => {
-    const canvas = makeCanvas(width, height);
-    const c = context2d(canvas);
+  const image = sizedSprite(`juice ${width}`, width, height, (c) => {
     c.translate(width / 2, 0);
     c.scale(unit, unit);
     c.translate(0, -JUICE_TOP);
@@ -133,7 +131,6 @@ function drawJuice(level: number, h: number): void {
     c.fillStyle = colors;
     sides(c, JUICE_TOP, JUICE_BOTTOM, WALL);
     c.fill();
-    return canvas;
   });
   const y = surfaceY(level);
   const hidden = Math.min(height - 1, Math.round((y - JUICE_TOP) * unit));

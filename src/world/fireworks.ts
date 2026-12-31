@@ -1,7 +1,7 @@
 import { FIREWORKS, fireworkColors } from "../design/pictures.ts";
 import { drawDisc, drawStill, sizedSprite } from "../engine/sprites.ts";
 import { g, view } from "../engine/view.ts";
-import { context2d, fillEllipse, makeCanvas } from "../lib/canvas.ts";
+import { fillEllipse } from "../lib/canvas.ts";
 import { mixColors } from "../lib/color.ts";
 import { TAU, clamp, pick, rand } from "../lib/math.ts";
 import { type Rocket, game } from "./state.ts";
@@ -18,8 +18,9 @@ export function addRocket(
   maxY: number,
 ): void {
   const startX = rand(minX, maxX) * view.W;
+  const endX = startX + rand(-0.06, 0.06) * view.W;
   const endY = rand(minY, maxY) * view.H;
-  game.rockets.push({ time: -delay, startX, endX: 0, endY, started: false, dead: false });
+  game.rockets.push({ time: -delay, startX, endX, endY });
 }
 
 const skipNext = { streak: false, giant: false };
@@ -91,19 +92,11 @@ function rocketPosition(rocket: Rocket, progress: number): [number, number] {
 export function updateFireworks(dt: number): void {
   for (const rocket of game.rockets) {
     rocket.time += dt;
-    if (rocket.time < 0) continue;
-    if (!rocket.started) {
-      rocket.started = true;
-      rocket.endX = rocket.startX + rand(-0.06, 0.06) * view.W;
-    }
-    if (rocket.time >= FLIGHT_TIME) {
-      rocket.dead = true;
-      openFirework(...rocketPosition(rocket, 1));
-    }
+    if (rocket.time >= FLIGHT_TIME) openFirework(rocket.endX, rocket.endY);
   }
   for (const firework of game.fireworks) firework.time += dt;
   game.fireworks = game.fireworks.filter((f) => f.time < f.duration);
-  game.rockets = game.rockets.filter((r) => !r.dead);
+  game.rockets = game.rockets.filter((r) => r.time < FLIGHT_TIME);
 }
 
 function drawRocket(rocket: Rocket, line: number, night: boolean): void {
@@ -164,9 +157,7 @@ function streakSprite(
   const w = line * view.D;
   const pad = Math.ceil(w * 2.5) + 1;
   const key = `${length} ${color} ${steps} ${glow} ${w.toFixed(1)} ${head} ${headColor}`;
-  return sizedSprite(key, () => {
-    const sprite = makeCanvas(length + pad * 2, pad * 2);
-    const c = context2d(sprite);
+  return sizedSprite(key, length + pad * 2, pad * 2, (c) => {
     c.strokeStyle = color;
     c.lineCap = "round";
     // Step -1 is a wide, faint glow around the head.
@@ -181,7 +172,6 @@ function streakSprite(
     }
     c.globalAlpha = 1;
     if (head) fillEllipse(c, headColor, pad + length, pad, w * head, w * head);
-    return sprite;
   });
 }
 
@@ -218,7 +208,7 @@ export function drawFireworks(): void {
   const base = g.getTransform();
   const line = Math.max(1.2, S * 0.0046);
   const night = game.night > 0.45;
-  for (const rocket of game.rockets) if (rocket.started) drawRocket(rocket, line, night);
+  for (const rocket of game.rockets) if (rocket.time >= 0) drawRocket(rocket, line, night);
 
   for (const f of game.fireworks) {
     const age = f.time / f.duration;

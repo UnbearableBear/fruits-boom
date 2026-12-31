@@ -31,6 +31,16 @@ export function isOn({ data, width: N }: ImageData, [x, y]: Point): boolean {
   return col >= 0 && row >= 0 && col < N && row < N && data[(row * N + col) * 4 + 3] >= SOLID;
 }
 
+/** Length of the part of segment a-b that is on the picture. In fruit units. */
+export function lengthOn(copy: ImageData, [ax, ay]: Point, [bx, by]: Point): number {
+  const length = Math.hypot(bx - ax, by - ay);
+  const steps = Math.ceil(length / 3);
+  let inside = 0;
+  for (let i = 0.5; i < steps; i++)
+    if (isOn(copy, [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps])) inside++;
+  return steps && (length * inside) / steps;
+}
+
 /** To draw in fruit units on a square picture. */
 export function useFruitUnits(c: Context, size: number): void {
   c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);

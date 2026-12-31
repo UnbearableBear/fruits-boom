@@ -8,14 +8,15 @@ import { pick } from "../lib/math.ts";
 const stars = new Map<string, Sprite>();
 const hearts = new Map<string, Sprite>();
 
-function required<K, V>(map: Map<K, V>, key: K): V {
-  const value = map.get(key);
-  if (value === undefined) throw new Error(`Missing sprite: ${String(key)}`);
-  return value;
+/** Painted when first needed, then kept: they do not depend on the size of the screen. */
+function sticker(all: Map<string, Sprite>, shade: string, make: (shade: string) => Sprite): Sprite {
+  let sprite = all.get(shade);
+  if (!sprite) all.set(shade, (sprite = make(shade)));
+  return sprite;
 }
 
-export const star = (shade: string = pick(CONFETTI)): Sprite => required(stars, shade);
-export const heart = (): Sprite => required(hearts, pick(CONFETTI));
+export const star = (shade: string = pick(CONFETTI)): Sprite => sticker(stars, shade, makeStar);
+export const heart = (): Sprite => sticker(hearts, pick(CONFETTI), makeHeart);
 
 function makeStar(color: string): Sprite {
   const sprite = makeCanvas(48, 48);
@@ -52,12 +53,4 @@ function makeHeart(shade: string): Sprite {
   c.strokeStyle = alpha(color.onAccent, 0.9);
   c.stroke();
   return sprite;
-}
-
-/** They do not depend on the size of the screen. */
-export function buildStickers(): void {
-  for (const shade of CONFETTI) {
-    stars.set(shade, makeStar(shade));
-    hearts.set(shade, makeHeart(shade));
-  }
 }

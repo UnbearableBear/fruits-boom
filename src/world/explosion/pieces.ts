@@ -66,8 +66,7 @@ function findRegions(c: Context, N: number): { labels: Int16Array; regions: Regi
   return { labels, regions: kept };
 }
 
-/** Opens these lines in a picture: the gaps between the pieces. */
-/** Any solid color does it: it erases. */
+/** Opens these lines in a picture, for the gaps between the pieces. Any solid color does it: it erases. */
 const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [[color.ink, CUT_WIDTH]]);
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
