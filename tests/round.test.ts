@@ -7,7 +7,8 @@ vi.stubGlobal("document", {
   createElement: () => ({ getContext: () => ({}) }),
 });
 const { makePlan } = await import("../src/round.ts");
-const { fruitsPerRound, levelChange, rottenPerRound } = await import("../src/difficulty.ts");
+const { fruitsPerRound, levelChange, rottenPerRound, scatter } =
+  await import("../src/difficulty.ts");
 
 describe("difficulty", () => {
   it.each([
@@ -23,10 +24,12 @@ describe("difficulty", () => {
 });
 
 describe("round", () => {
-  it("has more fruits as it gets faster, and rotten ones after the green levels", () => {
+  it("has more fruits as it gets faster, with rotten and scattered ones after the green levels", () => {
     const levels = [0, 1, 2, 3, 4, 9];
     expect(levels.map((level) => fruitsPerRound(level))).toEqual([40, 44, 48, 52, 56, 76]);
     expect(levels.map((level) => rottenPerRound(level))).toEqual([0, 0, 0, 1, 2, 7]);
+    expect([0, 2, 9].map((level) => scatter(level))).toEqual([0, 0, 1]);
+    expect(scatter(6)).toBeGreaterThan(scatter(3));
   });
 });
 

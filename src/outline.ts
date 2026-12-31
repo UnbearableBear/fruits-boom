@@ -1,12 +1,10 @@
 import type { Fruit, FruitName } from "./fruits.ts";
-import { type Context, type Point, context2d, makeCanvas, simplify } from "./util.ts";
+import { type Point, context2d, makeCanvas, simplify } from "./util.ts";
 
-/* The exact inside of a giant fruit, leaves included, as a path: cuts are only drawn there. */
+/* The exact shape of a giant fruit, leaves and border included, as a path: cuts are only drawn there. */
 
 const GRID = 300;
 const HALF = GRID / 2;
-/** Width of the border of the fruit, in fruit units: cuts stop before it. */
-const BORDER = 5.2;
 const THRESHOLD = 128;
 
 /** Evens out a closed line: each point moves to the middle of its closest neighbors. */
@@ -28,7 +26,10 @@ function smooth(loop: Point[]): Point[] {
  * Follows the edge between inside and outside, from the four corners of each cell of the grid (marching squares).
  * The path is in fruit units, from the center of the fruit.
  */
-function trace(c: Context): Path2D {
+function trace(fruit: Fruit): Path2D {
+  const c = context2d(makeCanvas(GRID, GRID), { willReadFrequently: true });
+  c.imageSmoothingQuality = "high";
+  c.drawImage(fruit.whole, 0, 0, GRID, GRID);
   const { data } = c.getImageData(0, 0, GRID, GRID);
   const pixels = Uint8Array.from({ length: GRID * GRID }, (_, i) => data[i * 4 + 3]);
   const alpha = (x: number, y: number) => pixels[y * GRID + x];
@@ -95,25 +96,11 @@ function trace(c: Context): Path2D {
   return path;
 }
 
-/** Traces the whole fruit, erases its border along that line, then traces what is left. */
-function withoutBorder(fruit: Fruit): Path2D {
-  const c = context2d(makeCanvas(GRID, GRID), { willReadFrequently: true });
-  c.imageSmoothingQuality = "high";
-  c.drawImage(fruit.whole, 0, 0, GRID, GRID);
-  const whole = trace(c);
-  c.globalCompositeOperation = "destination-out";
-  c.translate(HALF, HALF);
-  c.lineWidth = BORDER * 2;
-  c.lineJoin = "round";
-  c.stroke(whole);
-  return trace(c);
-}
-
 /** Fruits have the same shape at every size, so each one is traced only once. */
 const paths = new Map<FruitName, Path2D>();
 
-export function insidePath(fruit: Fruit): Path2D {
+export function outlinePath(fruit: Fruit): Path2D {
   let path = paths.get(fruit.name);
-  if (!path) paths.set(fruit.name, (path = withoutBorder(fruit)));
+  if (!path) paths.set(fruit.name, (path = trace(fruit)));
   return path;
 }

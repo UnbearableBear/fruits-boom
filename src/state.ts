@@ -59,8 +59,8 @@ export interface GiantFruit {
   /** The source fruit, re-rendered at giant size. */
   kind: Fruit;
   source: Fruit;
-  /** Where cuts are drawn: the fruit and its leaves, without the border. */
-  insidePath: Path2D;
+  /** Where cuts are drawn: the fruit and its leaves. */
+  outline: Path2D;
   x: number;
   y: number;
   angle: number;

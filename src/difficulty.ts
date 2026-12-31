@@ -31,6 +31,11 @@ export function rottenPerRound(level = difficulty.level): number {
   return Math.max(0, level + 1 - EASY_LEVELS);
 }
 
+/** How scattered the fruits of a wave are, from 0 on the easy levels to 1: a single stroke then misses many. */
+export function scatter(level = difficulty.level): number {
+  return rottenPerRound(level) / rottenPerRound(MAX_LEVEL);
+}
+
 /** The level on a 0-10 scale, as used by the speed and grouping formulas. */
 export function hardness(level = difficulty.level): number {
   return (level * 10) / MAX_LEVEL;

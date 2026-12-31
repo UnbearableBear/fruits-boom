@@ -3,7 +3,7 @@ import { Button } from "./buttons.ts";
 import { addDrops, addSprite, celebrate } from "./effects.ts";
 import { drawFace } from "./faces.ts";
 import { type Fruit, type FruitName, fruitNamed, renderFruit } from "./fruits.ts";
-import { insidePath } from "./outline.ts";
+import { outlinePath } from "./outline.ts";
 import { fallSpeed } from "./round.ts";
 import { heart, juiceSplat, star } from "./sprites.ts";
 import { type GiantFruit, type Piece, type Pointer, type Stroke, game } from "./state.ts";
@@ -73,7 +73,7 @@ const nextSource = () => fruitNamed(ORDER[nextGiant % ORDER.length]);
 
 /** Traces the giant fruit of this round during the countdown: it takes a moment on phones. */
 export function prepareGiant(): void {
-  insidePath(nextSource());
+  outlinePath(nextSource());
 }
 
 export function launchGiant(): void {
@@ -83,7 +83,7 @@ export function launchGiant(): void {
   game.giant = {
     kind,
     source,
-    insidePath: insidePath(kind),
+    outline: outlinePath(kind),
     x: view.W / 2,
     y: view.H + kind.radius * 1.6,
     angle: 0,
@@ -414,18 +414,15 @@ function drawCuts(
   c: Context,
   size: number,
   lines: Point[][],
-  { kind, insidePath: inside }: GiantFruit,
+  fruit: Fruit,
   pens: [color: string, width: number][],
-  overBorder: boolean,
 ) {
   c.setTransform(size / 300, 0, 0, size / 300, size / 2, size / 2);
-  if (!overBorder) c.clip(inside);
   strokeLines(c, lines, pens);
-  if (!overBorder) return;
   // Keep only what is on the fruit.
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "destination-in";
-  c.drawImage(kind.whole, 0, 0, size, size);
+  c.drawImage(fruit.whole, 0, 0, size, size);
 }
 
 const slitPens = (fruit: Fruit): [string, number][] => [
@@ -446,9 +443,9 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
   const { labels, regions, extensions } = splitFruit(giant.kind, strokes);
   const pieces = makePieces(giant, labels, regions);
   const lines = [...strokes, ...extensions];
-  const layer = (pens: [string, number][], overBorder = false) => {
+  const layer = (pens: [string, number][]) => {
     const canvas = makeCanvas(700, 700);
-    drawCuts(context2d(canvas), 700, lines, giant, pens, overBorder);
+    drawCuts(context2d(canvas), 700, lines, giant.kind, pens);
     return canvas;
   };
   game.giant = null;
@@ -466,7 +463,7 @@ function startSwelling(giant: GiantFruit, strokes: Point[][]): void {
     pieces,
     glow: {
       slit: layer(slitPens(giant.kind)),
-      halo: layer(HALO_PENS, true),
+      halo: layer(HALO_PENS),
       core: layer(CORE_PENS),
     },
     onBurst: () => burst(giant, strokes, pieces),
@@ -619,7 +616,7 @@ export function drawGiant(): void {
   if (strokes.length) {
     // Straight on the screen: a separate image, new on every frame, flashes as a dark square on some phones.
     g.scale(size / 300, size / 300);
-    g.clip(giant.insidePath);
+    g.clip(giant.outline);
     strokeLines(
       g,
       strokes.map((s) => s.points),

@@ -7,6 +7,7 @@ import {
   fruitsPerRound,
   hardness,
   rottenPerRound,
+  scatter,
 } from "./difficulty.ts";
 import { addRocket, addSprite } from "./effects.ts";
 import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "./fruits.ts";
@@ -190,17 +191,22 @@ function startWave(wave: Wave): void {
     kinds.splice(Math.floor(Math.random() * (kinds.length + 1)), 0, pick(ROTTEN));
   }
   const n = kinds.length;
+  // On harder levels, neighbors no longer come out together, nor as high, nor straight up.
+  const mess = scatter();
+  const places = kinds.map((_, i) => i);
+  const order = mess ? shuffled(places) : places;
+  const mixedHeight = (height: number) => height + (rand(0.36, 0.86) - height) * mess;
   if (wave.type === "burst") {
     sfx.burstWave();
     const gap = Math.max(0.17, 0.33 - 0.016 * hardness());
     kinds.forEach((kind, i) => {
-      const u = n > 1 ? i / (n - 1) - 0.5 : 0;
+      const u = n > 1 ? order[i] / (n - 1) - 0.5 : 0;
       game.queue.push({
         delay: 0.55 + i * gap,
         kind,
         x: W * (0.5 + direction * u * 0.8),
-        height: H * (0.66 + 0.16 * Math.sin(i * 1.9)),
-        vx: -direction * u * 0.1 * W,
+        height: H * mixedHeight(0.66 + 0.16 * Math.sin(i * 1.9)),
+        vx: (rand(-0.16, 0.16) * mess - direction * u * 0.1) * W,
       });
     });
     return;
@@ -209,8 +215,9 @@ function startWave(wave: Wave): void {
     const x =
       n === 1 ? rand(0.3, 0.7) * W : W * (0.5 + (i - (n - 1) / 2) * Math.min(0.24, 0.72 / (n - 1)));
     const stagger = isPortrait() ? (i % 3) * 0.1 : (i % 2) * 0.12;
-    const height = H * (rand(0.6, 0.7) + stagger);
-    game.queue.push({ delay: i * 0.07, kind, x, height, vx: rand(-0.02, 0.02) * W });
+    const height = H * mixedHeight(rand(0.6, 0.7) + stagger);
+    const delay = order[i] * (0.07 + rand(0.2, 0.34) * mess);
+    game.queue.push({ delay, kind, x, height, vx: rand(-1, 1) * (0.02 + 0.16 * mess) * W });
   });
 }
 
