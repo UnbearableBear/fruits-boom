@@ -7,22 +7,24 @@ import { type FruitName } from "./fruits/shapes.ts";
 let party: Voice[] = [];
 
 /** For the tests. */
-export const isMusicOn = () => party.length > 0;
+export const musicSource = () => party[0]?.source;
 
 export function stopParty(): void {
   party.forEach(stop);
   party = [];
 }
 
-/** Plays the music of the first screen, again and again, as soon as sound is allowed. */
+/**
+ * The music repeats after 16 bars at 130 beats per minute. Its file has a little more of it on both sides: browsers do
+ * not agree on where an MP3 starts, and wherever that is, the end of the loop goes on with its start.
+ */
+const MUSIC_LOOP = { start: 0.25, end: 0.25 + (16 * 4 * 60) / 130 };
+
+/** Starts the music of the first screen, as soon as sound is allowed. */
 export function keepMusicOn(): void {
   if (party.length || !isAllowed()) return;
-  const voice = fadeIn("finale", 0, 1.5, 0.5);
-  if (!voice) return;
-  party = [voice];
-  voice.source.onended = () => {
-    party = party.filter((other) => other !== voice);
-  };
+  const voice = fadeIn("finale", 0, 1.5, 0.5, MUSIC_LOOP);
+  if (voice) party = [voice];
 }
 
 const CHOP = ["chop1", "chop2", "chop3"];
@@ -55,7 +57,7 @@ export const sfx = {
   },
   party: () => {
     stopParty();
-    const voices = [fadeIn("finale", 1, 2.6, 0.8), fadeIn("cheer", 0.5, 1.4, 0.18)];
+    const voices = [fadeIn("finale", 1, 2.6, 0.8, MUSIC_LOOP), fadeIn("cheer", 0.5, 1.4, 0.18)];
     party = voices.filter((voice) => voice !== null);
   },
   drip: () => {
