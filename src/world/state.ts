@@ -91,8 +91,6 @@ export interface Piece {
   angle: number;
   spin: number;
   size: number;
-  /** Its image is used by other explosions. */
-  shared?: boolean;
 }
 
 /** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
@@ -110,8 +108,6 @@ export interface Swelling {
   duration: number;
   /** A flying fruit makes less noise. */
   small: boolean;
-  /** Its images are used by other explosions. */
-  shared: boolean;
   time: number;
   progress: number;
   scale: number;

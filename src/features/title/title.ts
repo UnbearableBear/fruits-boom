@@ -8,13 +8,7 @@ import { type Circle, type Point, inCircle } from "../../lib/geometry.ts";
 import { TAU, pick, rand } from "../../lib/math.ts";
 import { type Segment, endCuts, followCut, isBeingCut, openCuts } from "../../world/cutting.ts";
 import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
-import {
-  dropSwelling,
-  finish,
-  makeSwelling,
-  prepareMore,
-  startSwelling,
-} from "../../world/explosion/swelling.ts";
+import { makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { fruitNamed } from "../../world/fruits/fruits.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
 import { keepMusicOn, sfx } from "../../world/sounds.ts";
@@ -127,8 +121,6 @@ interface PaintedWord {
   kind: Breakable;
   x: number;
   y: number;
-  /** Its next cracks, always ready so that a tap does not wait. */
-  cracks: Swelling;
 }
 
 /** They are painted for this size of the screen. */
@@ -163,10 +155,10 @@ function paintWord(word: number): PaintedWord {
     juice: titleColors.juices[word],
     radius: side / 3,
   };
-  return { kind, x, y, cracks: makeCracks({ kind, x, y }, word) };
+  return { kind, x, y };
 }
 
-function makeCracks({ kind, x, y }: Omit<PaintedWord, "cracks">, word: number): Swelling {
+function makeCracks({ kind, x, y }: PaintedWord, word: number): Swelling {
   const lines = crackLines([-78, -4, 72], 4, 125);
   const onBurst = () => burstWord(word);
   return makeSwelling({ kind, x, y, cause: "cracks", lines, stageCount: CRACK_STAGES, onBurst });
@@ -186,10 +178,7 @@ function paintedWords(): PaintedWord[] {
 
 /** Frees the pictures, which are large, when they are no longer needed or have to change size. No word may be exploding. */
 export function forgetTitle(): void {
-  for (const { kind, cracks } of painted ?? []) {
-    dropSwelling(cracks);
-    freeCanvas(kind.whole);
-  }
+  for (const { kind } of painted ?? []) freeCanvas(kind.whole);
   painted = null;
   forgetSprites("title ");
   endSlash();
@@ -197,9 +186,7 @@ export function forgetTitle(): void {
 
 function explodeWord(word: number): void {
   if (!isThere(word)) return;
-  const target = paintedWords()[word];
-  startSwelling(finish(target.cracks));
-  target.cracks = makeCracks(target, word);
+  startSwelling(makeCracks(paintedWords()[word], word));
   leave(word, swellTime.large + COMEBACK_DELAY);
 }
 
@@ -302,8 +289,6 @@ function updateSlash({ pointer, word, from, to, start }: NonNullable<typeof slas
 
 function updateShow(): void {
   show ??= nextShow(ALL_LANDED + FIRST_SHOW_DELAY);
-  const next = paintedWords().find(({ cracks }) => cracks.work);
-  if (next) prepareMore(next.cracks);
   if (slash) updateSlash(slash);
   // The player is cutting.
   else if (paintedWords().some(({ kind }) => isBeingCut(kind))) return;
