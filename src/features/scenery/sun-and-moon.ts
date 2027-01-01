@@ -25,7 +25,7 @@ function skySpot(): Circle {
 }
 
 /** The sun or the moon, whichever is out. It sets and rises behind the hills. */
-function skyBody(): Circle & { isMoon: boolean } {
+export function skyBody(): Circle & { isMoon: boolean } {
   const { x, y, r } = skySpot();
   const isMoon = game.moon > 0.5;
   const height = easeInOut(Math.abs(game.moon - 0.5) * 2);
@@ -165,8 +165,12 @@ export function overSkyBody(x: number, y: number): boolean {
   return y < view.H * 0.7 && inCircle(skyBody(), x, y, 1.5);
 }
 
-export function tapSkyBody(x: number, y: number): void {
-  if (!overSkyBody(x, y) || castTime < 1) return;
-  castTime = 0;
-  sfx.castStars();
+/** Returns true if the tap is on the sun or the moon, even while it is still reacting to the last one. */
+export function tapSkyBody(x: number, y: number): boolean {
+  if (!overSkyBody(x, y)) return false;
+  if (castTime >= 1) {
+    castTime = 0;
+    sfx.castStars();
+  }
+  return true;
 }

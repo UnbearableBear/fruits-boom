@@ -7,6 +7,7 @@ import { audioStatus } from "../src/engine/audio.ts";
 import { canvas, view } from "../src/engine/view.ts";
 import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
 import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
+import { skyBody } from "../src/features/scenery/sun-and-moon.ts";
 import { settingsIcon } from "../src/features/settings/icon.ts";
 import { panel } from "../src/features/settings/panel.ts";
 import { titleLetters } from "../src/features/title/letters.ts";
@@ -107,6 +108,8 @@ export const driver = {
     return canvas.style.cursor;
   },
   playButton: playButtonPlace,
+  sun: skyBody,
+  difficulty,
   titleLetters,
   /** Slashes one letter of the title from top to bottom. */
   slashLetter(i: number) {

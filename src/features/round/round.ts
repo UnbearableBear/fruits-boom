@@ -16,7 +16,7 @@ import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fr
 import { sfx, stopParty } from "../../world/sounds.ts";
 import { PARTY_LENGTH, type QueuedFruit, type Wave, cutShare, game } from "../../world/state.ts";
 import { COUNTDOWN_BEAT } from "./countdown.ts";
-import { launchGiant, updateGiant } from "./giant.ts";
+import { dropGiant, launchGiant, updateGiant } from "./giant.ts";
 
 /* home -> playing (groups and bursts of fruits, some rotten, then a giant) -> results. Only the green button starts. */
 
@@ -66,6 +66,8 @@ export function startRound(): void {
     total: plan.reduce((sum, wave) => sum + wave.count, 0),
     streak: 0,
     launched: 0,
+    // Some can still be falling after a round that was cut short.
+    fruits: [],
     plan,
     queue: [],
     waitTime: 0,
@@ -78,9 +80,20 @@ export function startRound(): void {
   } satisfies Partial<typeof game>);
 }
 
+/** Goes to the results at once. The level stays: the fruits that did not come out were not missed. */
+export function quitRound(): void {
+  dropGiant();
+  Object.assign(game, { countdown: 0, goFlash: 0 } satisfies Partial<typeof game>);
+  showResults();
+}
+
 function endRound(): void {
-  setPlaying(false);
   adjustDifficulty(game.score, game.total);
+  showResults();
+}
+
+function showResults(): void {
+  setPlaying(false);
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;

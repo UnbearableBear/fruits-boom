@@ -88,6 +88,11 @@ export function launchGiant(): void {
   sfx.giantArrives();
 }
 
+export function dropGiant(): void {
+  if (game.giant) freeFruit(game.giant.kind);
+  game.giant = null;
+}
+
 /** Adapts the giant fruit to a new screen size. */
 export function resizeGiant(): void {
   const { giant } = game;
