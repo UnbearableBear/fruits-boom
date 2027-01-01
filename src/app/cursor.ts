@@ -1,9 +1,8 @@
 import { canvas } from "../engine/view.ts";
 import { overSkyBody } from "../features/scenery/sun-and-moon.ts";
-import { settingsAt } from "../features/settings/icon.ts";
-import { explodeWordAt } from "../features/title/title.ts";
 import { buttons } from "../ui/button.ts";
 import { game } from "../world/state.ts";
+import { tapAt } from "./input.ts";
 
 /* With a mouse, the cursor becomes a hand over whatever reacts to a click. */
 
@@ -12,9 +11,7 @@ let mouse: { x: number; y: number } | null = null;
 function overSomething(x: number, y: number): boolean {
   if (buttons.some((button) => button.isOver(x, y))) return true;
   // While slashing, a cursor changing over the sun would only distract.
-  return (
-    game.phase !== "playing" && (overSkyBody(x, y) || !!(settingsAt(x, y) ?? explodeWordAt(x, y)))
-  );
+  return game.phase !== "playing" && (overSkyBody(x, y) || !!tapAt(x, y));
 }
 
 /** Runs on each frame: things also move under a still mouse. */

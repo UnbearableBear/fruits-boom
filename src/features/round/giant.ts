@@ -20,7 +20,6 @@ import {
 import { isOn, lengthOn, smallCopy } from "../../world/explosion/grid.ts";
 import { cutThrough } from "../../world/explosion/pieces.ts";
 import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
-import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
 import { type FruitName } from "../../world/fruits/shapes.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
@@ -238,7 +237,6 @@ function burst({ x, y, kind, lines, pieces }: Swelling): void {
       spin: 6,
     });
   }
-  celebrate(Math.min(6, 2 + Math.floor(count / 4)), 0.4, "giant");
   // The pieces have their own pictures.
   freeCanvas(kind.whole);
 }
@@ -341,7 +339,7 @@ export const explosionButton = new Button({
     const { giant } = game;
     return giant && !giant.leaving && giant.time > BUTTON_TIME ? explosionButtonPlace(giant) : null;
   },
-  opacity: () => progress((game.giant?.time ?? 0) - BUTTON_TIME, duration.slow),
+  presence: () => progress((game.giant?.time ?? 0) - BUTTON_TIME, duration.slow),
   colors: explosionColors,
   symbol: (c, r, shadow) => {
     EXPLOSION.forEach(([shade, size, points, inner, rotation], i) => {

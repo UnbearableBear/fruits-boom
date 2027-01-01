@@ -15,7 +15,7 @@ import {
   yellow,
 } from "./palette.ts";
 
-/* The colors of everything else that is drawn: the title, the faces, the glass, the light and the fireworks. */
+/* The colors of everything else that is drawn: the title, the faces, the light and the fireworks. */
 
 /** Of each letter, then of its outline. */
 export const LETTER_COLORS = [
@@ -52,24 +52,6 @@ export const mudColors = {
   shine: alpha(cream[100], 0.6),
 };
 
-/** From the bottom to the top of the glass. */
-export const GLASS_JUICE = [red[400], orange[300], yellow[400]];
-export const GLASS_SURFACE = [red[200], orange[100], yellow[200]];
-
-export const glassColors = {
-  back: alpha(white, 0.3),
-  foot: alpha(white, 0.45),
-  edge: alpha(white, 0.95),
-  shine: alpha(white, 0.55),
-  bubble: alpha(white, 0.4),
-};
-
-export const parasolColors = {
-  stick: brown[400],
-  outline: red[600],
-  stripes: [red[300], yellow[100]],
-};
-
 export const turtleColors = { skin: green[300], shell: green[500], spots: green[200] };
 export const rabbitColors = { fur: violet[100], ear: violet[300], tail: cream[50], nose: red[200] };
 
@@ -79,25 +61,35 @@ export const lightColors = { edge: yellow[200], core: cream[50] };
 /** The symbol of the explosion button, from the outside to the center. */
 export const EXPLOSION_COLORS = [red[500], orange[400], yellow[400], cream[50]];
 
-/** Two for each firework: for the trails, then for their heads. No blue: it would not show on the sky. */
+/** Two for each firework. */
 export const FIREWORKS = [
   [red[400], yellow[200]],
   [orange[300], yellow[200]],
   [pink[300], pink[200]],
   [green[400], green[100]],
+  [blue[200], cream[50]],
   [indigo[300], pink[200]],
   [violet[400], yellow[200]],
 ];
 
+/** Of the flowers drawn in the sky: the stem, the heart, then the petals from the outside. */
+export const prizeColors = {
+  daisy: [green[500], yellow[200], violet[50]],
+  cosmos: [green[300], yellow[400], pink[300], pink[200]],
+  heart: [red[400], pink[200]],
+  dahlia: [green[300], yellow[400], red[400], orange[300], yellow[200], blue[200]],
+};
+
 export const fireworkColors = {
-  willow: [orange[200], yellow[200]],
-  /** At night, fireworks are lighter: their colors are mixed with this one. */
-  night: white,
-  headNight: cream[50],
-  rocket: orange[300],
-  rocketNight: yellow[200],
-  ember: yellow[400],
-  emberNight: yellow[100],
+  gold: [orange[200], yellow[200]],
+  /** Around the sun. */
+  day: [orange[400], yellow[400]],
+  /** All are mixed with this one, to shine in the night. */
+  light: white,
+  /** Of the sparks. */
+  head: cream[50],
+  rocket: yellow[200],
+  ember: yellow[100],
   flash: alpha(yellow[100], 0.7),
   flashEnd: alpha(yellow[100], 0),
 };

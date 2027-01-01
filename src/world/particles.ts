@@ -7,36 +7,6 @@ import { game } from "./state.ts";
 
 const MAX_PARTICLES = 900;
 
-export interface SpriteParticle {
-  vx: number;
-  vy: number;
-  life: number;
-  size: number;
-  gravity: number;
-  drag?: number;
-  spin?: number;
-}
-
-export function addSprite(
-  image: HTMLCanvasElement,
-  x: number,
-  y: number,
-  options: SpriteParticle,
-): void {
-  if (game.particles.length > MAX_PARTICLES) return;
-  const { life, drag = 0, spin = 0 } = options;
-  game.particles.push({
-    ...options,
-    image,
-    x,
-    y,
-    maxLife: life,
-    drag,
-    angle: rand(0, 6),
-    spin,
-  });
-}
-
 /** Speeds and gravity are shares of the scale of the drawing. */
 interface Confetti {
   vx: number;
@@ -51,17 +21,24 @@ interface Confetti {
 
 /** Throws a star or a heart. */
 export function addConfetti(image: Sprite, x: number, y: number, options: Confetti): void {
+  if (game.particles.length > MAX_PARTICLES) return;
   const { S, R } = view;
   const { vx, vy, gravity, drag, spin } = options;
   const [shortest, longest] = confettiLife[options.life];
   const [smallest, largest] = confettiSize[options.size];
-  addSprite(image, x, y, {
+  const life = rand(shortest, longest);
+  game.particles.push({
+    image,
+    x,
+    y,
     vx: vx * S,
     vy: vy * S,
-    life: rand(shortest, longest),
+    life,
+    maxLife: life,
     size: rand(smallest, largest) * R,
     gravity: gravity * S,
     drag,
+    angle: rand(0, 6),
     spin: rand(-spin, spin),
   });
 }

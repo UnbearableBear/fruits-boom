@@ -59,11 +59,15 @@ export function updateTaps(): void {
 let nextColor = 0;
 let lastSwish = 0;
 
+/** What a tap does outside a round. */
+export const tapAt = (x: number, y: number): (() => void) | null =>
+  settingsAt(x, y) ?? explodeWordAt(x, y);
+
 export function pointerDown(id: number, x: number, y: number): void {
   startAudio();
   if (buttons.some((button) => button.press(id, x, y))) return;
   const playing = game.phase === "playing";
-  const act = playing ? popAt(x, y) : (settingsAt(x, y) ?? explodeWordAt(x, y));
+  const act = playing ? popAt(x, y) : tapAt(x, y);
   const pointer = newPointer(x, y, (nextColor++ * 3) % RAINBOW.length);
   pointer.trail.push({ x, y, time: game.time });
   if (playing || act) pointer.tap = { x, y, time: game.time, phase: game.phase, act };

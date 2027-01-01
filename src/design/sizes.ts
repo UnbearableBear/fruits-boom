@@ -12,6 +12,8 @@ export const controlSize = {
   /** The play button of the first screen, in proportion with the title. */
   hero: { narrow: [0.2, 0.105], wide: [0.095, 0.19] },
   large: { portrait: [0.16, 0.085], landscape: [0.1, 0.17] },
+  /** The arrow that skips the fireworks, in a corner. */
+  medium: { portrait: [0.105, 0.058], landscape: [0.06, 0.12] },
   /** For grown-ups. */
   small: { portrait: [0.075, 0.042], landscape: [0.042, 0.088] },
 } as const;
@@ -22,10 +24,6 @@ export const titleSize = { narrow: [0.25, 0.142], wide: [0.095, 0.19] } as const
 /** Radius of the giant fruit, and of the sun and the moon. */
 export const giantSize: ScreenSize = { portrait: [0.35, 0.22], landscape: [0.25, 0.36] };
 export const skySize: ScreenSize = { portrait: [0.095, 0.065], landscape: [0.075, 0.105] };
-
-/** Height of the glass, and radius of the rainbow. */
-export const glassSize: ScreenSize = { portrait: [0.85, 0.33], landscape: [Infinity, 0.41] };
-export const rainbowSize: ScreenSize = { portrait: [0.74, Infinity], landscape: [0.46, 0.98] };
 
 /** Text of the countdown, as a share of the scale of the drawing. */
 export const countdownSize = 0.66;

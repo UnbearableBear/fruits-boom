@@ -7,7 +7,7 @@ import { visibleTrail } from "../src/app/trail.ts";
 import { audioStatus } from "../src/engine/audio.ts";
 import { drawCentered } from "../src/engine/sprites.ts";
 import { canvas, g, view } from "../src/engine/view.ts";
-import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
+import { skipPlace } from "../src/features/results/skip.ts";
 import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
 import { skyBody } from "../src/features/scenery/sun-and-moon.ts";
 import { settingsIcon } from "../src/features/settings/icon.ts";
@@ -18,6 +18,7 @@ import { openCuts } from "../src/world/cutting.ts";
 import { difficulty } from "../src/world/difficulty.ts";
 import { drawOpenCuts } from "../src/world/explosion/cuts.ts";
 import { dropSwellings } from "../src/world/explosion/swelling.ts";
+import { sparkPlace } from "../src/world/fireworks.ts";
 import { type AnyFruit, FRUITS, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
 import type { FruitName } from "../src/world/fruits/shapes.ts";
 import { musicSource, sfx } from "../src/world/sounds.ts";
@@ -92,9 +93,9 @@ export const driver = {
   audioStatus: () => ({ ...audioStatus(), music: musicSource() !== undefined }),
   /** How alike the music is where it goes back and where it goes back to: 1 is the same. */
   loopLikeness() {
-    sfx.party();
-    const { buffer, loop, loopStart, loopEnd } = musicSource();
-    if (!buffer || !loop) return 0;
+    const source = musicSource();
+    if (!source?.buffer || !source.loop) return 0;
+    const { buffer, loopStart, loopEnd } = source;
     const data = buffer.getChannelData(0);
     const reach = Math.round(0.2 * buffer.sampleRate);
     const [a, b] = [loopStart, loopEnd].map((time) => {
@@ -116,11 +117,60 @@ export const driver = {
     fingers: game.pointers.size,
     score: game.score,
     moon: game.moon,
+    fireworks: game.rockets.length + game.fireworks.length,
     total: game.total,
     mud: game.mud.length,
-    juice: juiceLevel(),
-    parasol: hasParasol(),
   }),
+  /** From the results, goes on until the first screen is back. Returns what was in the sky. */
+  waitForHome() {
+    const shapes = new Set<string>();
+    let [seconds, dark, rockets] = [0, 0, 0];
+    let fireworksByDay = false;
+    while (game.phase === "results") {
+      step(1 / 60);
+      seconds += 1 / 60;
+      const inFlight = game.rockets.filter(({ time }) => time > 0);
+      rockets += inFlight.filter(({ time }) => time <= 1 / 60).length;
+      if (!dark && game.moon === 1) dark = seconds;
+      for (const { shape } of inFlight) shapes.add(shape);
+      if ((inFlight.length || game.fireworks.length) && game.moon < 1) fireworksByDay = true;
+    }
+    if (game.fireworks.length) fireworksByDay = true;
+    draw();
+    return { dark, show: seconds - dark, rockets, shapes: [...shapes], fireworksByDay };
+  },
+  /** Only the last flower of a perfect round and its hearts, before they leave. */
+  planLastFlower() {
+    driver.showResults(40, 40);
+    game.rockets = game.rockets.filter(({ shape }) => shape === "dahlia" || shape === "heart");
+  },
+  /** The dots of the flower, and those of each heart, when they are the largest. */
+  openLastFlower() {
+    for (const rocket of game.rockets) rocket.time = 0;
+    advance(4);
+    const [flower, ...hearts] = game.fireworks.map((f) =>
+      f.sparks.map((spark) => sparkPlace(f, spark, f.time)),
+    );
+    return { flower, hearts };
+  },
+  /** For a perfect round: how long the sky has been empty when the first flower opens, in seconds. */
+  calmBeforeFlowers() {
+    driver.showResults(40, 40);
+    let calm = 0;
+    while (!game.fireworks.some((f) => f.isBold)) {
+      step(1 / 60);
+      const isEmpty = !game.fireworks.some((f) => !f.isBold);
+      calm = isEmpty ? calm + 1 / 60 : 0;
+    }
+    return calm;
+  },
+  skipPlace,
+  /** Presses the arrow of the results. */
+  skipShow() {
+    const { x, y } = skipPlace();
+    tap(x, y);
+    advance(0.2);
+  },
   /** The cursor shown at the current mouse position. */
   cursor() {
     updateCursor();

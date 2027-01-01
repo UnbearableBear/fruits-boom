@@ -203,7 +203,26 @@ export interface Particle {
   spin: number;
 }
 
+/** Flowers, from the simplest to the most beautiful, and the hearts beside the last one. */
+export type Prize = "daisy" | "cosmos" | "dahlia" | "heart";
+
+export type FireworkShape =
+  | "peony"
+  | "double"
+  | "saturn"
+  | "palm"
+  | "willow"
+  | "chameleon"
+  | "glitter"
+  | "cluster"
+  | Prize;
+
 export interface Rocket {
+  shape: FireworkShape;
+  /** Radius once open, as a share of the scale of the drawing. */
+  size: number;
+  colors: string[];
+  /** Negative until it leaves. */
   time: number;
   startX: number;
   endX: number;
@@ -211,12 +230,19 @@ export interface Rocket {
 }
 
 export interface Firework {
+  /** Large dots of one color, that stay lit: a prize, or sparks by day. */
+  isBold: boolean;
+  /** Its sparks turn to the second color one after the other, or blink where they are. */
+  effect?: "chameleon" | "glitter";
+  isBehindSun: boolean;
+  /** Size of the light when it opens: 1 for a whole firework. */
+  flash: number;
   x: number;
   y: number;
+  /** Negative until it opens. */
   time: number;
   duration: number;
   colors: string[];
-  nightColors: string[];
   sparks: { vx: number; vy: number; color: number; phase: number }[];
   drag: number;
   gravity: number;
@@ -236,9 +262,6 @@ export interface QueuedFruit {
   height: number;
   vx: number;
 }
-
-/** How long the party lasts on the results screen, in seconds. */
-export const PARTY_LENGTH = 24;
 
 /** Everything that changes while playing, shared by all modules. */
 export const game = {
@@ -273,10 +296,8 @@ export const game = {
   fadingTrails: [] as Pointer[],
 
   // Moods
-  night: 0,
   /** From 0 (the sun is up) to 1 (the moon is up): one sets, then the other rises. */
   moon: 0,
-  rainbow: 0,
   sunJoy: 0,
   disgust: 0,
   shake: 0,

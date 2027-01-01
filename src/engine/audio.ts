@@ -113,26 +113,17 @@ interface Loop {
   end: number;
 }
 
-/** Plays a sound after a delay, with a fade-in. With a loop, it goes on until it is stopped. */
-export function fadeIn(
-  name: string,
-  delay: number,
-  fade: number,
-  volume: number,
-  loop?: Loop,
-): Voice | null {
-  const voice = play(name, delay, 1, volume);
-  if (voice && loop)
-    Object.assign(voice.source, { loop: true, loopStart: loop.start, loopEnd: loop.end });
-  if (voice && context) {
-    const start = context.currentTime + delay;
-    const { gain } = voice.gain;
-    gain.cancelScheduledValues(0);
-    gain.setValueAtTime(0.0001, context.currentTime);
-    gain.setValueAtTime(0.0001, start);
-    gain.linearRampToValueAtTime(volume * 0.35, start + fade * 0.5);
-    gain.linearRampToValueAtTime(volume, start + fade);
-  }
+/** Plays a sound with a fade-in, in a loop until it is stopped. */
+export function fadeIn(name: string, fade: number, volume: number, loop: Loop): Voice | null {
+  const voice = play(name, 0, 1, volume);
+  if (!voice || !context) return voice;
+  Object.assign(voice.source, { loop: true, loopStart: loop.start, loopEnd: loop.end });
+  const { gain } = voice.gain;
+  const start = context.currentTime;
+  gain.cancelScheduledValues(0);
+  gain.setValueAtTime(0.0001, start);
+  gain.linearRampToValueAtTime(volume * 0.35, start + fade * 0.5);
+  gain.linearRampToValueAtTime(volume, start + fade);
   return voice;
 }
 

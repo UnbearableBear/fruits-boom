@@ -3,15 +3,15 @@ import { rand } from "../lib/math.ts";
 import { type AnyFruit } from "./fruits/fruits.ts";
 import { type FruitName } from "./fruits/shapes.ts";
 
-/** The music of the first screen, or the music and the cheering of the final party. */
-let party: Voice[] = [];
+/** The music of the first screen. */
+let music: Voice | null = null;
 
 /** For the tests. */
-export const musicSource = () => party[0]?.source;
+export const musicSource = () => music?.source;
 
-export function stopParty(): void {
-  party.forEach(stop);
-  party = [];
+export function stopMusic(): void {
+  if (music) stop(music);
+  music = null;
 }
 
 /**
@@ -22,9 +22,8 @@ const MUSIC_LOOP = { start: 0.25, end: 0.25 + (16 * 4 * 60) / 130 };
 
 /** Starts the music of the first screen, as soon as sound is allowed. */
 export function keepMusicOn(): void {
-  if (party.length || !isAllowed()) return;
-  const voice = fadeIn("finale", 0, 1.5, 0.5, MUSIC_LOOP);
-  if (voice) party = [voice];
+  if (music || !isAllowed()) return;
+  music = fadeIn("finale", 1.5, 0.5, MUSIC_LOOP);
 }
 
 const CHOP = ["chop1", "chop2", "chop3"];
@@ -54,18 +53,6 @@ export const sfx = {
   },
   launch: () => {
     play("whoosh1", 0, rand(0.7, 0.85), 0.12);
-  },
-  party: () => {
-    stopParty();
-    const voices = [fadeIn("finale", 1, 2.6, 0.8, MUSIC_LOOP), fadeIn("cheer", 0.5, 1.4, 0.18)];
-    party = voices.filter((voice) => voice !== null);
-  },
-  drip: () => {
-    play("pop3", 0, rand(0.75, 1.05), 0.3);
-  },
-  parasol: () => {
-    play("whoosh2", 0, 1.1, 0.35);
-    play("tap", 0.3, 1.2, 0.5);
   },
   yuck: () => {
     play("pulp2", 0, 0.95, 0.7);
@@ -115,9 +102,23 @@ export const sfx = {
     play("thud", 0.45, 0.38, 0.4);
     play("thud", 1, 0.3, 0.2);
   },
-  castStars: () => {
+  rocket: () => {
+    if (!isAllowed()) return;
+    play(["whoosh1", "whoosh2"], 0, rand(0.9, 1.3), 0.12);
+  },
+  /** The cannon again, far away: deeper for a large one. Some crackle softly after a while, in seconds. */
+  firework: (size: number, crackleDelay?: number) => {
+    if (!isAllowed()) return;
+    play("boom", 0, rand(0.9, 1.1) * (0.85 - size), 0.3 + size);
+    if (crackleDelay === undefined) return;
+    for (let i = 0; i < 4; i++)
+      play(CRACKLE, crackleDelay + i * 0.35 + rand(0, 0.2), rand(1.1, 1.5), 0.16 - i * 0.03);
+  },
+  /** The sun or the moon swells, then its sparks fly out like a small firework. */
+  castSparks: () => {
+    if (!isAllowed()) return;
     play("whoosh1", 0.15, 0.55, 0.4);
-    play("splash", 0.68, 1.1, 0.6);
-    play("whoosh2", 0.68, 0.7, 0.8);
+    play("boom", 0.68, 0.75, 0.45);
+    play(CRACKLE, 1.1, 1.3, 0.12);
   },
 };

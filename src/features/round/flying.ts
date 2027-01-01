@@ -7,7 +7,6 @@ import { type Segment, followCut, openCuts } from "../../world/cutting.ts";
 import { crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
 import { cutThrough } from "../../world/explosion/pieces.ts";
 import { makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
-import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit } from "../../world/fruits/fruits.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
@@ -43,17 +42,7 @@ function scoreFruit(): void {
   game.score++;
   game.streak++;
   game.sunJoy = Math.max(game.sunJoy, 0.6);
-  if (game.streak % 5 === 0) {
-    celebrate(Math.min(5, 1 + game.streak / 5), 0.35, "streak");
-    game.sunJoy = 2;
-  }
-}
-
-/** Several fruits cut in one stroke. */
-function celebrateCombo(count: number): void {
-  if (count < 2) return;
-  celebrate(2, 0.3, "streak");
-  if (count === 2) game.sunJoy = 2;
+  if (game.streak % 5 === 0) game.sunJoy = 2;
 }
 
 /** Fruits wait below the screen before they fly. */
@@ -78,7 +67,8 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
       return () => {
         if (isGone()) return;
         explodeFruit(fruit, { path, split });
-        if (!kind.rotten) celebrateCombo(++pointer.cuts);
+        // Several fruits in one stroke.
+        if (!kind.rotten && ++pointer.cuts === 2) game.sunJoy = 2;
       };
     });
   }

@@ -17,6 +17,15 @@ export function shuffled<T>(items: readonly T[]): T[] {
   return result;
 }
 
+/** Gives them all in a random order before any comes back. */
+export function bag<T>(items: readonly T[]): () => T {
+  let left: T[] = [];
+  return () => {
+    if (!left.length) left = shuffled(items);
+    return left.pop() ?? pick(items);
+  };
+}
+
 export function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
 }

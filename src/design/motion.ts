@@ -30,6 +30,11 @@ export function easeOutBack(t: number): number {
   return 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
 }
 
+/** Fast, then slower and slower. */
+export function easeOut(t: number): number {
+  return 1 - (1 - t) ** 2;
+}
+
 export function easeInOut(t: number): number {
   return t * t * (3 - 2 * t);
 }

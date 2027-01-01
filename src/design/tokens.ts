@@ -36,6 +36,12 @@ export const playColors: ButtonColors = {
   side: green[600],
 };
 
+export const skipColors: ButtonColors = {
+  up: [orange[100], orange[300]],
+  down: [orange[200], orange[400]],
+  side: orange[600],
+};
+
 export const explosionColors: ButtonColors = {
   up: [indigo[100], indigo[300]],
   down: [indigo[200], indigo[300]],
