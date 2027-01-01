@@ -83,7 +83,7 @@ const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [[color.i
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
 export function splitFruit(fruit: Breakable, lines: Point[][]) {
-  const copy = smallCopy(fruit.inside);
+  const copy = smallCopy(fruit.whole);
   const N = copy.width;
   const canvas = makeCanvas(N, N);
   const c = context2d(canvas, { willReadFrequently: true });
@@ -142,12 +142,12 @@ const OUTLINE_OFFSETS: Point[] = [
 ];
 const MARGIN = 5;
 
-/** The inside of a fruit without its cuts, at full size: the edges of the pieces come from here. */
-function cutPicture({ inside }: Breakable, cuts: Point[][]): HTMLCanvasElement {
-  const { width } = inside;
+/** A fruit without its cuts, at full size: the edges of the pieces come from here. */
+function cutPicture({ whole }: Breakable, cuts: Point[][]): HTMLCanvasElement {
+  const { width } = whole;
   const picture = makeCanvas(width, width);
   const c = context2d(picture);
-  c.drawImage(inside, 0, 0);
+  c.drawImage(whole, 0, 0);
   c.globalCompositeOperation = "destination-out";
   useFruitUnits(c, width);
   cutOut(c, cuts);
@@ -161,7 +161,7 @@ function renderRegion(
   labels: Int16Array,
   region: Region,
 ): HTMLCanvasElement {
-  const N = gridOf(fruit.inside);
+  const N = gridOf(fruit.whole);
   const w = region.x1 - region.x0 + 1 + MARGIN * 2;
   const h = region.y1 - region.y0 + 1 + MARGIN * 2;
   const mask = makeCanvas(w, h);
@@ -186,23 +186,23 @@ function renderRegion(
   maskContext.putImageData(image, 0, 0);
 
   const k = picture.width / N;
-  const flesh = makeCanvas(w * k, h * k);
-  const fleshContext = context2d(flesh);
-  fleshContext.drawImage(mask, 0, 0, flesh.width, flesh.height);
-  fleshContext.globalCompositeOperation = "source-in";
-  fleshContext.drawImage(picture, -(region.x0 - MARGIN) * k, -(region.y0 - MARGIN) * k);
+  const shape = makeCanvas(w * k, h * k);
+  const shapeContext = context2d(shape);
+  shapeContext.drawImage(mask, 0, 0, shape.width, shape.height);
+  shapeContext.globalCompositeOperation = "source-in";
+  shapeContext.drawImage(picture, -(region.x0 - MARGIN) * k, -(region.y0 - MARGIN) * k);
 
-  const piece = makeCanvas(flesh.width, flesh.height);
+  const piece = makeCanvas(shape.width, shape.height);
   const c = context2d(piece);
   const edge = Math.max(1.5, k * 0.8);
-  for (const [dx, dy] of OUTLINE_OFFSETS) c.drawImage(flesh, dx * edge, dy * edge);
+  for (const [dx, dy] of OUTLINE_OFFSETS) c.drawImage(shape, dx * edge, dy * edge);
   c.globalCompositeOperation = "source-in";
   c.fillStyle = fruit.outline;
   c.fillRect(0, 0, piece.width, piece.height);
   c.globalCompositeOperation = "source-over";
-  c.drawImage(flesh, 0, 0);
+  c.drawImage(shape, 0, 0);
   freeCanvas(mask);
-  freeCanvas(flesh);
+  freeCanvas(shape);
   return piece;
 }
 
@@ -213,8 +213,8 @@ export function* makePieces(
   cuts: Point[][],
 ): Generator<void, Piece[]> {
   const { S, D } = view;
-  const N = gridOf(kind.inside);
-  const k = kind.inside.width / N / D;
+  const N = gridOf(kind.whole);
+  const k = kind.whole.width / N / D;
   const parts: (Pick<Piece, "image" | "cx" | "cy" | "dx" | "dy"> & { region: Region })[] = [];
   const picture = cutPicture(kind, cuts);
   let isDone = false;

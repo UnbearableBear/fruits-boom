@@ -4,7 +4,7 @@ import { controlSize, giantSize, stroke } from "../../design/sizes.ts";
 import { color, explosionColors } from "../../design/tokens.ts";
 import { drawCentered } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
-import { type Context } from "../../lib/canvas.ts";
+import { type Context, freeCanvas } from "../../lib/canvas.ts";
 import { type Circle, type Point, smoothLine, toLocal } from "../../lib/geometry.ts";
 import { TAU, rand } from "../../lib/math.ts";
 import { Button } from "../../ui/button.ts";
@@ -20,7 +20,7 @@ import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
 import { cutsThrough } from "../../world/explosion/pieces.ts";
 import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
-import { type Fruit, freeFruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
+import { type Fruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
 import { type FruitName } from "../../world/fruits/shapes.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
@@ -68,7 +68,8 @@ function giantCenterY(): number {
 function enlarge(name: FruitName): Fruit {
   const source = fruitNamed(name);
   const radius = giantRadius(name);
-  return { ...source, ...renderFruit(source, radius), radius, faceScale: source.faceScale * 0.85 };
+  const whole = renderFruit(source, radius);
+  return { ...source, whole, radius, faceScale: source.faceScale * 0.85 };
 }
 
 function clearStrokes(): void {
@@ -98,7 +99,7 @@ export function launchGiant(): void {
 }
 
 function freeGiant(giant: GiantFruit): void {
-  freeFruit(giant.kind);
+  freeCanvas(giant.kind.whole);
   freeCuts(giant.cuts);
   Object.assign(giant, { cuts: {}, paintedCuts: "" } satisfies Partial<GiantFruit>);
 }
@@ -236,7 +237,7 @@ function burst({ x, y, kind, lines, pieces }: Swelling): void {
   }
   celebrate(Math.min(6, 2 + Math.floor(count / 4)), 0.4, "giant");
   // The pieces have their own pictures.
-  freeFruit(kind);
+  freeCanvas(kind.whole);
 }
 
 export function updateGiant(giant: GiantFruit, dt: number): void {

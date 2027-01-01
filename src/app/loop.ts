@@ -25,7 +25,7 @@ import { drawFireworks, updateFireworks } from "../world/fireworks.ts";
 import { buildFruitSprites } from "../world/fruits/fruits.ts";
 import { drawParticles, updateParticles } from "../world/particles.ts";
 import { PARTY_LENGTH, game } from "../world/state.ts";
-import { cancelPointers } from "./input.ts";
+import { cancelPointers, updateSunTaps } from "./input.ts";
 import { playButton, playButtonPlace } from "./play-button.ts";
 import { drawTrail } from "./trail.ts";
 
@@ -51,6 +51,7 @@ export function step(dt: number): void {
   updateMoods(dt);
   for (const button of buttons) button.update(dt);
   updateCuts();
+  updateSunTaps();
   updateSwellings(dt);
   updateSkyBody(dt);
   updateClouds(dt);

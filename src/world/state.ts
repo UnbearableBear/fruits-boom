@@ -98,7 +98,7 @@ export interface Piece {
 }
 
 /** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
-export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
+export type Breakable = Pick<Fruit, "whole" | "outline" | "juice" | "radius">;
 
 /** Cuts, and the light that comes out of them. */
 export type CutPictures = Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>;
@@ -207,6 +207,8 @@ export const game = {
   total: 0,
   streak: 0,
   launched: 0,
+  /** The fruits before the giant one were skipped: the level stays. */
+  skipped: false,
   plan: [] as Wave[],
   queue: [] as QueuedFruit[],
   waitTime: 0,

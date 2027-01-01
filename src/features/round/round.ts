@@ -66,6 +66,7 @@ export function startRound(): void {
     total: plan.reduce((sum, wave) => sum + wave.count, 0),
     streak: 0,
     launched: 0,
+    skipped: false,
     // Some can still be falling after a round that was cut short.
     fruits: [],
     plan,
@@ -87,8 +88,24 @@ export function quitRound(): void {
   showResults();
 }
 
+/** Brings the giant fruit at once, if it has not come yet. The fruits in the air go on. */
+export function skipToGiant(): void {
+  const wave = game.plan.find(({ type }) => type === "giant");
+  if (!wave) return;
+  Object.assign(game, {
+    countdown: 0,
+    goFlash: 0,
+    plan: [],
+    queue: [],
+    waitTime: 0,
+    skipped: true,
+  } satisfies Partial<typeof game>);
+  startWave(wave);
+}
+
 function endRound(): void {
-  adjustDifficulty(game.score, game.total);
+  // The fruits that did not come out were not missed.
+  if (!game.skipped) adjustDifficulty(game.score, game.total);
   showResults();
 }
 

@@ -150,7 +150,6 @@ function paintWord(word: number): PaintedWord {
   }
   const kind = {
     whole: image,
-    inside: image,
     outline: titleColors.border,
     juice: titleColors.juices[word],
     radius: side / 3,

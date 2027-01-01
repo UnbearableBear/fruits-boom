@@ -117,12 +117,10 @@ for (const [name, accent] of Object.entries(levelColors)) {
 const fruits = section("Fruits");
 for (const kind of [...FRUITS, ...ROTTEN]) {
   const name = kind.rotten ? `rotten ${kind.source.name}` : kind.name;
-  for (const side of ["whole", "inside"] as const)
-    specimen(fruits, side === "whole" ? name : "", 180, 200, () => {
-      drawCentered(kind[side], kind.radius * 3);
-      if (side === "inside") return;
-      drawFace({ kind, x: 0, y: 0, angle: 0, blinkOffset: 1, blinkEvery: 3 }, "smile");
-    });
+  specimen(fruits, name, 180, 200, () => {
+    drawCentered(kind.whole, kind.radius * 3);
+    drawFace({ kind, x: 0, y: 0, angle: 0, blinkOffset: 1, blinkEvery: 3 }, "smile");
+  });
 }
 
 const faces = section("Expressions");
