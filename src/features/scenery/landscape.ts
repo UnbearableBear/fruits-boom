@@ -1,3 +1,4 @@
+import { easeInOut } from "../../design/motion.ts";
 import {
   DAY,
   NIGHT,
@@ -238,20 +239,21 @@ export function buildScenery(): void {
   };
 }
 
-/** Once the night has fallen, it hides the day completely: no need to draw both. */
-const isFullNight = () => game.night > 0.995;
-
 /** Draws the day, then the night over it as it falls. */
 function drawLayer(layer: keyof Layers, top: number): void {
   if (!scenery) return;
+  // It gets dark while the sun sets and the moon rises.
+  const night = easeInOut(game.moon);
+  // Once the night has fallen, it hides the day completely: no need to draw both.
+  const isFullNight = night > 0.995;
   const paint = (image: HTMLCanvasElement) =>
     g.drawImage(image, 0, top, view.W, image.height / view.D);
-  if (!isFullNight()) {
+  if (!isFullNight) {
     paint(scenery.day[layer]);
     if (layer === "sky") drawClouds();
   }
-  if (game.night > 0.01) {
-    g.globalAlpha = isFullNight() ? 1 : game.night;
+  if (night > 0.01) {
+    g.globalAlpha = isFullNight ? 1 : night;
     paint(scenery.night[layer]);
     g.globalAlpha = 1;
   }

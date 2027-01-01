@@ -19,7 +19,7 @@ import { heart, star } from "../src/world/stickers.ts";
 
 /* Everything that the game is made of, drawn by the code of the game. Only for development: it is never built. */
 
-const { color, playColors, explosionColors, levelColors } = tokens;
+const { color, playColors, skipColors, explosionColors, levelColors } = tokens;
 
 document.body.style.setProperty("--ink", color.ink);
 document.body.style.setProperty("--surface", color.surface);
@@ -86,7 +86,11 @@ const symbol = (c: Context, r: number, shadow?: string) => {
   c.arc(0, 0, r * 0.3, 0, Math.PI * 2);
   c.fill();
 };
-for (const [name, colors] of Object.entries({ play: playColors, explosion: explosionColors })) {
+for (const [name, colors] of Object.entries({
+  play: playColors,
+  skip: skipColors,
+  explosion: explosionColors,
+})) {
   for (const down of [false, true]) {
     // Buttons are placed on the screen, not around the center of the box.
     const place = () => ({ x: 0, y: 0, r: 50 });

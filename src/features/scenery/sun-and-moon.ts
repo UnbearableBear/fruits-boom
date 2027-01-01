@@ -1,18 +1,16 @@
-import { duration, easeInOut } from "../../design/motion.ts";
+import { duration, easeOut } from "../../design/motion.ts";
 import { skyColors } from "../../design/scenery.ts";
-import { confettiLife, confettiSize, pen, skySize } from "../../design/sizes.ts";
-import { SPARKLES } from "../../design/tokens.ts";
+import { pen, skySize } from "../../design/sizes.ts";
 import { drawDisc, drawStill } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context, fillEllipse } from "../../lib/canvas.ts";
 import { type Circle, inCircle } from "../../lib/geometry.ts";
 import { TAU, clamp } from "../../lib/math.ts";
-import { addSprite } from "../../world/particles.ts";
+import { throwSparks } from "../../world/fireworks.ts";
 import { sfx } from "../../world/sounds.ts";
 import { game } from "../../world/state.ts";
-import { star } from "../../world/stickers.ts";
 
-/** The only thing in the scenery that reacts to a tap: the sun or the moon swells, then casts stars. */
+/** The only thing in the scenery that reacts to a tap: the sun or the moon swells, then casts sparks. */
 const SWELL = duration.grand;
 let castTime = 9;
 
@@ -28,7 +26,8 @@ function skySpot(): Circle {
 export function skyBody(): Circle & { isMoon: boolean } {
   const { x, y, r } = skySpot();
   const isMoon = game.moon > 0.5;
-  const height = easeInOut(Math.abs(game.moon - 0.5) * 2);
+  // Fast behind the hills, then slower and slower: the sky is never empty for long.
+  const height = easeOut(Math.abs(game.moon - 0.5) * 2);
   const hidden = view.H * 0.8 + r * 1.6;
   return { x, y: hidden + (y - hidden) * height, r, isMoon };
 }
@@ -64,34 +63,20 @@ function paintSkyFace(c: Context, joy: number, ink: string): void {
   c.fill();
 }
 
+/** The light around the sun and the moon, which breathes slowly. */
+function drawHalo(r: number, joy: number, outer: string, inner: string): void {
+  const glow = 1 + 0.04 * Math.sin(game.time * 2) * (0.4 + joy);
+  drawDisc(outer, 0, 0, r * 1.55 * glow);
+  drawDisc(inner, 0, 0, r * 1.27 * glow);
+}
+
 function drawSunDisc(r: number, joy: number): void {
-  g.save();
-  g.rotate(game.time * 0.2);
-  const longest = r * 0.54;
-  for (let i = 0; i < 10; i++) {
-    g.rotate(TAU / 10);
-    const length = r * (0.34 + 0.14 * Math.sin(game.time * 2 + i * 2) * (0.4 + joy));
-    g.save();
-    g.translate(0, -r * 1.08);
-    g.scale(1, length / longest);
-    drawStill("ray", 0, 0, longest, 1, (c) => {
-      c.fillStyle = skyColors.ray;
-      c.beginPath();
-      c.moveTo(-r * 0.2, 0);
-      c.lineTo(0, -longest);
-      c.lineTo(r * 0.2, 0);
-      c.fill();
-    });
-    g.restore();
-  }
-  g.restore();
+  drawHalo(r, joy, skyColors.sunHalo, skyColors.sunHaloInner);
   drawDisc(skyColors.sun, 0, 0, r);
 }
 
 function drawMoonDisc(r: number, joy: number): void {
-  const glow = 1 + 0.04 * Math.sin(game.time * 2) * (0.4 + joy);
-  drawDisc(skyColors.halo, 0, 0, r * 1.55 * glow);
-  drawDisc(skyColors.haloInner, 0, 0, r * 1.27 * glow);
+  drawHalo(r, joy, skyColors.halo, skyColors.haloInner);
   drawStill("moon", 0, 0, r * 1.05, 1, (c) => paintMoon(c, r));
 }
 
@@ -137,27 +122,15 @@ export function drawSunAndMoon(): void {
   g.restore();
 }
 
-function castStars(): void {
-  const { x, y, r } = skyBody();
-  const { S, R } = view;
-  for (let i = 0; i < 16; i++) {
-    const a = (i * TAU) / 16;
-    addSprite(star(SPARKLES[0]), x + Math.cos(a) * r, y + Math.sin(a) * r, {
-      vx: Math.cos(a) * 0.5 * S,
-      vy: Math.sin(a) * 0.5 * S,
-      life: confettiLife.short[1],
-      size: confettiSize.small[1] * R,
-      gravity: 0.3 * S,
-      drag: 1.2,
-      spin: 4,
-    });
-  }
+function castSparks(): void {
+  const { x, y, r, isMoon } = skyBody();
+  throwSparks(x, y, r * 3, !isMoon);
 }
 
 export function updateSkyBody(dt: number): void {
   const before = castTime;
   castTime += dt;
-  if (before <= SWELL && castTime > SWELL) castStars();
+  if (before <= SWELL && castTime > SWELL) castSparks();
 }
 
 export function overSkyBody(x: number, y: number): boolean {
@@ -170,7 +143,7 @@ export function tapSkyBody(x: number, y: number): boolean {
   if (!overSkyBody(x, y)) return false;
   if (castTime >= 1) {
     castTime = 0;
-    sfx.castStars();
+    sfx.castSparks();
   }
   return true;
 }

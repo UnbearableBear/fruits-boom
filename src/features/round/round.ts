@@ -1,6 +1,6 @@
 import { setPlaying } from "../../engine/platform.ts";
 import { isPortrait, view } from "../../engine/view.ts";
-import { pick, rand, shuffled } from "../../lib/math.ts";
+import { bag, pick, rand, shuffled } from "../../lib/math.ts";
 import {
   adjustDifficulty,
   difficulty,
@@ -11,10 +11,9 @@ import {
   scatter,
 } from "../../world/difficulty.ts";
 import { dropPieces, dropSwellings } from "../../world/explosion/swelling.ts";
-import { addRocket } from "../../world/fireworks.ts";
-import { type AnyFruit, FRUITS, type Fruit, ROTTEN } from "../../world/fruits/fruits.ts";
-import { sfx, stopParty } from "../../world/sounds.ts";
-import { PARTY_LENGTH, type QueuedFruit, type Wave, cutShare, game } from "../../world/state.ts";
+import { type AnyFruit, FRUITS, ROTTEN } from "../../world/fruits/fruits.ts";
+import { sfx, stopMusic } from "../../world/sounds.ts";
+import { type QueuedFruit, type Wave, game } from "../../world/state.ts";
 import { COUNTDOWN_BEAT } from "./countdown.ts";
 import { dropGiant, launchGiant, updateGiant } from "./giant.ts";
 
@@ -55,7 +54,7 @@ export function makePlan(level = difficulty.level): Wave[] {
 
 export function startRound(): void {
   setPlaying(true);
-  stopParty();
+  stopMusic();
   dropSwellings();
   dropPieces();
   const plan = makePlan();
@@ -81,10 +80,12 @@ export function startRound(): void {
   } satisfies Partial<typeof game>);
 }
 
-/** Goes to the results at once. The level stays: the fruits that did not come out were not missed. */
+/** Goes to the results at once, as if all the fruits had been cut: the whole show. The level stays. */
 export function quitRound(): void {
   dropGiant();
-  Object.assign(game, { countdown: 0, goFlash: 0 } satisfies Partial<typeof game>);
+  Object.assign(game, { countdown: 0, goFlash: 0, score: game.total } satisfies Partial<
+    typeof game
+  >);
   showResults();
 }
 
@@ -114,20 +115,10 @@ function showResults(): void {
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;
-  // One short party, then everything calms down.
-  game.sunJoy = PARTY_LENGTH;
-  sfx.party();
-  for (let i = 0; i < 5 + Math.ceil(cutShare() * 7); i++)
-    addRocket(i * 0.8, 0.14, 0.86, 0.12, 0.34);
 }
-
-let bag: Fruit[] = [];
 
 /** Every fruit comes out once before any comes back. */
-function nextFruit(): Fruit {
-  if (!bag.length) bag = shuffled(FRUITS);
-  return bag.pop() ?? pick(FRUITS);
-}
+const nextFruit = bag(FRUITS);
 
 function launch({ kind, x, height, vx }: QueuedFruit): void {
   const r = kind.radius;

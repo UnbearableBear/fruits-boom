@@ -1,4 +1,4 @@
-import { duration, easeInOut, jelly, progress, swellTime } from "../../design/motion.ts";
+import { duration, easeInOut, easeOut, jelly, progress, swellTime } from "../../design/motion.ts";
 import { titleColors } from "../../design/pictures.ts";
 import { RAINBOW } from "../../design/tokens.ts";
 import { drawCentered, forgetSprites } from "../../engine/sprites.ts";
@@ -53,7 +53,8 @@ const LETTERS = WORDS.join("").length;
 const ALL_LANDED = FIRST_POP + (LETTERS - 1) * POP_GAP + FLIGHT_TIME;
 
 /** When the first letter of each word leaves the play button, for the last time so far. */
-const returns = [FIRST_POP, FIRST_POP + WORDS[0].length * POP_GAP];
+const firstPops = () => [FIRST_POP, FIRST_POP + WORDS[0].length * POP_GAP];
+let returns = firstPops();
 
 const popTime = ({ word, place }: Letter): number => returns[word] + place * POP_GAP;
 
@@ -173,6 +174,12 @@ function burstWord(word: number): void {
 
 function paintedWords(): PaintedWord[] {
   return (painted ??= WORDS.map((_, word) => paintWord(word)));
+}
+
+/** The letters fly out again, when the first screen comes back. */
+export function restartTitle(): void {
+  returns = firstPops();
+  show = null;
 }
 
 /** Frees the pictures, which are large, when they are no longer needed or have to change size. No word may be exploding. */
@@ -337,7 +344,7 @@ export function drawTitle(button: Circle): void {
       g.save();
       const { x, y } = letterPlace(letter, place);
       const flight = progress(age, FLIGHT_TIME);
-      const share = 1 - (1 - flight) ** 2;
+      const share = easeOut(flight);
       const jump = jumpProgress(letter, time);
       const height = Math.sin(jump * Math.PI) * 0.22;
       // Stretched in the air, squashed just before and after.

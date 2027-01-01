@@ -9,6 +9,11 @@ import { game } from "../../world/state.ts";
 import { openPanel } from "./panel.ts";
 import { paintWrench } from "./pictures.ts";
 
+/** They come a little late: the arrow that skips the fireworks was there, and children tap several times. */
+const DELAY = 1.5;
+
+const isThere = () => game.phase === "home" && game.phaseTime >= DELAY;
+
 export function settingsIcon(): Circle {
   const { W, H } = view;
   const r = fitScreen(controlSize.small);
@@ -17,14 +22,13 @@ export function settingsIcon(): Circle {
 
 /** What a tap here does. Moving away from the icon is a slash, maybe on the fruit behind. */
 export function settingsAt(x: number, y: number): (() => void) | null {
-  return game.phase !== "playing" && inCircle(settingsIcon(), x, y, 1.4) ? openPanel : null;
+  return isThere() && inCircle(settingsIcon(), x, y, 1.4) ? openPanel : null;
 }
 
 export function drawSettingsIcon(): void {
-  if (game.phase === "playing") return;
+  if (!isThere()) return;
   const { x, y, r } = settingsIcon();
-  const shown = game.phase === "home" ? 1 : progress(game.phaseTime, duration.slow);
-  if (shown <= 0) return;
+  const shown = progress(game.phaseTime - DELAY, duration.normal);
   g.save();
   g.translate(x, y);
   g.scale(shown, shown);

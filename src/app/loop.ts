@@ -1,6 +1,8 @@
 import { forgetSizedSprites } from "../engine/sprites.ts";
 import { fitToWindow, g, view } from "../engine/view.ts";
-import { drawCocktail, updateCocktail } from "../features/results/cocktail.ts";
+import { placeHearts, updateShow } from "../features/results/show.ts";
+import { skipButton } from "../features/results/skip.ts";
+import { DAWN, DUSK, isNightOver } from "../features/results/timeline.ts";
 import { drawCountdown, updateCountdown } from "../features/round/countdown.ts";
 import { drawFruit, updateFruits } from "../features/round/flying.ts";
 import { drawGiant, explosionButton, resizeGiant } from "../features/round/giant.ts";
@@ -8,7 +10,6 @@ import { drawMud, updateStains } from "../features/round/mud.ts";
 import { updateSpawner } from "../features/round/round.ts";
 import { updateClouds } from "../features/scenery/clouds.ts";
 import { buildScenery, drawGround, drawSky } from "../features/scenery/landscape.ts";
-import { drawRainbow } from "../features/scenery/rainbow.ts";
 import { drawSunAndMoon, updateSkyBody } from "../features/scenery/sun-and-moon.ts";
 import { drawSettingsIcon } from "../features/settings/icon.ts";
 import { drawTitle, forgetTitle, updateTitle } from "../features/title/title.ts";
@@ -24,21 +25,13 @@ import {
 import { drawFireworks, updateFireworks } from "../world/fireworks.ts";
 import { buildFruitSprites } from "../world/fruits/fruits.ts";
 import { drawParticles, updateParticles } from "../world/particles.ts";
-import { PARTY_LENGTH, game } from "../world/state.ts";
+import { game } from "../world/state.ts";
 import { cancelPointers, updateSunTaps, updateTaps } from "./input.ts";
-import { playButton, playButtonPlace } from "./play-button.ts";
+import { goHome, playButton, playButtonPlace } from "./play-button.ts";
 import { drawTrail } from "./trail.ts";
 
-/** How long the sun and the moon take to swap, in seconds. */
-const DUSK = 2;
-const DAWN = 4;
-
 function updateMoods(dt: number): void {
-  const results = game.phase === "results";
-  const party = results && game.phaseTime < PARTY_LENGTH;
-  game.night += ((party ? 1 : 0) - game.night) * Math.min(1, dt * (party ? 5 : 1.1));
-  game.moon = clamp(game.moon + (party ? dt / DUSK : -dt / DAWN), 0, 1);
-  game.rainbow += ((results ? 1 : 0) - game.rainbow) * Math.min(1, dt * 3);
+  game.moon = clamp(game.moon + (game.phase === "results" ? dt / DUSK : -dt / DAWN), 0, 1);
   game.sunJoy = Math.max(0, game.sunJoy - dt);
   game.disgust = Math.max(0, game.disgust - dt);
   game.goFlash = Math.max(0, game.goFlash - dt);
@@ -58,7 +51,10 @@ export function step(dt: number): void {
   updateClouds(dt);
   game.shake = Math.max(0, game.shake - dt);
   updatePieces(dt);
-  if (game.phase === "results") updateCocktail(dt);
+  if (game.phase === "results") {
+    updateShow(dt);
+    if (isNightOver()) goHome();
+  }
   updateTitle(dt);
   if (game.phase === "playing") {
     if (game.countdown > 0) updateCountdown(dt);
@@ -79,10 +75,10 @@ export function draw(): void {
   if (game.shake > 0) {
     g.translate(Math.sin(T * 60) * game.shake * R * 0.22, Math.cos(T * 71) * game.shake * R * 0.18);
   }
-  drawRainbow();
+  drawFireworks(true);
   drawSunAndMoon();
   // Fireworks stay behind the landscape.
-  drawFireworks();
+  drawFireworks(false);
   drawGround();
   // Rotten fruits go in front.
   game.fruits.sort((a, b) => Number(a.kind.rotten) - Number(b.kind.rotten));
@@ -96,8 +92,8 @@ export function draw(): void {
   drawCountdown();
   drawMud();
   drawTitle(playButtonPlace());
-  drawCocktail();
   playButton.draw();
+  skipButton.draw();
   for (const pointer of game.pointers.values()) drawTrail(pointer, true);
   for (const pointer of game.fadingTrails) drawTrail(pointer, false);
   // Over the trails: the title also slashes itself.
@@ -133,6 +129,7 @@ export function resize(): void {
     rocket.endX *= kx;
     rocket.endY *= ky;
   }
+  placeHearts();
   resizeGiant();
   cancelPointers();
   forgetTitle();

@@ -15,8 +15,8 @@ interface ButtonOptions {
   /** Where the button is, or null while it cannot be pressed: it is not drawn either. */
   place: () => Circle | null;
   colors: ButtonColors;
-  /** From 0 to 1, for a button that fades in. */
-  opacity?: () => number;
+  /** From 0 to 1, for a button that grows as it comes, and shrinks as it leaves. */
+  presence?: () => number;
   /** Draws the symbol, centered on 0,0. A `shadow` color replaces its own colors. */
   symbol: (c: Context, r: number, shadow?: string) => void;
   /** Runs when the finger lifts: browsers only allow some things, like full screen, at that very moment. */
@@ -103,11 +103,13 @@ export class Button {
     if (!place) return;
     const { x, y, r } = place;
     g.save();
-    g.globalAlpha = this.options.opacity?.() ?? 1;
+    const presence = this.options.presence?.() ?? 1;
+    g.globalAlpha = presence;
+    g.translate(x, y);
+    g.scale(0.5 + presence * 0.5, 0.5 + presence * 0.5);
     if (this.sink < 0.01) {
-      drawStill(`button ${this.options.colors.side}`, x, y, r * 1.3, 1, (c) => this.paint(c, r, 0));
+      drawStill(`button ${this.options.colors.side}`, 0, 0, r * 1.3, 1, (c) => this.paint(c, r, 0));
     } else {
-      g.translate(x, y);
       this.paint(g, r, this.sink);
     }
     g.restore();

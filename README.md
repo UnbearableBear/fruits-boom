@@ -33,7 +33,7 @@ The official version is on Cloudflare Workers, at [fruits-boom.com](https://frui
 
 - Add the game to the home screen, then start it from there to play in full screen.
 - A web page cannot fully block the Back button or the swipes that leave the game. To keep a child in the game, use screen pinning on Android, or Guided Access on iPhone and iPad.
-- Four quick taps on the sun bring the giant fruit, one second later. Five end the round at once.
+- Four quick taps on the sun bring the giant fruit, one second later. Five end the round at once, with the fireworks of a perfect round.
 - The button in the bottom right corner opens the settings: the difficulty and the sound. The game starts at the easiest level. By default, the level goes up after a round with all the fruits, or all but one, and down with less than 75% of them.
 
 ## How it works
