@@ -103,6 +103,25 @@ export type Breakable = Pick<Fruit, "whole" | "outline" | "juice" | "radius">;
 /** Cuts, and the light that comes out of them. */
 export type CutPictures = Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>;
 
+/** A connected part of a fruit once it is cut, on the grid of the split. */
+export interface Region {
+  id: number;
+  count: number;
+  sumX: number;
+  sumY: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** How a fruit breaks. `extensions` are the short cuts added to reach its edge. */
+export interface Split {
+  labels: Int16Array;
+  regions: Region[];
+  extensions: Point[][];
+}
+
 export interface Swelling {
   kind: Breakable;
   /** The giant fruit: the round waits for its explosion. */
@@ -124,6 +143,8 @@ export interface Swelling {
   vy: number;
   angle: number;
   lines: Point[][];
+  /** Along these lines, if it is already known: it is slow to compute. */
+  split: Split | null;
   pieces: Piece[];
   /** The cuts and their light. With several stages, they spread from the start of each line. */
   stages: CutPictures[];

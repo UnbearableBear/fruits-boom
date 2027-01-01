@@ -10,6 +10,24 @@ export const SOLID = 110;
 /** Small copies: reading a picture back from the graphics card is slow on phones, so it is done once for each one. */
 const smallCopies = new WeakMap<HTMLCanvasElement, ImageData>();
 
+/** Paints the small copy from the same shapes, instead of reading the picture back from the graphics card. */
+export function paintSmallCopy(
+  picture: HTMLCanvasElement,
+  paint: (c: Context, size: number) => void,
+): void {
+  const N = gridOf(picture);
+  const canvas = makeCanvas(N, N);
+  const c = context2d(canvas, { willReadFrequently: true });
+  paint(c, N);
+  smallCopies.set(picture, c.getImageData(0, 0, N, N));
+  freeCanvas(canvas);
+}
+
+/** For a picture with the same shape as another one. */
+export function shareSmallCopy(from: HTMLCanvasElement, to: HTMLCanvasElement): void {
+  smallCopies.set(to, smallCopy(from));
+}
+
 export function smallCopy(picture: HTMLCanvasElement): ImageData {
   let copy = smallCopies.get(picture);
   if (!copy) {

@@ -3,7 +3,7 @@ import { view } from "../../engine/view.ts";
 import { type Context, context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { type Point, simplify } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
-import { type Breakable, type Piece } from "../state.ts";
+import { type Breakable, type Piece, type Region, type Split } from "../state.ts";
 import { strokeLines } from "./cuts.ts";
 import { SOLID, gridOf, isOn, smallCopy, useFruitUnits } from "./grid.ts";
 
@@ -14,17 +14,6 @@ const CUT_WIDTH = 5;
 
 /** A cut that takes less than this share of a fruit does not count. */
 const MIN_SHARE = 0.05;
-
-interface Region {
-  id: number;
-  count: number;
-  sumX: number;
-  sumY: number;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
 
 /** Finds the connected solid areas, largest first. */
 function findRegions(c: Context, N: number): { labels: Int16Array; regions: Region[] } {
@@ -74,15 +63,17 @@ function isRealCut(regions: Region[]): boolean {
   return regions.length > 1 && 1 - regions[0].count / total >= MIN_SHARE;
 }
 
-/** Would this stroke really cut the fruit, or only scratch it? */
-export const cutsThrough = (fruit: Breakable, line: Point[]): boolean =>
-  isRealCut(splitFruit(fruit, [line]).regions);
+/** Splits a fruit along this stroke. Returns null if it would only scratch it. */
+export function cutThrough(fruit: Breakable, line: Point[]): Split | null {
+  const split = splitFruit(fruit, [line]);
+  return isRealCut(split.regions) ? split : null;
+}
 
 /** Opens these lines in a picture, for the gaps between the pieces. Any solid color does it: it erases. */
 const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [[color.ink, CUT_WIDTH]]);
 
 /** Cuts a fruit along the strokes. Returns its regions and the short cuts added to reach the edge. */
-export function splitFruit(fruit: Breakable, lines: Point[][]) {
+export function splitFruit(fruit: Breakable, lines: Point[][]): Split {
   const copy = smallCopy(fruit.whole);
   const N = copy.width;
   const canvas = makeCanvas(N, N);
