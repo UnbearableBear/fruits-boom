@@ -8,6 +8,7 @@ import { type Context, freeCanvas } from "../../lib/canvas.ts";
 import { type Circle, type Point, smoothLine, toLocal } from "../../lib/geometry.ts";
 import { TAU, rand } from "../../lib/math.ts";
 import { Button } from "../../ui/button.ts";
+import { keepActive } from "../../world/cutting.ts";
 import { fallSpeed } from "../../world/difficulty.ts";
 import {
   CRACK_STAGES,
@@ -16,7 +17,7 @@ import {
   freeCuts,
   paintCuts,
 } from "../../world/explosion/cuts.ts";
-import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
+import { isOn, lengthOn, smallCopy } from "../../world/explosion/grid.ts";
 import { cutThrough } from "../../world/explosion/pieces.ts";
 import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
@@ -130,6 +131,8 @@ function activeStrokes(): Stroke[] {
   return [...game.pointers.values()].flatMap((p) => p.stroke ?? []);
 }
 
+const placeOf = ({ x, y, angle, kind }: GiantFruit) => ({ x, y, angle, radius: kind.radius });
+
 export function strokeGiant(
   pointer: Pointer,
   ax: number,
@@ -139,8 +142,8 @@ export function strokeGiant(
 ): void {
   const { giant } = game;
   if (!giant || giant.time < ENTRANCE_TIME || giant.leaving) return;
-  const { radius, juice } = giant.kind;
-  const place = { x: giant.x, y: giant.y, angle: 0, radius };
+  const { juice } = giant.kind;
+  const place = placeOf(giant);
   const from = toLocal(place, ax, ay);
   const to = toLocal(place, bx, by);
   pointer.stroke ??= { points: [from], inside: 0 };
@@ -240,11 +243,22 @@ function burst({ x, y, kind, lines, pieces }: Swelling): void {
   freeCanvas(kind.whole);
 }
 
+/** Fingers in the middle of a cut, even slow or still: this fruit does not fly away. */
+function keepStrokesActive(giant: GiantFruit): void {
+  const place = placeOf(giant);
+  const copy = smallCopy(giant.kind.whole);
+  for (const pointer of game.pointers.values()) {
+    if (!pointer.stroke || pointer.stroke.inside < MIN_STROKE) continue;
+    if (isOn(copy, toLocal(place, pointer.x, pointer.y))) keepActive(pointer);
+  }
+}
+
 export function updateGiant(giant: GiantFruit, dt: number): void {
   const { H } = view;
   const { radius } = giant.kind;
   giant.time += dt;
   if (activeStrokes().length) giant.lastTouched = giant.time;
+  keepStrokesActive(giant);
   if (giant.leaving) {
     giant.vy += fallSpeed() * dt;
     giant.y += giant.vy * dt;

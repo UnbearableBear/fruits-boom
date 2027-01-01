@@ -105,6 +105,16 @@ export const sfx = {
     const voice = play("boom", 0, small ? 0.75 : 0.6, small ? 1 : 1.8);
     if (voice) fadeOut(voice, small ? 0.15 : 0.4, small ? 0.1 : 0.25);
   },
+  /** The giant fruit: the same cannon, deeper, then slowed thuds that roll away under it. Its own echo is too quiet. */
+  explodeGiant: () => {
+    if (!isAllowed()) return;
+    play("boom", 0, 0.6, 1.8);
+    play("boom", 0.03, 0.38, 1.2);
+    // Louder than this, they add up and distort.
+    play("thud", 0.04, 0.5, 0.7);
+    play("thud", 0.45, 0.38, 0.4);
+    play("thud", 1, 0.3, 0.2);
+  },
   castStars: () => {
     play("whoosh1", 0.15, 0.55, 0.4);
     play("splash", 0.68, 1.1, 0.6);

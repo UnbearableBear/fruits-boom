@@ -66,16 +66,20 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
     const { kind } = fruit;
     const { radius } = kind;
     if (!isInReach(fruit)) continue;
+    const isGone = () => fruit.dead || !game.fruits.includes(fruit);
     const target = () => {
+      if (isGone()) return null;
       const { x, y, angle } = fruit;
       return { x, y, angle, radius, circles: [{ x, y, r: radius }], exit: 1.15 };
     };
     followCut(pointer, fruit, target, segment, (path) => {
-      if (fruit.dead || !game.fruits.includes(fruit)) return;
       const split = cutThrough(kind, path);
-      if (!split) return;
-      explodeFruit(fruit, { path, split });
-      if (!kind.rotten) celebrateCombo(++pointer.cuts);
+      if (!split) return null;
+      return () => {
+        if (isGone()) return;
+        explodeFruit(fruit, { path, split });
+        if (!kind.rotten) celebrateCombo(++pointer.cuts);
+      };
     });
   }
 }

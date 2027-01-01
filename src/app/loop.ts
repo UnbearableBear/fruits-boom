@@ -25,7 +25,7 @@ import { drawFireworks, updateFireworks } from "../world/fireworks.ts";
 import { buildFruitSprites } from "../world/fruits/fruits.ts";
 import { drawParticles, updateParticles } from "../world/particles.ts";
 import { PARTY_LENGTH, game } from "../world/state.ts";
-import { cancelPointers, updateSunTaps } from "./input.ts";
+import { cancelPointers, updateSunTaps, updateTaps } from "./input.ts";
 import { playButton, playButtonPlace } from "./play-button.ts";
 import { drawTrail } from "./trail.ts";
 
@@ -51,6 +51,7 @@ export function step(dt: number): void {
   updateMoods(dt);
   for (const button of buttons) button.update(dt);
   updateCuts();
+  updateTaps();
   updateSunTaps();
   updateSwellings(dt);
   updateSkyBody(dt);
@@ -97,11 +98,11 @@ export function draw(): void {
   drawTitle(playButtonPlace());
   drawCocktail();
   playButton.draw();
-  for (const pointer of game.pointers.values()) drawTrail(pointer);
-  game.fadingTrails.forEach(drawTrail);
+  for (const pointer of game.pointers.values()) drawTrail(pointer, true);
+  for (const pointer of game.fadingTrails) drawTrail(pointer, false);
   // Over the trails: the title also slashes itself.
   drawSettingsIcon();
-  game.fadingTrails = game.fadingTrails.filter((p) => p.trail.length > 1);
+  game.fadingTrails = game.fadingTrails.filter((p) => p.trail.length > 0);
 }
 
 /** Adapts everything to the window, including a round in progress. */

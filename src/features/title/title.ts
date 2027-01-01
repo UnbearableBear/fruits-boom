@@ -219,13 +219,16 @@ function sliceWord(pointer: Pointer, word: number, segment: Segment): void {
   if (!isThere(word)) return;
   const { kind, x, y } = paintedWords()[word];
   // A finger may pass a little over or under some letters: the word is curved.
-  const target = { x, y, angle: 0, radius: kind.radius, circles: wordSpots(word), exit: 1.6 };
+  const circles = wordSpots(word);
+  // Half a letter: a slash through one word often ends just over the other one.
+  const minCut = circles[0].r * 0.95;
+  const target = { x, y, angle: 0, radius: kind.radius, circles, exit: 1.6, minCut };
   followCut(
     pointer,
     kind,
-    () => target,
+    () => (isThere(word) ? target : null),
     segment,
-    (path) => cutWord(word, path),
+    (path) => () => cutWord(word, path),
   );
 }
 
@@ -253,6 +256,8 @@ function startSlash(word: number): void {
   const from: Point = [x - dx, y - dy];
   const pointer = newPointer(...from, Math.floor(rand(0, RAINBOW.length)));
   pointer.trailTime = SLASH_TRAIL_TIME;
+  // Slow, so that children can follow it, but it cuts.
+  pointer.activeUntil = Infinity;
   game.pointers.set(SLASH_ID, pointer);
   slash = { pointer, word, from, to: [x + dx, y + dy], start: game.phaseTime };
   sfx.swish();

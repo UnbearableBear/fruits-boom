@@ -183,7 +183,8 @@ function updateSwelling(swelling: Swelling, dt: number): void {
   }
   game.pieces.push(...swelling.pieces);
   game.shake = Math.max(game.shake, swelling.small ? 0.07 : 0.16);
-  sfx.explode(swelling.small);
+  if (swelling.giant) sfx.explodeGiant();
+  else sfx.explode(swelling.small);
   swelling.onBurst(swelling);
 }
 
