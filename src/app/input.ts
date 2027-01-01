@@ -4,7 +4,7 @@ import { canvas, view } from "../engine/view.ts";
 import { popAt, slice } from "../features/round/flying.ts";
 import { endStroke, strokeGiant } from "../features/round/giant.ts";
 import { wipeMud } from "../features/round/mud.ts";
-import { quitRound } from "../features/round/round.ts";
+import { quitRound, skipToGiant } from "../features/round/round.ts";
 import { tapSkyBody } from "../features/scenery/sun-and-moon.ts";
 import { settingsAt } from "../features/settings/icon.ts";
 import { explodeWordAt, sliceTitle } from "../features/title/title.ts";
@@ -16,18 +16,29 @@ import { type Pointer, game, newPointer } from "../world/state.ts";
 /** During a round, a finger that stays longer is not a tap, in seconds. */
 const TAP_TIME = 0.4;
 
-/** For grown-ups: this many taps on the sun end the round, with less than a second between two of them. */
+/** For grown-ups: this many taps on the sun bring the giant fruit, or end the round. */
+const SKIP_TAPS = 4;
 const QUIT_TAPS = 5;
-const QUIT_GAP = 1;
+/** Between two of these taps, in seconds. Without another tap for this long, they are over. */
+const SUN_TAP_GAP = 1;
 let sunTaps = 0;
 let lastSunTap = 0;
 
 function countSunTap(): void {
-  sunTaps = game.time - lastSunTap < QUIT_GAP ? sunTaps + 1 : 1;
+  sunTaps = game.time - lastSunTap < SUN_TAP_GAP ? sunTaps + 1 : 1;
   lastSunTap = game.time;
   if (sunTaps < QUIT_TAPS) return;
   sunTaps = 0;
   quitRound();
+}
+
+/** Brings the giant fruit only once it is too late for the tap that would end the round instead. */
+export function updateSunTaps(): void {
+  if (game.phase !== "playing") sunTaps = 0;
+  if (!sunTaps || game.time - lastSunTap < SUN_TAP_GAP) return;
+  const isSkip = sunTaps === SKIP_TAPS;
+  sunTaps = 0;
+  if (isSkip) skipToGiant();
 }
 
 let nextColor = 0;

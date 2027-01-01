@@ -207,6 +207,8 @@ export const game = {
   total: 0,
   streak: 0,
   launched: 0,
+  /** The fruits before the giant one were skipped: the level stays. */
+  skipped: false,
   plan: [] as Wave[],
   queue: [] as QueuedFruit[],
   waitTime: 0,

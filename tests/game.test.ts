@@ -651,6 +651,66 @@ test("five quick taps on the sun end the round, and keep the level", async () =>
   expect(errors).toEqual([]);
 });
 
+test("four quick taps on the sun bring the giant fruit, once a fifth can no longer come", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const tapSun = (times: number) => {
+      for (let i = 0; i < times; i++) {
+        const { x, y } = driver.sun();
+        driver.tap(x, y);
+        if (i < times - 1) driver.advance(0.2);
+      }
+    };
+    const status = () => {
+      const { phase, giant } = driver.status();
+      return { phase, giant };
+    };
+    driver.difficulty.level = 5;
+    driver.pressPlay();
+    driver.advance(0.2);
+    tapSun(3);
+    driver.advance(1.1);
+    const three = status();
+    tapSun(4);
+    driver.advance(0.9);
+    const waiting = status();
+    driver.advance(0.2);
+    const four = status();
+    const { countdown } = driver.status();
+    // Cuts it, and goes to the results.
+    driver.advance(1);
+    const place = driver.giantPlace();
+    if (place) driver.stroke(place.x - place.r * 1.3, place.y, place.x + place.r * 1.3, place.y);
+    driver.pressExplosion();
+    driver.advance(8);
+    const end = status();
+    const { level } = driver.difficulty;
+    // A late fifth tap ends the round, and no giant fruit comes.
+    driver.pressPlay();
+    driver.advance(4);
+    tapSun(4);
+    driver.advance(0.9);
+    tapSun(1);
+    const five = status();
+    driver.advance(1.5);
+    return { three, waiting, four, countdown, end, level, five, after: status() };
+  });
+  const playing = { phase: "playing", giant: false };
+  const results = { phase: "results", giant: false };
+  expect(seen).toEqual({
+    three: playing,
+    waiting: playing,
+    four: { phase: "playing", giant: true },
+    countdown: 0,
+    end: results,
+    level: 5,
+    five: results,
+    after: results,
+  });
+  expect(errors).toEqual([]);
+});
+
 test("the settings work with the keyboard", async () => {
   const { page, errors } = await openGame(844, 390);
   await page.evaluate(() => {
