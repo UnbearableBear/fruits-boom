@@ -127,9 +127,9 @@ export function freeCuts(pictures: CutPictures): void {
   Object.values(pictures).forEach(freeCanvas);
 }
 
+/** Dark, for the light to stand out when it comes. */
 const slitPens = (fruit: Breakable): [string, number][] => [
   [fruit.outline, SLIT_WIDTH],
-  [lightColors.core, 7.2],
   [fruit.juice, 4],
 ];
 const HALO_PENS = [42, 38, 34, 31, 28, 25, 22, 19, 16, 13, 11].map((width, i): [string, number] => [

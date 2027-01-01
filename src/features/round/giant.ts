@@ -271,7 +271,8 @@ function paintStrokes(giant: GiantFruit, lines: Point[][]): void {
   const key = lines.map((line) => line.length).join();
   if (key === giant.paintedCuts) return;
   giant.paintedCuts = key;
-  for (const _ of paintCuts(giant.cuts, giant.kind, lines));
+  // Only the cuts: their light comes with the explosion.
+  paintCuts(giant.cuts, giant.kind, lines).next();
 }
 
 export function drawGiant(): void {
@@ -289,7 +290,7 @@ export function drawGiant(): void {
   drawCentered(giant.kind.whole, giant.kind.radius * 3);
   drawFace(giant, strokes.length ? "laugh" : "smile");
   paintStrokes(giant, strokes);
-  if (strokes.length) drawCutPictures(giant.cuts, giant.kind.radius * 3, 1, 0);
+  if (strokes.length) drawCutPictures(giant.cuts, giant.kind.radius * 3, 0, 0);
   g.restore();
 }
 

@@ -148,9 +148,9 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
-  it("lights the cuts of the giant fruit in the same way before and during its explosion", async () => {
+  it("keeps the look of the cuts when the giant fruit starts to explode, then lights them", async () => {
     const { page, errors } = await openGame(width, height);
-    const [before, after] = await page.evaluate(() => {
+    const [before, after, lit] = await page.evaluate(() => {
       const { driver } = window;
       driver.slashGiant([[-1.3, 0.1, 1.3, 0.1]]);
       // Time for the trail of the finger to fade.
@@ -161,13 +161,16 @@ describe.concurrent.each([
       const open = look();
       driver.pressExplosion();
       driver.advance(0.01);
-      return [open, look()];
+      const start = look();
+      driver.advance(0.5);
+      return [open, start, look()];
     });
     before.forEach((color, i) =>
       color.forEach((value, k) => expect(Math.abs(value - after[i][k])).toBeLessThan(12)),
     );
-    // Light in the middle, whatever the color of the juice.
-    expect(Math.min(...before[0])).toBeGreaterThan(200);
+    // The color of the juice, then light.
+    expect(Math.min(...before[0])).toBeLessThan(170);
+    expect(Math.min(...lit[0])).toBeGreaterThan(200);
     expect(errors).toEqual([]);
   });
 

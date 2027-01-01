@@ -208,8 +208,7 @@ export function drawSwelling(swelling: Swelling): void {
   const shakeX = Math.sin(game.time * 46) * 0.05 * shake;
   const shakeY = Math.cos(game.time * 51) * 0.04 * shake;
   const isCut = swelling.cause === "cut";
-  // The cuts of a giant fruit are already lit while fingers make them.
-  const light = swelling.giant && isCut ? 1 : clamp(progress * 2.2, 0, 1);
+  const light = clamp(progress * 2.2, 0, 1);
   g.save();
   g.translate(swelling.x + shakeX, swelling.y + shakeY);
   g.rotate(swelling.angle);
