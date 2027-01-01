@@ -270,7 +270,9 @@ describe.concurrent.each([
     await page.screenshot({ path: `screenshots/settings-${name}.png` });
 
     const slider = settings.getByRole("slider", { name: "Difficulty" });
-    expect(await slider.inputValue()).toBe("3");
+    // The easiest level, which adapts.
+    expect(await slider.inputValue()).toBe("1");
+    expect(await settings.getByRole("checkbox", { name: "Adjust automatically" }).isChecked()).toBe(true); // prettier-ignore
     await touch(slider, 0.95);
     expect(await slider.inputValue()).toBe("10");
     await touch(settings.getByText("Adjust automatically"));
@@ -575,7 +577,7 @@ test("the settings work with the keyboard", async () => {
   const focused = () => page.evaluate(() => document.activeElement?.ariaLabel);
   expect(await focused()).toBe("Difficulty");
   await page.keyboard.press("ArrowRight");
-  expect(await page.evaluate(() => localStorage.getItem("level"))).toBe("3");
+  expect(await page.evaluate(() => localStorage.getItem("level"))).toBe("1");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Space");
   expect(await page.evaluate(() => localStorage.getItem("auto"))).toBe("0");

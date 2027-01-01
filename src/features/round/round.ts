@@ -80,7 +80,7 @@ export function startRound(): void {
 
 function endRound(): void {
   setPlaying(false);
-  adjustDifficulty(cutShare());
+  adjustDifficulty(game.score, game.total);
   for (const mud of game.mud) mud.life = Math.min(mud.life, 0.6);
   game.phase = "results";
   game.phaseTime = 0;

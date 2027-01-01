@@ -13,14 +13,15 @@ const { fruitsPerRound, levelChange, rottenPerRound, scatter } =
 
 describe("difficulty", () => {
   it.each([
-    [40, 2],
-    [38, 2],
-    [30, 1],
+    [40, 1],
+    [39, 1],
+    [38, 0],
+    [30, 0],
     [29, -1],
     [20, -1],
     [19, -3],
   ])("changes after %i fruits out of 40 by %i", (score, change) => {
-    expect(levelChange(score / 40)).toBe(change);
+    expect(levelChange(score, 40)).toBe(change);
   });
 });
 
