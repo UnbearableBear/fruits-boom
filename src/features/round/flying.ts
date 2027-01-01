@@ -5,6 +5,7 @@ import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
 import { type Segment, followCut, openCuts } from "../../world/cutting.ts";
 import { crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
+import { cutsThrough } from "../../world/explosion/pieces.ts";
 import { makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit } from "../../world/fruits/fruits.ts";
@@ -64,7 +65,7 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
       return { x, y, angle, radius, circles: [{ x, y, r: radius }], exit: 1.15 };
     };
     followCut(pointer, fruit, target, segment, (path) => {
-      if (fruit.dead || !game.fruits.includes(fruit)) return;
+      if (fruit.dead || !game.fruits.includes(fruit) || !cutsThrough(kind, path)) return;
       explodeFruit(fruit, path);
       if (!kind.rotten) celebrateCombo(++pointer.cuts);
     });

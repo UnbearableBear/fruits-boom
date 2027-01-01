@@ -12,6 +12,9 @@ import { SOLID, gridOf, isOn, smallCopy, useFruitUnits } from "./grid.ts";
 /** Of the gap between the pieces, in fruit units. */
 const CUT_WIDTH = 5;
 
+/** A cut that takes less than this share of a fruit does not count. */
+const MIN_SHARE = 0.05;
+
 interface Region {
   id: number;
   count: number;
@@ -66,6 +69,15 @@ function findRegions(c: Context, N: number): { labels: Int16Array; regions: Regi
   return { labels, regions: kept };
 }
 
+function isRealCut(regions: Region[]): boolean {
+  const total = regions.reduce((sum, region) => sum + region.count, 0);
+  return regions.length > 1 && 1 - regions[0].count / total >= MIN_SHARE;
+}
+
+/** Would this stroke really cut the fruit, or only scratch it? */
+export const cutsThrough = (fruit: Breakable, line: Point[]): boolean =>
+  isRealCut(splitFruit(fruit, [line]).regions);
+
 /** Opens these lines in a picture, for the gaps between the pieces. Any solid color does it: it erases. */
 const cutOut = (c: Context, lines: Point[][]) => strokeLines(c, lines, [[color.ink, CUT_WIDTH]]);
 
@@ -106,30 +118,12 @@ export function splitFruit(fruit: Breakable, lines: Point[][]) {
     for (let i = 1; i < n - 1; i++) extend(s[i], s[i - 1], 14);
   }
   let result = findRegions(c, N);
-  if (result.regions.length < 2) {
+  if (!isRealCut(result.regions)) {
     // The stroke stayed in the middle: carry it through to the edges.
     const s = simplify(lines[0], 9);
     const n = s.length;
     extend(s[0], s[1], 300);
     extend(s[n - 1], s[n - 2], 300);
-    result = findRegions(c, N);
-  }
-  if (result.regions.length < 2) {
-    // The stroke only took a sliver off the edge: crack the fruit from there, through its center.
-    const [x, y] = lines[0][lines[0].length >> 1];
-    const k = 200 / (Math.hypot(x, y) || 1);
-    const crack: Point[] =
-      k < 200
-        ? [
-            [x * k, y * k],
-            [-x * k, -y * k],
-          ]
-        : [
-            [0, -200],
-            [0, 200],
-          ];
-    extensions.push(crack);
-    cutOut(c, [crack]);
     result = findRegions(c, N);
   }
   freeCanvas(canvas);

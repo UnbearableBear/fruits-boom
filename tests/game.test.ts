@@ -94,9 +94,12 @@ describe.concurrent.each([
       expect(cut.pieces[1]).toBeGreaterThan(height);
     }
     await page.screenshot({ path: `screenshots/cuts-${name}.png` });
-    // A stroke past the flesh of a thin fruit still leaves two real pieces.
-    const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
-    expect(banana.pieces.length).toBeGreaterThan(1);
+    // A scratch does nothing: the fruit can still be cut.
+    const scratches = await page.evaluate(() => [
+      window.driver.scratchFruit("banana", 0.9),
+      window.driver.scratchFruit("lemon", 0.75),
+    ]);
+    expect(scratches).toEqual(Array(2).fill({ flying: 1, swelling: false, cutAfter: true }));
     expect(errors).toEqual([]);
   });
 
@@ -167,12 +170,21 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("draws the cuts of a giant fruit inside it", async () => {
+    const { page, errors } = await openGame(width, height);
+    const outside = await page.evaluate(() => window.driver.cutPaintOutside());
+    expect(outside).toHaveLength(10);
+    // In hundredths of what is painted: only the soft edges of the picture.
+    for (const { name, share } of outside) expect(share, name).toBeLessThan(0.5);
+    expect(errors).toEqual([]);
+  });
+
   it("keeps the cuts made on the leaves, and always breaks the giant fruit", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {
       const { driver } = window;
-      // Each of the 7 giant fruits: the crown of the pineapple, then a sliver at the top of all of them.
-      return [-1.2, -0.95].map((y) =>
+      // Each of the 7 giant fruits: the crown of the pineapple, then a stroke at the top of all of them.
+      return [-1.05, -0.95].map((y) =>
         Array.from({ length: 7 }, () => {
           driver.slashGiant([[-1.4, y, 1.4, y - 0.03]]);
           const { name, cuts } = driver.giantCuts();
@@ -182,11 +194,11 @@ describe.concurrent.each([
         }),
       );
     });
-    const [crown, sliver] = results;
+    const [crown, top] = results;
     expect(crown.filter(({ cuts }) => cuts)).toEqual([{ name: "pineapple", cuts: 1, pieces: 2 }]);
-    const cut = sliver.filter(({ cuts }) => cuts);
-    expect(cut.length).toBeGreaterThan(3);
-    for (const { name, pieces } of cut) expect(pieces, name).toBeGreaterThan(1);
+    // Only a scratch on the round ones: it does not count, and they crack by themselves.
+    expect(top.find(({ name }) => name === "watermelon")?.cuts).toBe(0);
+    for (const { name, pieces } of top) expect(pieces, name).toBeGreaterThan(1);
     expect(errors).toEqual([]);
   });
 

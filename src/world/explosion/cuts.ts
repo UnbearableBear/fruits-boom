@@ -30,23 +30,31 @@ export function strokeLines(
   }
 }
 
+/** Of the widest pen, in fruit units. */
+const SLIT_WIDTH = 9.5;
+
 /**
- * Draws cuts while the finger makes them, straight on the screen, around 0,0. Only the parts that are on the fruit are
- * drawn: a mask that moves is slow.
+ * Draws cuts while the finger makes them, straight on the screen, around 0,0. Only the parts that are on the fruit over
+ * their whole width are drawn: a mask that moves is slow.
  */
 export function drawOpenCuts(kind: Breakable, paths: Point[][]): void {
   const copy = smallCopy(kind.whole);
   const visible: Point[][] = [];
   for (const path of paths) {
     let part: Point[] = [];
-    for (const point of path) {
-      if (!isOn(copy, point)) {
+    path.forEach((point, i) => {
+      const [x, y] = point;
+      const [ax, ay] = path[Math.max(0, i - 1)];
+      const [bx, by] = path[Math.min(path.length - 1, i + 1)];
+      const k = SLIT_WIDTH / 2 / (Math.hypot(bx - ax, by - ay) || 1);
+      const [dx, dy] = [(ay - by) * k, (bx - ax) * k];
+      if (!isOn(copy, [x + dx, y + dy]) || !isOn(copy, [x - dx, y - dy])) {
         part = [];
-        continue;
+        return;
       }
       part.push(point);
       if (part.length === 2) visible.push(part);
-    }
+    });
   }
   if (!visible.length) return;
   g.save();
@@ -71,7 +79,7 @@ export function drawCuts(
 }
 
 export const slitPens = (fruit: Breakable): [string, number][] => [
-  [fruit.outline, 9.5],
+  [fruit.outline, SLIT_WIDTH],
   [lightColors.core, 7.2],
   [fruit.juice, 4],
 ];
