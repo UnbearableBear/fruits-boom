@@ -65,6 +65,7 @@ export function makeSwelling(
     vx: 0,
     vy: 0,
     angle: 0,
+    split: null,
     pieces: [],
     stageCount: 1,
     stages: [],
@@ -79,7 +80,8 @@ export function makeSwelling(
 function* prepare(swelling: Swelling): Generator<void, void> {
   const { kind, lines, stages } = swelling;
   smallCopy(kind.whole);
-  const { labels, regions, extensions } = splitFruit(kind, lines);
+  const { labels, regions, extensions } = swelling.split ?? splitFruit(kind, lines);
+  swelling.split = null;
   yield;
   const count = swelling.stageCount;
   // Once it bursts, only the pieces are still useful.

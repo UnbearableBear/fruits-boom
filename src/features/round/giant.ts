@@ -17,7 +17,7 @@ import {
   paintCuts,
 } from "../../world/explosion/cuts.ts";
 import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
-import { cutsThrough } from "../../world/explosion/pieces.ts";
+import { cutThrough } from "../../world/explosion/pieces.ts";
 import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
@@ -163,7 +163,7 @@ export function endStroke(pointer: Pointer): void {
   pointer.stroke = null;
   if (inside < MIN_STROKE) return;
   const line = smoothLine(points);
-  if (cutsThrough(giant.kind, line)) giant.strokes.push({ points: line, inside });
+  if (cutThrough(giant.kind, line)) giant.strokes.push({ points: line, inside });
 }
 
 export function explosionButtonPlace(giant: GiantFruit): Circle {

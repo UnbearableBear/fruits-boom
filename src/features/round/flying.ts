@@ -5,13 +5,19 @@ import { type Point } from "../../lib/geometry.ts";
 import { rand } from "../../lib/math.ts";
 import { type Segment, followCut, openCuts } from "../../world/cutting.ts";
 import { crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
-import { cutsThrough } from "../../world/explosion/pieces.ts";
+import { cutThrough } from "../../world/explosion/pieces.ts";
 import { makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit } from "../../world/fruits/fruits.ts";
 import { addDrops, addConfetti } from "../../world/particles.ts";
 import { sfx } from "../../world/sounds.ts";
-import { type FlyingFruit, type Pointer, type Swelling, game } from "../../world/state.ts";
+import {
+  type FlyingFruit,
+  type Pointer,
+  type Split,
+  type Swelling,
+  game,
+} from "../../world/state.ts";
 import { star } from "../../world/stickers.ts";
 import { drawFace, drawFlies, drawStink } from "./faces.ts";
 import { splashMud } from "./mud.ts";
@@ -65,8 +71,10 @@ export function slice(pointer: Pointer, ...segment: Segment): void {
       return { x, y, angle, radius, circles: [{ x, y, r: radius }], exit: 1.15 };
     };
     followCut(pointer, fruit, target, segment, (path) => {
-      if (fruit.dead || !game.fruits.includes(fruit) || !cutsThrough(kind, path)) return;
-      explodeFruit(fruit, path);
+      if (fruit.dead || !game.fruits.includes(fruit)) return;
+      const split = cutThrough(kind, path);
+      if (!split) return;
+      explodeFruit(fruit, { path, split });
       if (!kind.rotten) celebrateCombo(++pointer.cuts);
     });
   }
@@ -92,7 +100,7 @@ export function popAt(x: number, y: number): (() => void) | null {
 }
 
 /** Along this cut, or along cracks. */
-function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
+function explodeFruit(fruit: FlyingFruit, cut?: { path: Point[]; split: Split }): void {
   if (fruit.dead) return;
   const { kind, x, y, vx, vy, angle } = fruit;
   fruit.dead = true;
@@ -118,8 +126,16 @@ function explodeFruit(fruit: FlyingFruit, cut?: Point[]): void {
     sfx.cut(kind);
     addDrops(x, y, kind.juice, 6, 0.4 * view.S);
   }
-  const lines = cut ? [cut] : crackLines([0], 5, 165);
-  startSwelling(makeSwelling({ kind, cause: cut ? "cut" : "cracks", lines, ...motion }));
+  const lines = cut ? [cut.path] : crackLines([0], 5, 165);
+  startSwelling(
+    makeSwelling({
+      kind,
+      cause: cut ? "cut" : "cracks",
+      lines,
+      split: cut?.split ?? null,
+      ...motion,
+    }),
+  );
 }
 
 export function updateFruits(dt: number): void {

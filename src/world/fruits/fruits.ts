@@ -1,9 +1,10 @@
 import { fruitColors, fruitLight, rottenColors } from "../../design/fruits.ts";
 import { pen } from "../../design/sizes.ts";
 import { view } from "../../engine/view.ts";
-import { context2d, fillEllipse, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
+import { type Context, context2d, fillEllipse, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
 import { TAU } from "../../lib/math.ts";
+import { paintSmallCopy, shareSmallCopy } from "../explosion/grid.ts";
 import { type FruitName, type FruitShape, SHAPES } from "./shapes.ts";
 
 export interface Fruit extends FruitShape {
@@ -39,7 +40,12 @@ const highlightY: Partial<Record<FruitName, number>> = { pear: 20, pineapple: -1
 export function renderFruit(fruit: Fruit, radius: number): HTMLCanvasElement {
   const k = (radius * view.D) / 100;
   const sprite = makeCanvas(300 * k, 300 * k);
-  const c = context2d(sprite);
+  paintFruit(context2d(sprite), fruit, k);
+  paintSmallCopy(sprite, (c, size) => paintFruit(c, fruit, size / 300));
+  return sprite;
+}
+
+function paintFruit(c: Context, fruit: Fruit, k: number): void {
   c.scale(k, k);
   c.translate(150, 150);
   c.lineJoin = "round";
@@ -64,7 +70,6 @@ export function renderFruit(fruit: Fruit, radius: number): HTMLCanvasElement {
   c.lineWidth = pen.medium;
   c.stroke();
   fruit.drawTop?.(c);
-  return sprite;
 }
 
 const blank = makeCanvas(1, 1);
@@ -137,5 +142,6 @@ export function buildFruitSprites(): void {
     freeCanvas(rotten.whole);
     rotten.radius = rotten.source.radius;
     rotten.whole = spoil(rotten.source.whole);
+    shareSmallCopy(rotten.source.whole, rotten.whole);
   }
 }
