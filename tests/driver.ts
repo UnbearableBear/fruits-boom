@@ -4,15 +4,19 @@ import { draw, step } from "../src/app/loop.ts";
 import { playButtonPlace, startGame } from "../src/app/play-button.ts";
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
 import { audioStatus } from "../src/engine/audio.ts";
-import { canvas, view } from "../src/engine/view.ts";
+import { drawCentered } from "../src/engine/sprites.ts";
+import { canvas, g, view } from "../src/engine/view.ts";
 import { hasParasol, juiceLevel } from "../src/features/results/cocktail.ts";
 import { explosionButtonPlace, launchGiant } from "../src/features/round/giant.ts";
 import { skyBody } from "../src/features/scenery/sun-and-moon.ts";
 import { settingsIcon } from "../src/features/settings/icon.ts";
 import { panel } from "../src/features/settings/panel.ts";
 import { titleLetters } from "../src/features/title/letters.ts";
+import { type Point, smoothLine } from "../src/lib/geometry.ts";
 import { difficulty } from "../src/world/difficulty.ts";
-import { type AnyFruit, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
+import { drawOpenCuts } from "../src/world/explosion/cuts.ts";
+import { dropSwellings } from "../src/world/explosion/swelling.ts";
+import { type AnyFruit, FRUITS, ROTTEN, fruitNamed } from "../src/world/fruits/fruits.ts";
 import type { FruitName } from "../src/world/fruits/shapes.ts";
 import { musicSource, sfx } from "../src/world/sounds.ts";
 import { type FlyingFruit, game } from "../src/world/state.ts";
@@ -177,6 +181,51 @@ export const driver = {
     draw();
     const pieces = game.pieces.slice(before).map((piece) => (piece.y - swelling.y) / r);
     return { cuts: lines.length, heights, pieces: pieces.sort((a, b) => a - b) };
+  },
+  /** Slashes a still fruit too close to its edge, then through its center. */
+  scratchFruit(name: FruitName, height: number) {
+    const kind = fruitNamed(name);
+    const [x, y, r] = [view.W / 2, view.H / 2, kind.radius];
+    game.fruits = [stillFruit(kind, x, y)];
+    dropSwellings();
+    const slash = (at: number) => stroke(x - r * 1.5, y + at * r, x + r * 1.5, y + at * r);
+    slash(height);
+    const flying = game.fruits.filter((fruit) => !fruit.dead).length;
+    const swelling = game.swellings.length > 0;
+    slash(0);
+    return { flying, swelling, cutAfter: game.swellings.length === 1 };
+  },
+  colorAt: (x: number, y: number) =>
+    Array.from(
+      g.getImageData(Math.round(x * view.D), Math.round(y * view.D), 1, 1).data.slice(0, 3),
+    ),
+  /** Draws open cuts in all directions and close to the edges, then covers them with a black fruit: what is left is outside. */
+  cutPaintOutside() {
+    const paint = () => {
+      const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+      return sum;
+    };
+    const lines = Array.from({ length: 24 }, (_, i) => {
+      const [cos, sin, far] = [Math.cos(i), Math.sin(i), (i / 23) * 100];
+      const at = (d: number): Point => [far * cos - d * sin, far * sin + d * cos];
+      return smoothLine([at(-150), at(150)]);
+    });
+    return FRUITS.map((fruit) => {
+      const kind = { ...fruit, radius: Math.min(view.W, view.H) * 0.3 };
+      g.save();
+      // The canvas of the game is opaque.
+      g.fillStyle = "black";
+      g.fillRect(0, 0, view.W, view.H);
+      g.translate(view.W / 2, view.H / 2);
+      drawOpenCuts(kind, lines);
+      const all = paint();
+      g.filter = "brightness(0)";
+      drawCentered(kind.whole, kind.radius * 3);
+      g.restore();
+      return { name: fruit.name, share: (100 * paint()) / all };
+    });
   },
   /** Slashes a flying fruit along a wave, while it rises. Returns the cut, in hundredths of its radius. */
   cutRisingFruit() {

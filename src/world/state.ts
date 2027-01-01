@@ -71,6 +71,10 @@ export interface GiantFruit {
   lastTouched: number;
   lastSound: number;
   strokes: Stroke[];
+  /** Of its strokes, and of those being made. The explosion goes on with them. */
+  cuts: CutPictures;
+  /** Changes with the strokes: the pictures are only painted again when needed. */
+  paintedCuts: string;
   leaving: boolean;
   vy: number;
 }
@@ -96,6 +100,9 @@ export interface Piece {
 /** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
 export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
 
+/** Cuts, and the light that comes out of them. */
+export type CutPictures = Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>;
+
 export interface Swelling {
   kind: Breakable;
   /** The giant fruit: the round waits for its explosion. */
@@ -119,7 +126,7 @@ export interface Swelling {
   lines: Point[][];
   pieces: Piece[];
   /** The cuts and their light. With several stages, they spread from the start of each line. */
-  stages: Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>[];
+  stages: CutPictures[];
   stageCount: number;
   /** Makes the stages, then the pieces. Null once it is over. */
   work: Generator<void, void> | null;

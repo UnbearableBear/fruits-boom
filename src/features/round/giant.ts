@@ -5,12 +5,19 @@ import { color, explosionColors } from "../../design/tokens.ts";
 import { drawCentered } from "../../engine/sprites.ts";
 import { fitScreen, g, isPortrait, view } from "../../engine/view.ts";
 import { type Context } from "../../lib/canvas.ts";
-import { type Circle, smoothLine, toLocal } from "../../lib/geometry.ts";
+import { type Circle, type Point, smoothLine, toLocal } from "../../lib/geometry.ts";
 import { TAU, rand } from "../../lib/math.ts";
 import { Button } from "../../ui/button.ts";
 import { fallSpeed } from "../../world/difficulty.ts";
-import { CRACK_STAGES, crackLines, drawOpenCuts } from "../../world/explosion/cuts.ts";
+import {
+  CRACK_STAGES,
+  crackLines,
+  drawCutPictures,
+  freeCuts,
+  paintCuts,
+} from "../../world/explosion/cuts.ts";
 import { lengthOn, smallCopy } from "../../world/explosion/grid.ts";
+import { cutsThrough } from "../../world/explosion/pieces.ts";
 import { dropSwellings, makeSwelling, startSwelling } from "../../world/explosion/swelling.ts";
 import { celebrate } from "../../world/fireworks.ts";
 import { type Fruit, freeFruit, fruitNamed, renderFruit } from "../../world/fruits/fruits.ts";
@@ -81,6 +88,8 @@ export function launchGiant(): void {
     lastTouched: 0,
     lastSound: -1,
     strokes: [],
+    cuts: {},
+    paintedCuts: "",
     leaving: false,
     vy: 0,
   };
@@ -88,8 +97,14 @@ export function launchGiant(): void {
   sfx.giantArrives();
 }
 
+function freeGiant(giant: GiantFruit): void {
+  freeFruit(giant.kind);
+  freeCuts(giant.cuts);
+  Object.assign(giant, { cuts: {}, paintedCuts: "" } satisfies Partial<GiantFruit>);
+}
+
 export function dropGiant(): void {
-  if (game.giant) freeFruit(game.giant.kind);
+  if (game.giant) freeGiant(game.giant);
   game.giant = null;
 }
 
@@ -97,7 +112,7 @@ export function dropGiant(): void {
 export function resizeGiant(): void {
   const { giant } = game;
   if (giant) {
-    freeFruit(giant.kind);
+    freeGiant(giant);
     giant.kind = enlarge(giant.kind.name);
     giant.x = view.W / 2;
     giant.y = giantCenterY();
@@ -144,8 +159,10 @@ export function endStroke(pointer: Pointer): void {
   const { giant } = game;
   if (!giant || !pointer.stroke) return;
   const { points, inside } = pointer.stroke;
-  if (inside >= MIN_STROKE) giant.strokes.push({ points: smoothLine(points), inside });
   pointer.stroke = null;
+  if (inside < MIN_STROKE) return;
+  const line = smoothLine(points);
+  if (cutsThrough(giant.kind, line)) giant.strokes.push({ points: line, inside });
 }
 
 export function explosionButtonPlace(giant: GiantFruit): Circle {
@@ -173,6 +190,7 @@ function detonate(giant: GiantFruit): void {
   game.giant = null;
   if (!strokes.length) {
     const lines = crackLines([-24, 24], 5, 165);
+    freeCuts(giant.cuts);
     const cracks = { cause: "cracks", lines, stageCount: CRACK_STAGES } as const;
     startSwelling(makeSwelling({ ...explosionOf(giant), ...cracks }));
     return;
@@ -180,7 +198,9 @@ function detonate(giant: GiantFruit): void {
   strokes.sort((a, b) => b.inside - a.inside);
   sfx.cut(giant.kind);
   const lines = strokes.map((s) => s.points);
-  startSwelling(makeSwelling({ ...explosionOf(giant), cause: "cut", lines }));
+  paintStrokes(giant, lines);
+  const stages = [giant.cuts];
+  startSwelling(makeSwelling({ ...explosionOf(giant), cause: "cut", lines, stages }));
 }
 
 /** Between the explosion and the results, in seconds. */
@@ -230,7 +250,7 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
     if (giant.y > H + radius * 2) {
       game.giant = null;
       game.streak = 0;
-      freeFruit(giant.kind);
+      freeGiant(giant);
     }
     return;
   }
@@ -246,6 +266,15 @@ export function updateGiant(giant: GiantFruit, dt: number): void {
 
 /* ---------- Drawing ---------- */
 
+/** Does nothing if the strokes are the same as last time. */
+function paintStrokes(giant: GiantFruit, lines: Point[][]): void {
+  const key = lines.map((line) => line.length).join();
+  if (key === giant.paintedCuts) return;
+  giant.paintedCuts = key;
+  // Only the cuts: their light comes with the explosion.
+  paintCuts(giant.cuts, giant.kind, lines).next();
+}
+
 export function drawGiant(): void {
   const { giant } = game;
   if (!giant) return;
@@ -260,7 +289,8 @@ export function drawGiant(): void {
   g.scale(1 + breath, 1 - breath);
   drawCentered(giant.kind.whole, giant.kind.radius * 3);
   drawFace(giant, strokes.length ? "laugh" : "smile");
-  drawOpenCuts(giant.kind, strokes);
+  paintStrokes(giant, strokes);
+  if (strokes.length) drawCutPictures(giant.cuts, giant.kind.radius * 3, 0, 0);
   g.restore();
 }
 

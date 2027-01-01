@@ -94,9 +94,12 @@ describe.concurrent.each([
       expect(cut.pieces[1]).toBeGreaterThan(height);
     }
     await page.screenshot({ path: `screenshots/cuts-${name}.png` });
-    // A stroke past the flesh of a thin fruit still leaves two real pieces.
-    const banana = await page.evaluate(() => window.driver.cutFruitAt("banana", 0.9));
-    expect(banana.pieces.length).toBeGreaterThan(1);
+    // A scratch does nothing: the fruit can still be cut.
+    const scratches = await page.evaluate(() => [
+      window.driver.scratchFruit("banana", 0.9),
+      window.driver.scratchFruit("lemon", 0.75),
+    ]);
+    expect(scratches).toEqual(Array(2).fill({ flying: 1, swelling: false, cutAfter: true }));
     expect(errors).toEqual([]);
   });
 
@@ -145,6 +148,32 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("keeps the look of the cuts when the giant fruit starts to explode, then lights them", async () => {
+    const { page, errors } = await openGame(width, height);
+    const [before, after, lit] = await page.evaluate(() => {
+      const { driver } = window;
+      driver.slashGiant([[-1.3, 0.1, 1.3, 0.1]]);
+      // Time for the trail of the finger to fade.
+      driver.advance(1);
+      const { x, y, r } = driver.giantPlace()!;
+      const look = () =>
+        [0, 0.03, 0.08, 0.14].map((d) => driver.colorAt(x - r * 0.75, y + r * (0.1 + d)));
+      const open = look();
+      driver.pressExplosion();
+      driver.advance(0.01);
+      const start = look();
+      driver.advance(0.5);
+      return [open, start, look()];
+    });
+    before.forEach((color, i) =>
+      color.forEach((value, k) => expect(Math.abs(value - after[i][k])).toBeLessThan(12)),
+    );
+    // The color of the juice, then light.
+    expect(Math.min(...before[0])).toBeLessThan(170);
+    expect(Math.min(...lit[0])).toBeGreaterThan(200);
+    expect(errors).toEqual([]);
+  });
+
   it("cracks the giant fruit by itself when it was not cut", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {
@@ -167,12 +196,21 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("draws open cuts inside the fruits", async () => {
+    const { page, errors } = await openGame(width, height);
+    const outside = await page.evaluate(() => window.driver.cutPaintOutside());
+    expect(outside).toHaveLength(10);
+    // In hundredths of what is painted: only the soft edges of the picture.
+    for (const { name, share } of outside) expect(share, name).toBeLessThan(0.5);
+    expect(errors).toEqual([]);
+  });
+
   it("keeps the cuts made on the leaves, and always breaks the giant fruit", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {
       const { driver } = window;
-      // Each of the 7 giant fruits: the crown of the pineapple, then a sliver at the top of all of them.
-      return [-1.2, -0.95].map((y) =>
+      // Each of the 7 giant fruits: the crown of the pineapple, then a stroke at the top of all of them.
+      return [-1.05, -0.95].map((y) =>
         Array.from({ length: 7 }, () => {
           driver.slashGiant([[-1.4, y, 1.4, y - 0.03]]);
           const { name, cuts } = driver.giantCuts();
@@ -182,11 +220,11 @@ describe.concurrent.each([
         }),
       );
     });
-    const [crown, sliver] = results;
+    const [crown, top] = results;
     expect(crown.filter(({ cuts }) => cuts)).toEqual([{ name: "pineapple", cuts: 1, pieces: 2 }]);
-    const cut = sliver.filter(({ cuts }) => cuts);
-    expect(cut.length).toBeGreaterThan(3);
-    for (const { name, pieces } of cut) expect(pieces, name).toBeGreaterThan(1);
+    // Only a scratch on the round ones: it does not count, and they crack by themselves.
+    expect(top.find(({ name }) => name === "watermelon")?.cuts).toBe(0);
+    for (const { name, pieces } of top) expect(pieces, name).toBeGreaterThan(1);
     expect(errors).toEqual([]);
   });
 
