@@ -2,13 +2,13 @@ import { easeInOut, swellTime } from "../../design/motion.ts";
 import { SPARKLES } from "../../design/tokens.ts";
 import { drawCentered } from "../../engine/sprites.ts";
 import { g, view } from "../../engine/view.ts";
-import { context2d, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
+import { freeCanvas } from "../../lib/canvas.ts";
 import { clamp, pick, rand } from "../../lib/math.ts";
 import { addConfetti } from "../particles.ts";
 import { sfx } from "../sounds.ts";
 import { type Piece, type Swelling, game } from "../state.ts";
 import { star } from "../stickers.ts";
-import { CORE_PENS, HALO_PENS, drawCuts, drawOpenCuts, slitPens } from "./cuts.ts";
+import { drawCutPictures, drawOpenCuts, freeCuts, paintCuts } from "./cuts.ts";
 import { smallCopy } from "./grid.ts";
 import { makePieces, splitFruit } from "./pieces.ts";
 
@@ -18,7 +18,7 @@ import { makePieces, splitFruit } from "./pieces.ts";
  */
 
 function freeStages({ stages }: Swelling): void {
-  for (const stage of stages) Object.values(stage).forEach(freeCanvas);
+  stages.forEach(freeCuts);
 }
 
 function freePieces(pieces: Piece[]): void {
@@ -81,7 +81,6 @@ function* prepare(swelling: Swelling): Generator<void, void> {
   smallCopy(kind.whole);
   const { labels, regions, extensions } = splitFruit(kind, lines);
   yield;
-  const sharp = Math.min(700, kind.whole.width);
   const count = swelling.stageCount;
   // Once it bursts, only the pieces are still useful.
   const isLate = () => swelling.progress >= 1;
@@ -89,24 +88,12 @@ function* prepare(swelling: Swelling): Generator<void, void> {
     const shown = shownAt(i, count);
     const visible = lines.map((line) => line.slice(0, Math.max(2, Math.ceil(line.length * shown))));
     if (i === count - 1) visible.push(...extensions);
-    const layer = (size: number, pens: [string, number][]) => {
-      const canvas = makeCanvas(size, size);
-      // The cuts open little by little.
-      const thin = pens.map(([color, width]): [string, number] => [
-        color,
-        width * (0.4 + 0.6 * shown),
-      ]);
-      drawCuts(context2d(canvas), size, visible, kind, thin);
-      return canvas;
-    };
-    const stage: Swelling["stages"][number] = { slit: layer(sharp, slitPens(kind)) };
-    stages.push(stage);
-    yield;
-    if (isLate()) break;
-    stage.core = layer(sharp, CORE_PENS);
-    yield;
-    if (isLate()) break;
-    stage.halo = layer(sharp / 2, HALO_PENS);
+    // The cuts open little by little.
+    const open = 0.4 + 0.6 * shown;
+    for (const _ of paintCuts((stages[i] ??= {}), kind, visible, open)) {
+      yield;
+      if (isLate()) break;
+    }
     yield;
   }
   swelling.pieces = yield* makePieces(kind, labels, regions, [...lines, ...extensions]);
@@ -220,22 +207,18 @@ export function drawSwelling(swelling: Swelling): void {
   const shake = view.R * progress * progress;
   const shakeX = Math.sin(game.time * 46) * 0.05 * shake;
   const shakeY = Math.cos(game.time * 51) * 0.04 * shake;
-  const pulse = 0.5 + 0.5 * Math.sin(swelling.time * 11 - 1.2);
-  const light = clamp(progress * 2.2, 0, 1);
-  const drawLayer = (image?: HTMLCanvasElement) => image && drawCentered(image, size);
+  const isCut = swelling.cause === "cut";
+  // The cuts of a giant fruit are already lit while fingers make them.
+  const light = swelling.giant && isCut ? 1 : clamp(progress * 2.2, 0, 1);
   g.save();
   g.translate(swelling.x + shakeX, swelling.y + shakeY);
   g.rotate(swelling.angle);
   g.scale(swelling.scale, swelling.scale);
-  drawLayer(kind.whole);
+  drawCentered(kind.whole, size);
   swelling.drawFace?.(progress);
   // Until its picture is ready.
-  if (swelling.cause === "cut" && !glow?.slit) drawOpenCuts(kind, swelling.lines);
-  drawLayer(glow?.slit);
-  g.globalAlpha = light * (0.62 + 0.38 * pulse);
-  drawLayer(glow?.halo);
-  g.globalAlpha = light * (0.8 + 0.2 * pulse);
-  drawLayer(glow?.core);
+  if (isCut && !glow?.slit) drawOpenCuts(kind, swelling.lines);
+  if (glow) drawCutPictures(glow, size, light, swelling.time);
   g.restore();
 }
 

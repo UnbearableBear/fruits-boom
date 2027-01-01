@@ -148,6 +148,29 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
+  it("lights the cuts of the giant fruit in the same way before and during its explosion", async () => {
+    const { page, errors } = await openGame(width, height);
+    const [before, after] = await page.evaluate(() => {
+      const { driver } = window;
+      driver.slashGiant([[-1.3, 0.1, 1.3, 0.1]]);
+      // Time for the trail of the finger to fade.
+      driver.advance(1);
+      const { x, y, r } = driver.giantPlace()!;
+      const look = () =>
+        [0, 0.03, 0.08, 0.14].map((d) => driver.colorAt(x - r * 0.75, y + r * (0.1 + d)));
+      const open = look();
+      driver.pressExplosion();
+      driver.advance(0.01);
+      return [open, look()];
+    });
+    before.forEach((color, i) =>
+      color.forEach((value, k) => expect(Math.abs(value - after[i][k])).toBeLessThan(12)),
+    );
+    // Light in the middle, whatever the color of the juice.
+    expect(Math.min(...before[0])).toBeGreaterThan(200);
+    expect(errors).toEqual([]);
+  });
+
   it("cracks the giant fruit by itself when it was not cut", async () => {
     const { page, errors } = await openGame(width, height);
     const results = await page.evaluate(() => {
@@ -170,7 +193,7 @@ describe.concurrent.each([
     expect(errors).toEqual([]);
   });
 
-  it("draws the cuts of a giant fruit inside it", async () => {
+  it("draws open cuts inside the fruits", async () => {
     const { page, errors } = await openGame(width, height);
     const outside = await page.evaluate(() => window.driver.cutPaintOutside());
     expect(outside).toHaveLength(10);

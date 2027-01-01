@@ -195,6 +195,10 @@ export const driver = {
     slash(0);
     return { flying, swelling, cutAfter: game.swellings.length === 1 };
   },
+  colorAt: (x: number, y: number) =>
+    Array.from(
+      g.getImageData(Math.round(x * view.D), Math.round(y * view.D), 1, 1).data.slice(0, 3),
+    ),
   /** Draws open cuts in all directions and close to the edges, then covers them with a black fruit: what is left is outside. */
   cutPaintOutside() {
     const paint = () => {
