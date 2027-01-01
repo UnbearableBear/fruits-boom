@@ -2,6 +2,7 @@ import { updateCursor } from "../src/app/cursor.ts";
 import { pointerCancel, pointerDown, pointerMove, pointerUp } from "../src/app/input.ts";
 import { draw, step } from "../src/app/loop.ts";
 import { playButtonPlace, startGame } from "../src/app/play-button.ts";
+import { visibleTrail } from "../src/app/trail.ts";
 /* Runs inside the page, served by Vite: plays the game faster than real time. */
 import { audioStatus } from "../src/engine/audio.ts";
 import { drawCentered } from "../src/engine/sprites.ts";
@@ -13,6 +14,7 @@ import { settingsIcon } from "../src/features/settings/icon.ts";
 import { panel } from "../src/features/settings/panel.ts";
 import { titleLetters } from "../src/features/title/letters.ts";
 import { type Point, smoothLine } from "../src/lib/geometry.ts";
+import { openCuts } from "../src/world/cutting.ts";
 import { difficulty } from "../src/world/difficulty.ts";
 import { drawOpenCuts } from "../src/world/explosion/cuts.ts";
 import { dropSwellings } from "../src/world/explosion/swelling.ts";
@@ -35,6 +37,14 @@ function stroke(ax: number, ay: number, bx: number, by: number): void {
   pointerDown(2, ax, ay);
   for (let i = 1; i <= 8; i++) pointerMove(2, ax + ((bx - ax) * i) / 8, ay + ((by - ay) * i) / 8);
   pointerUp(2);
+}
+
+/** Moves a finger that is down in a straight line, one step for each frame. */
+function drag(ax: number, ay: number, bx: number, by: number, frames: number): void {
+  for (let i = 1; i <= frames; i++) {
+    pointerMove(1, ax + ((bx - ax) * i) / frames, ay + ((by - ay) * i) / frames);
+    advance(1 / 60);
+  }
 }
 
 const stillFruit = (kind: AnyFruit, x: number, y: number): FlyingFruit => ({
@@ -73,6 +83,11 @@ export const driver = {
     game.fruits = [fruit];
     return { x: fruit.x, y, r: fruit.kind.radius };
   },
+  /** The cuts that show on the flying fruits while a finger makes them. */
+  openCuts: () => game.fruits.flatMap((fruit) => openCuts(fruit)).length,
+  /** How many points of the trails show, behind all the fingers. */
+  trail: () => [...game.pointers.values()].flatMap((p) => visibleTrail(p, true)).length,
+  drag,
   advance,
   audioStatus: () => ({ ...audioStatus(), music: musicSource() !== undefined }),
   /** How alike the music is where it goes back and where it goes back to: 1 is the same. */

@@ -1,3 +1,4 @@
+import { duration, progress } from "../design/motion.ts";
 import { RAINBOW, color } from "../design/tokens.ts";
 import { g, view } from "../engine/view.ts";
 import { TAU, clamp } from "../lib/math.ts";
@@ -9,13 +10,31 @@ const TRAIL_TIME = 0.26;
 const curve = (a: number, b: number, c: number, d: number, t: number) =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
-/** The colored ribbon behind a finger: a rainbow during a streak. One curve, that gets thinner little by little. */
-export function drawTrail({ trail, color: start, trailTime = TRAIL_TIME }: Pointer): void {
+/** It shows while the finger is active, and ends under a finger that is down. */
+export function visibleTrail(
+  { trail, activeUntil, x, y }: Pointer,
+  isDown: boolean,
+): Pointer["trail"] {
+  const { time } = game;
+  if (time > activeUntil) return [];
+  return isDown ? [...trail, { x, y, time }] : trail;
+}
+
+/**
+ * The colored ribbon behind a finger: a rainbow during a streak. One curve, that gets thinner little by little. The
+ * faster the finger, the longer the ribbon: it shrinks to a dot under a finger that stops.
+ */
+export function drawTrail(pointer: Pointer, isDown: boolean): void {
+  const { color: start, trailTime = TRAIL_TIME, activeUntil } = pointer;
   const T = game.time;
-  while (trail.length && T - trail[0].time > trailTime) trail.shift();
-  if (trail.length < 2) return;
+  while (pointer.trail.length && T - pointer.trail[0].time > trailTime) pointer.trail.shift();
+  const trail = visibleTrail(pointer, isDown);
+  if (!trail.length) return;
   const last = trail.length - 1;
-  const widthAt = (i: number) => (i / trail.length) * (1 - (T - trail[i].time) / trailTime);
+  // It gets thinner before the finger is no longer active.
+  const strength = progress(activeUntil - T, duration.fast);
+  const widthAt = (i: number) =>
+    strength * (last ? i / last : 1) * (1 - (T - trail[i].time) / trailTime);
   const spots: { x: number; y: number; k: number; hue: number }[] = [];
   for (let i = 1; i <= last; i++) {
     const [a, b, c, d] = [
@@ -36,6 +55,7 @@ export function drawTrail({ trail, color: start, trailTime = TRAIL_TIME }: Point
       });
     }
   }
+  if (!last) spots.push({ ...trail[0], k: widthAt(0), hue: start });
   for (const core of [false, true]) {
     const radiusOf = (k: number) => ((core ? 0.16 : 0.42) * view.R * k + 1) / 2;
     g.beginPath();

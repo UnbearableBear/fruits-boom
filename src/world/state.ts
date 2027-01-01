@@ -29,14 +29,26 @@ export interface Crossing {
   target: object;
   /** The path of the finger, seen from the target: it moves too. In hundredths of its radius. */
   path: Point[];
-  /** Inside the target, and seen from it, in pixels. It must reach `needed` to be a cut. */
+  /** Inside the target, and seen from it, while the finger is active. In pixels, like `reach`. */
   length: number;
-  needed: number;
+  /**
+   * How far the finger itself has gone on the screen, if it was put down on the target: otherwise, this is a tap.
+   * Infinite for a finger that came from outside.
+   */
+  reach: number;
+  /** How far these must go for a cut. */
+  minCut: number;
   /** The finger has moved since the last frame. */
   moved: boolean;
   /** Goes on to a point of the screen. Returns false once the finger is out of the target. */
   follow: (x: number, y: number) => boolean;
-  cut: (path: Point[]) => void;
+  /** Returns what cuts the target along this path, or null if the path only scratches it. */
+  cut: (path: Point[]) => (() => void) | null;
+  /** The cut that will be made once the finger lifts or leaves. It shows on the target. */
+  plan: (() => void) | null;
+  /** How many points the path had when it was last planned, and its length inside the target. */
+  plannedPoints: number;
+  plannedLength: number;
 }
 
 export interface Pointer {
@@ -45,18 +57,30 @@ export interface Pointer {
   trail: { x: number; y: number; time: number }[];
   /** How long the trail stays, in seconds, when it is not the usual time. */
   trailTime?: number;
+  /** It can cut until this time, and its trail shows it: see `keepActive()`. */
+  activeUntil: number;
   color: number;
   /** What the finger is going through: flying fruits, or words of the title. */
   crossings: Crossing[];
   cuts: number;
   /** Until the finger moves. `act` is what the thing that was touched does: a fruit or a word of the title explodes. */
-  tap: { x: number; y: number; time: number; act: (() => void) | null } | null;
+  tap: { x: number; y: number; time: number; phase: Phase; act: (() => void) | null } | null;
   stroke: Stroke | null;
 }
 
 /** A finger, or the slash that the title makes by itself. */
 export function newPointer(x: number, y: number, color: number): Pointer {
-  return { x, y, trail: [], color, crossings: [], cuts: 0, tap: null, stroke: null };
+  return {
+    x,
+    y,
+    trail: [],
+    activeUntil: -1,
+    color,
+    crossings: [],
+    cuts: 0,
+    tap: null,
+    stroke: null,
+  };
 }
 
 export interface GiantFruit {

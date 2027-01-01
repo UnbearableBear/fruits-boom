@@ -583,7 +583,7 @@ test("fruits explode quickly when they are touched", async () => {
   expect(errors).toEqual([]);
 });
 
-test("only a quick touch on a visible fruit makes it explode", async () => {
+test("a quick or a slow touch on a visible fruit makes it explode", async () => {
   const { page, errors } = await openGame(390, 844);
   const scores = await page.evaluate(() => {
     const { driver } = window;
@@ -595,15 +595,35 @@ test("only a quick touch on a visible fruit makes it explode", async () => {
       driver[end](1);
       return driver.status().score;
     };
+    /** Presses a rising fruit without lifting the finger, which slides this far in 0.15 seconds, in fruit radii. */
+    const hold = (slide: number) => {
+      const { x, y, r } = driver.flyFruit(400, -100);
+      driver.pointerDown(1, x, y);
+      driver.advance(0.2);
+      driver.drag(x, y, x + slide * r, y, 9);
+      driver.advance(0.15);
+      const { score, cuts } = driver.status();
+      driver.pointerUp(1);
+      return { score, cuts, after: driver.status().score };
+    };
     const { r } = driver.flyFruit(400, 0);
     return {
+      held: hold(0),
+      wobbly: hold(0.35),
       quick: touch(400, 0.1, "pointerUp"),
       long: touch(400, 0.6, "pointerUp"),
       cancelled: touch(400, 0.1, "pointerCancel"),
       hidden: touch(844 + r, 0, "pointerUp"),
     };
   });
-  expect(scores).toEqual({ quick: 1, long: 0, cancelled: 0, hidden: 0 });
+  expect(scores).toEqual({
+    held: { score: 1, cuts: 0, after: 1 },
+    wobbly: { score: 1, cuts: 0, after: 1 },
+    quick: 1,
+    long: 1,
+    cancelled: 0,
+    hidden: 0,
+  });
   expect(errors).toEqual([]);
 });
 
@@ -746,23 +766,263 @@ test("a cancelled slash cuts nothing", async () => {
   expect(errors).toEqual([]);
 });
 
-test("a fruit that flies past an almost still finger is cut", async () => {
+test("a fruit that flies past a finger is only cut if the finger is fast enough", async () => {
   const { page, errors } = await openGame(390, 844);
   const cuts = await page.evaluate(() => {
     const { driver } = window;
-    const { x, y, r } = driver.flyFruit(500, -300);
-    // Just above the fruit, then a small move as it arrives.
-    driver.pointerDown(1, x, y - r * 1.4);
-    driver.advance((r * 0.6) / 300);
-    driver.pointerMove(1, x + 4, y - r * 1.4);
-    let cuts = 0;
-    for (let i = 0; i < 60; i++) {
-      driver.advance(1 / 60);
-      cuts = Math.max(cuts, driver.status().cuts);
-    }
-    return cuts;
+    /** Waits just above a rising fruit, then moves as it arrives. Places are in fruit radii. */
+    const pass = (place: (frame: number) => [x: number, y: number]) => {
+      const { x, y, r } = driver.flyFruit(500, -300);
+      const top = y - r * 1.4;
+      const [startX, startY] = place(0);
+      driver.pointerDown(1, x + startX * r, top + startY * r);
+      driver.advance((r * 0.6) / 300);
+      let cuts = 0;
+      for (let i = 1; i <= 60; i++) {
+        const [dx, dy] = place(i);
+        driver.pointerMove(1, x + dx * r, top + dy * r);
+        driver.advance(1 / 60);
+        cuts = Math.max(cuts, driver.status().cuts);
+      }
+      driver.pointerUp(1);
+      return cuts;
+    };
+    return {
+      still: pass((i) => [i ? 0.08 : 0, 0]),
+      shaking: pass((i) => [i % 2 ? 0.1 : -0.1, 0]),
+      drifting: pass((i) => [i * 0.01, 0]),
+      // 2 then 4 radii per second.
+      slow: pass((i) => [i / 30 - 0.35, 0]),
+      quick: pass((i) => [i / 15 - 0.7, 0]),
+      // Towards the fruit.
+      down: pass((i) => [0, i / 15]),
+      across: pass((i) => [i * 0.15, 0]),
+    };
   });
-  expect(cuts).toBe(1);
+  expect(cuts).toEqual({
+    still: 0,
+    shaking: 0,
+    drifting: 0,
+    slow: 0,
+    quick: 1,
+    down: 1,
+    across: 1,
+  });
+  expect(errors).toEqual([]);
+});
+
+test("a cut shows on a fruit exactly when lifting the finger would make it", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    /** Lifts the finger after each step of a slash, at this height in fruit radii. */
+    const slash = (height: number) =>
+      Array.from({ length: 24 }, (_, steps) => {
+        const { x, y, r } = driver.flyFruit(400, 0);
+        const at = (i: number) => [x + (i * 0.1 - 1.3) * r, y + height * r] as const;
+        driver.pointerDown(1, ...at(0));
+        for (let i = 1; i <= steps; i++) {
+          driver.pointerMove(1, ...at(i));
+          driver.advance(1 / 60);
+        }
+        const shown = driver.openCuts();
+        driver.pointerUp(1);
+        return { shown, cut: driver.status().cuts };
+      });
+    return { center: slash(0), side: slash(0.5), scratch: slash(0.9) };
+  });
+  for (const steps of Object.values(seen))
+    for (const { shown, cut } of steps) expect(shown).toBe(cut);
+  const total = (steps: { cut: number }[]) => steps.reduce((sum, { cut }) => sum + cut, 0);
+  expect(total(seen.center)).toBeGreaterThan(5);
+  expect(total(seen.center)).toBeLessThan(21);
+  expect(total(seen.scratch)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("the trail shows a finger that is fast enough to cut, and for half a second more", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const { r } = driver.flyFruit(-500, 0);
+    let x = 20;
+    driver.pointerDown(1, x, 300);
+    /** Moves in the empty sky, in radii per second. Returns the frames where the trail shows. */
+    const move = (speed: number, seconds: number) => {
+      let shown = 0;
+      for (let i = 0; i < Math.round(seconds * 60); i++) {
+        driver.pointerMove(1, (x += (speed * r) / 60), 300);
+        driver.advance(1 / 60);
+        if (driver.trail() > 0) shown++;
+      }
+      return shown;
+    };
+    const slow = move(2, 0.5);
+    const fast = move(5, 0.5);
+    const around = [move(2, 0.3), move(4, 0.2), move(2, 0.3)];
+    move(2, 0.6);
+    return { slow, fast, around, after: move(2, 0.2) };
+  });
+  expect(seen.slow).toBe(0);
+  expect(seen.fast).toBeGreaterThan(24);
+  expect(seen.around).toEqual([18, 12, 18]);
+  expect(seen.after).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("a cut that has started goes on with its trail, even slowly", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    /** Goes to the edge of a still fruit at this speed, then slowly through it. In radii per second. */
+    const cross = (speed: number) => {
+      const { x, y, r } = driver.flyFruit(400, 0);
+      let at = -2;
+      let [frames, shown] = [0, 0];
+      const move = (by: number) => {
+        at += by / 60;
+        driver.pointerMove(1, x + at * r, y);
+        driver.advance(1 / 60);
+      };
+      driver.pointerDown(1, x + at * r, y);
+      while (at < -0.8) move(speed);
+      while (at < 1) {
+        move(1);
+        frames++;
+        if (driver.trail() > 0) shown++;
+      }
+      driver.pointerUp(1);
+      return { hidden: frames - shown, shown, cuts: driver.status().cuts };
+    };
+    return { fast: cross(6), slow: cross(1) };
+  });
+  // Almost two seconds: much longer than a finger stays active by itself.
+  expect(seen.fast).toMatchObject({ hidden: 0, cuts: 1 });
+  expect(seen.slow).toMatchObject({ shown: 0, cuts: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("a fruit with a cut is cut, and never explodes like a touched one", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    /** From the center of a still fruit, this far in 3 frames, then waits. In fruit radii and seconds. */
+    const flick = (distance: number, wait: number) => {
+      const { x, y, r } = driver.flyFruit(400, 0);
+      driver.pointerDown(1, x, y);
+      driver.drag(x, y, x + distance * r, y, 3);
+      driver.advance(wait);
+      const open = driver.openCuts();
+      const before = driver.status().score;
+      driver.pointerUp(1);
+      const { score, cuts } = driver.status();
+      return { open, before, score, cuts };
+    };
+    return { quick: flick(0.4, 0), held: flick(0.4, 0.6), tremble: flick(0.1, 0) };
+  });
+  expect(seen).toEqual({
+    quick: { open: 1, before: 0, score: 1, cuts: 1 },
+    held: { open: 1, before: 0, score: 1, cuts: 1 },
+    // Too short: a tap.
+    tremble: { open: 0, before: 0, score: 1, cuts: 0 },
+  });
+  expect(errors).toEqual([]);
+});
+
+test("the trail shrinks to a dot while a finger rests in a cut, and disappears elsewhere", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    /** Slashes to this place, in radii from the center, then rests. */
+    const rest = ({ x, y, r }: { x: number; y: number; r: number }, end: number) => {
+      const start = -1.4;
+      driver.pointerDown(1, x + start * r, y);
+      driver.drag(x + start * r, y, x + end * r, y, 12);
+      const moving = driver.trail();
+      let least = moving;
+      for (let i = 0; i < 120; i++) {
+        driver.advance(1 / 60);
+        least = Math.min(least, driver.trail());
+      }
+      return { moving, least };
+    };
+    const inside = rest(driver.flyFruit(400, 0), 0.3);
+    driver.pointerUp(1);
+    const { cuts } = driver.status();
+    const outside = rest(driver.flyFruit(400, 0), 2);
+    driver.pointerUp(1);
+    driver.slashGiant([]);
+    const giant = rest(driver.giantPlace()!, 0.3);
+    driver.pointerUp(1);
+    return { inside, cuts, outside, giant };
+  });
+  expect(seen.inside.moving).toBeGreaterThan(5);
+  expect(seen.inside.least).toBe(1);
+  expect(seen.cuts).toBe(1);
+  expect(seen.outside.least).toBe(0);
+  expect(seen.giant.moving).toBeGreaterThan(5);
+  expect(seen.giant.least).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a finger with a trail always cuts the fruit that it goes through, at any speed", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    /** Crosses the way of a fruit. Speeds are in radii per second. */
+    const cross = (speed: number, rising: number, height: number, startsFast: boolean) => {
+      const { r } = driver.flyFruit(-500, 0);
+      const { x, y } = driver.flyFruit(400, -rising * r);
+      // They meet at the center of the fruit, or at this height.
+      const meeting = 1.6 / speed;
+      const line = 400 - rising * r * meeting + height * r;
+      let at = -1.6;
+      let lit = false;
+      driver.pointerDown(1, x + (at - (startsFast ? 1 : 0)) * r, line);
+      if (startsFast) driver.pointerMove(1, x + at * r, line);
+      for (let time = 1 / 60; at < 1.6; time += 1 / 60) {
+        at += speed / 60;
+        driver.pointerMove(1, x + at * r, line);
+        driver.advance(1 / 60);
+        const { score } = driver.status();
+        const distance = Math.hypot(at * r, line - (y - rising * r * time));
+        if (!score && distance < r * 0.6 && driver.trail() > 0) lit = true;
+      }
+      driver.pointerUp(1);
+      return { lit, cut: driver.status().cuts + driver.status().score > 0 };
+    };
+    const results = [];
+    for (const speed of [1, 2, 2.6, 2.9, 3, 3.1, 3.3, 3.6, 4, 5, 7, 10])
+      for (const rising of [0, 2, 5])
+        for (const height of [-0.4, 0, 0.4])
+          for (const startsFast of [false, true])
+            results.push({ speed, rising, height, startsFast, ...cross(speed, rising, height, startsFast) }); // prettier-ignore
+    return results;
+  });
+  expect(seen.filter(({ lit, cut }) => lit && !cut)).toEqual([]);
+  // Both happen, and a finger that was never fast does nothing.
+  expect(seen.filter(({ lit }) => lit).length).toBeGreaterThan(60);
+  const slow = seen.filter(({ speed, startsFast }) => speed <= 2 && !startsFast);
+  expect(slow.filter(({ lit, cut }) => lit || cut)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a finger that rests in a fruit is no longer active once another finger breaks it", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const { x, y, r } = driver.flyFruit(400, 0);
+    driver.pointerDown(1, x - r * 1.4, y);
+    driver.drag(x - r * 1.4, y, x, y, 8);
+    driver.advance(1);
+    const resting = driver.trail();
+    driver.pointerDown(3, x, y);
+    driver.pointerUp(3);
+    const { score } = driver.status();
+    driver.advance(0.6);
+    return { resting, score, after: driver.trail() };
+  });
+  expect(seen).toEqual({ resting: 1, score: 1, after: 0 });
   expect(errors).toEqual([]);
 });
 
