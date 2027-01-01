@@ -98,7 +98,7 @@ export interface Piece {
 }
 
 /** What can explode: a giant fruit, a flying fruit, or a word of the title. Its pictures are three radii wide. */
-export type Breakable = Pick<Fruit, "whole" | "inside" | "outline" | "juice" | "radius">;
+export type Breakable = Pick<Fruit, "whole" | "outline" | "juice" | "radius">;
 
 /** Cuts, and the light that comes out of them. */
 export type CutPictures = Partial<Record<"slit" | "halo" | "core", HTMLCanvasElement>>;

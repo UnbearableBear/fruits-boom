@@ -4,15 +4,12 @@ import { view } from "../../engine/view.ts";
 import { context2d, fillEllipse, freeCanvas, makeCanvas } from "../../lib/canvas.ts";
 import { mixColors } from "../../lib/color.ts";
 import { TAU } from "../../lib/math.ts";
-import { type Draw, type FruitName, type FruitShape, SHAPES } from "./shapes.ts";
+import { type FruitName, type FruitShape, SHAPES } from "./shapes.ts";
 
-export interface Sprites {
-  whole: HTMLCanvasElement;
-  inside: HTMLCanvasElement;
-}
-
-export interface Fruit extends FruitShape, Sprites {
+export interface Fruit extends FruitShape {
   rotten: false;
+  /** Its picture, three radii wide. */
+  whole: HTMLCanvasElement;
   outline: string;
   skin: string;
   juice: string;
@@ -21,8 +18,9 @@ export interface Fruit extends FruitShape, Sprites {
   radius: number;
 }
 
-export interface RottenFruit extends Sprites {
+export interface RottenFruit {
   rotten: true;
+  whole: HTMLCanvasElement;
   name: FruitName;
   source: Fruit;
   outline: string;
@@ -37,7 +35,8 @@ export type AnyFruit = Fruit | RottenFruit;
 
 const highlightY: Partial<Record<FruitName, number>> = { pear: 20, pineapple: -14 };
 
-function render(fruit: Fruit, radius: number, draw: Draw): HTMLCanvasElement {
+/** Renders a fruit at a given radius. */
+export function renderFruit(fruit: Fruit, radius: number): HTMLCanvasElement {
   const k = (radius * view.D) / 100;
   const sprite = makeCanvas(300 * k, 300 * k);
   const c = context2d(sprite);
@@ -50,7 +49,15 @@ function render(fruit: Fruit, radius: number, draw: Draw): HTMLCanvasElement {
   c.save();
   c.fill();
   c.clip();
-  draw(c);
+  fruit.drawSkin?.(c);
+  c.fillStyle = fruitLight.shade;
+  c.beginPath();
+  c.rect(-150, -150, 300, 300);
+  c.ellipse(-16, -20, 103, 100, 0, 0, TAU, true);
+  c.fill();
+  if (fruit.name !== "banana") {
+    fillEllipse(c, fruitLight.shine, -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
+  }
   c.restore();
   fruit.path(c);
   c.strokeStyle = fruit.outline;
@@ -60,34 +67,12 @@ function render(fruit: Fruit, radius: number, draw: Draw): HTMLCanvasElement {
   return sprite;
 }
 
-/** Renders the cut face of a fruit at a given radius. */
-function renderInside(fruit: Fruit, radius: number): HTMLCanvasElement {
-  return render(fruit, radius, fruit.drawFlesh);
-}
-
-/** Renders a fruit at a given radius: the whole fruit and its cut face. */
-export function renderFruit(fruit: Fruit, radius: number): Sprites {
-  const whole = render(fruit, radius, (c) => {
-    fruit.drawSkin?.(c);
-    c.fillStyle = fruitLight.shade;
-    c.beginPath();
-    c.rect(-150, -150, 300, 300);
-    c.ellipse(-16, -20, 103, 100, 0, 0, TAU, true);
-    c.fill();
-    if (fruit.name !== "banana") {
-      fillEllipse(c, fruitLight.shine, -40, highlightY[fruit.name] ?? -42, 30, 20, -0.65);
-    }
-  });
-  return { whole, inside: renderInside(fruit, radius) };
-}
-
 const blank = makeCanvas(1, 1);
 
 export const FRUITS: Fruit[] = SHAPES.map((shape) => {
   const { outline, skin, juice } = fruitColors[shape.name];
   const light = mixColors(skin, fruitLight.cheeks, 0.62);
-  const sprites = { radius: 0, whole: blank, inside: blank };
-  return { ...shape, ...sprites, rotten: false, outline, skin, juice, light };
+  return { ...shape, radius: 0, whole: blank, rotten: false, outline, skin, juice, light };
 });
 
 export function fruitNamed(name: FruitName): Fruit {
@@ -112,7 +97,6 @@ export const ROTTEN: RottenFruit[] = ROTTEN_NAMES.map((name) => {
     faceScale,
     radius: 0,
     whole: blank,
-    inside: blank,
   };
 });
 
@@ -142,23 +126,16 @@ function spoil(image: HTMLCanvasElement): HTMLCanvasElement {
   return sprite;
 }
 
-/** Frees the pictures of a fruit, which are large. */
-export function freeFruit({ whole, inside }: Sprites): void {
-  freeCanvas(whole);
-  freeCanvas(inside);
-}
-
 /** Redraws every fruit for the current screen size. */
 export function buildFruitSprites(): void {
   for (const fruit of FRUITS) {
-    freeFruit(fruit);
+    freeCanvas(fruit.whole);
     fruit.radius = view.R * fruit.scale;
-    Object.assign(fruit, renderFruit(fruit, fruit.radius));
+    fruit.whole = renderFruit(fruit, fruit.radius);
   }
   for (const rotten of ROTTEN) {
-    freeFruit(rotten);
+    freeCanvas(rotten.whole);
     rotten.radius = rotten.source.radius;
     rotten.whole = spoil(rotten.source.whole);
-    rotten.inside = spoil(rotten.source.inside);
   }
 }

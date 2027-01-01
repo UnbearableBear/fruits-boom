@@ -1,12 +1,11 @@
-import { fruitColors, fruitLight, plantColors } from "../../design/fruits.ts";
+import { fruitColors, plantColors } from "../../design/fruits.ts";
 import { pen } from "../../design/sizes.ts";
 import { type Context, ellipse, fillEllipse } from "../../lib/canvas.ts";
 import { type Point } from "../../lib/geometry.ts";
-import { TAU } from "../../lib/math.ts";
 
 /* Fruits are drawn in their own units: a radius of about 100, centered on 0,0. */
 
-export type Draw = (c: Context) => void;
+type Draw = (c: Context) => void;
 
 export type FruitName = keyof typeof fruitColors;
 
@@ -18,7 +17,6 @@ export interface FruitShape {
   faceScale: number;
   path: Draw;
   drawSkin?: Draw;
-  drawFlesh: Draw;
   /** Stem and leaves, over the fruit. */
   drawTop?: Draw;
   /** Drawn behind the fruit (pineapple crown). */
@@ -29,41 +27,6 @@ const circle =
   (radius: number): Draw =>
   (c) =>
     ellipse(c, 0, 0, radius, radius);
-
-function drawSegments(
-  c: Context,
-  radius: number,
-  count: number,
-  color: string,
-  pith: string,
-): void {
-  fillEllipse(c, pith, 0, 0, radius, radius);
-  for (let i = 0; i < count; i++) {
-    const half = (Math.PI / count) * 0.86;
-    const r = radius * 0.93;
-    c.save();
-    c.rotate((i * TAU) / count);
-    c.beginPath();
-    c.moveTo(0, -radius * 0.13);
-    c.lineTo(Math.sin(-half) * r, -Math.cos(half) * r);
-    c.arc(0, 0, r, -Math.PI / 2 - half, -Math.PI / 2 + half);
-    c.closePath();
-    c.fillStyle = color;
-    c.fill();
-    c.lineJoin = "round";
-    c.lineWidth = pen.bold;
-    c.strokeStyle = color;
-    c.stroke();
-    c.strokeStyle = fruitLight.segmentShine;
-    c.lineWidth = pen.medium;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(0, -radius * 0.45);
-    c.lineTo(0, -radius * 0.7);
-    c.stroke();
-    c.restore();
-  }
-}
 
 function drawSeed(c: Context, x: number, y: number, angle: number, color: string, size = 1): void {
   c.save();
@@ -110,33 +73,11 @@ function drawStem(c: Context, x: number, y: number, height: number, bend: number
   c.stroke();
 }
 
-/** Fills a scaled copy of a path. */
-function fillScaled(c: Context, path: Draw, color: string, sx: number, sy: number, dy = 0): void {
-  c.save();
-  c.translate(0, dy);
-  c.scale(sx, sy);
-  path(c);
-  c.fillStyle = color;
-  c.fill();
-  c.restore();
-}
-
 function drawPores(c: Context, count: number, color: string, squash: number): void {
   for (let i = 0; i < count; i++) {
     const a = i * 2.4;
     const r = 18 * Math.sqrt(i);
     fillEllipse(c, color, Math.cos(a) * r, Math.sin(a) * r * squash, 3, 3);
-  }
-}
-
-function around(
-  count: number,
-  radius: number,
-  draw: (x: number, y: number, angle: number) => void,
-): void {
-  for (let i = 0; i < count; i++) {
-    const a = (i * TAU) / count;
-    draw(Math.cos(a) * radius, Math.sin(a) * radius, a + Math.PI / 2);
   }
 }
 
@@ -211,13 +152,6 @@ export const SHAPES: FruitShape[] = [
         c.stroke();
       }
     },
-    drawFlesh(c) {
-      fillEllipse(c, fruitColors.watermelon.rind, 0, 0, 87, 87);
-      fillEllipse(c, fruitColors.watermelon.flesh, 0, 0, 78, 78);
-      fillEllipse(c, fruitColors.watermelon.heart, -10, -12, 50, 48);
-      around(9, 52, (x, y, a) => drawSeed(c, x, y, a, fruitColors.watermelon.seed, 1.1));
-      around(4, 22, (x, y, a) => drawSeed(c, x, y, a, fruitColors.watermelon.seed));
-    },
   },
   {
     name: "orange",
@@ -230,7 +164,6 @@ export const SHAPES: FruitShape[] = [
       drawLeaf(c, 2, -88, -0.35, 52);
       fillEllipse(c, plantColors.leafBase, 0, -88, 9, 7);
     },
-    drawFlesh: (c) => drawSegments(c, 82, 9, fruitColors.orange.segment, fruitColors.orange.pith),
   },
   {
     name: "apple",
@@ -241,18 +174,6 @@ export const SHAPES: FruitShape[] = [
     drawTop(c) {
       drawStem(c, 0, -60, 38, 10);
       drawLeaf(c, 8, -78, -0.5, 50);
-    },
-    drawFlesh(c) {
-      fillScaled(c, applePath, fruitColors.apple.flesh, 0.87, 0.87);
-      c.strokeStyle = fruitColors.apple.core;
-      c.lineWidth = pen.medium;
-      c.save();
-      c.scale(0.42, 0.42);
-      applePath(c);
-      c.stroke();
-      c.restore();
-      drawSeed(c, -13, 6, 0.35, fruitColors.apple.seed, 1.3);
-      drawSeed(c, 13, 6, -0.35, fruitColors.apple.seed, 1.3);
     },
   },
   {
@@ -281,11 +202,6 @@ export const SHAPES: FruitShape[] = [
       drawLeaf(c, 0, -72, 1.57, 34);
       drawStem(c, 0, -74, 24, 6);
     },
-    drawFlesh(c) {
-      fillScaled(c, strawberryPath, fruitColors.strawberry.flesh, 0.86, 0.86);
-      fillScaled(c, strawberryPath, fruitColors.strawberry.heart, 0.55, 0.6);
-      fillScaled(c, strawberryPath, fruitColors.strawberry.core, 0.26, 0.38);
-    },
   },
   {
     name: "banana",
@@ -304,11 +220,6 @@ export const SHAPES: FruitShape[] = [
       c.fillStyle = fruitColors.banana.tip;
       c.fillRect(-130, -70, 28, 20);
       c.fillRect(102, -70, 30, 20);
-    },
-    drawFlesh(c) {
-      fillScaled(c, bananaPath, fruitColors.banana.flesh, 0.88, 0.76, 2);
-      for (const x of [-56, -28, 0, 28, 56])
-        fillEllipse(c, fruitColors.banana.seed, x, 30 - x * x * 0.0065, 5, 4);
     },
   },
   {
@@ -350,19 +261,6 @@ export const SHAPES: FruitShape[] = [
         ),
       );
     },
-    drawFlesh(c) {
-      fillEllipse(c, fruitColors.pineapple.flesh, 0, 22, 64, 76);
-      fillEllipse(c, fruitColors.pineapple.core, 0, 22, 20, 46);
-      c.strokeStyle = fruitColors.pineapple.fibers;
-      c.lineWidth = pen.medium;
-      c.lineCap = "round";
-      around(14, 1, (x, y) => {
-        c.beginPath();
-        c.moveTo(x * 32, 22 + y * 52);
-        c.lineTo(x * 50, 22 + y * 64);
-        c.stroke();
-      });
-    },
   },
   {
     name: "kiwi",
@@ -385,12 +283,6 @@ export const SHAPES: FruitShape[] = [
         c.stroke();
       }
     },
-    drawFlesh(c) {
-      fillEllipse(c, fruitColors.kiwi.flesh, 0, 0, 86, 74);
-      fillEllipse(c, fruitColors.kiwi.heart, 0, 0, 56, 46);
-      fillEllipse(c, fruitColors.kiwi.core, 0, 0, 26, 20);
-      around(16, 1, (x, y, a) => drawSeed(c, x * 42, y * 35, a, fruitColors.kiwi.seed, 0.75));
-    },
   },
   {
     name: "pear",
@@ -412,18 +304,6 @@ export const SHAPES: FruitShape[] = [
       drawStem(c, 0, -100, 32, 10);
       drawLeaf(c, 7, -112, -0.2, 44);
     },
-    drawFlesh(c) {
-      fillScaled(c, pearPath, fruitColors.pear.flesh, 0.86, 0.88, 2);
-      c.save();
-      c.translate(0, 34);
-      c.strokeStyle = fruitColors.pear.core;
-      c.lineWidth = pen.medium;
-      ellipse(c, 0, 0, 26, 32);
-      c.stroke();
-      drawSeed(c, -10, 2, 0.3, fruitColors.pear.seed, 1.2);
-      drawSeed(c, 10, 2, -0.3, fruitColors.pear.seed, 1.2);
-      c.restore();
-    },
   },
   {
     name: "lemon",
@@ -432,13 +312,6 @@ export const SHAPES: FruitShape[] = [
     faceScale: 0.92,
     path: lemonPath,
     drawSkin: (c) => drawPores(c, 20, fruitColors.lemon.pores, 0.75),
-    drawFlesh(c) {
-      fillScaled(c, lemonPath, fruitColors.lemon.pith, 0.92, 0.9);
-      c.save();
-      c.scale(1.12, 0.92);
-      drawSegments(c, 66, 8, fruitColors.lemon.segment, fruitColors.lemon.pith);
-      c.restore();
-    },
   },
   {
     name: "plum",
@@ -457,12 +330,6 @@ export const SHAPES: FruitShape[] = [
     drawTop(c) {
       drawStem(c, 0, -86, 28, 8);
       drawLeaf(c, 6, -98, -0.2, 46);
-    },
-    drawFlesh(c) {
-      fillEllipse(c, fruitColors.plum.flesh, 0, 0, 80, 80);
-      fillEllipse(c, fruitColors.plum.heart, -8, -10, 56, 54);
-      fillEllipse(c, fruitColors.plum.stone, 0, 4, 24, 32);
-      fillEllipse(c, fruitColors.plum.stoneLight, -5, -3, 10, 16);
     },
   },
 ];

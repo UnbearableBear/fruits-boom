@@ -159,6 +159,8 @@ describe.concurrent.each([
       const look = () =>
         [0, 0.03, 0.08, 0.14].map((d) => driver.colorAt(x - r * 0.75, y + r * (0.1 + d)));
       const open = look();
+      // No sparkles: one could hide the cut.
+      Math.random = () => 0.999;
       driver.pressExplosion();
       driver.advance(0.01);
       const start = look();

@@ -9,7 +9,6 @@ export const white = "#ffffff";
 export const cream = { 50: "#fffaf0", 100: "#fdf3df", 200: "#e4dccd" };
 
 export const red = {
-  100: "#fcd6da",
   200: "#f7a3ae",
   300: "#f28b8b",
   400: "#f0788a",
