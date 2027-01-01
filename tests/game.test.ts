@@ -567,6 +567,50 @@ test("only a quick touch on a visible fruit makes it explode", async () => {
   expect(errors).toEqual([]);
 });
 
+test("five quick taps on the sun end the round, and keep the level", async () => {
+  const { page, errors } = await openGame(390, 844);
+  const seen = await page.evaluate(() => {
+    const { driver } = window;
+    const tapSun = (times: number, gap: number) => {
+      for (let i = 0; i < times; i++) {
+        const { x, y } = driver.sun();
+        driver.tap(x, y);
+        driver.advance(gap);
+      }
+      return driver.status().phase;
+    };
+    driver.difficulty.level = 5;
+    driver.pressPlay();
+    driver.advance(0.2);
+    // During the countdown, then with a giant fruit there.
+    const slow = tapSun(7, 1.1);
+    const four = tapSun(4, 0.2);
+    driver.advance(1.1);
+    driver.slashGiant([[-1.3, 0, 1.3, 0]]);
+    const five = tapSun(5, 0.2);
+    const { giant, countdown } = driver.status();
+    const { level } = driver.difficulty;
+    driver.advance(2);
+    driver.pressPlay();
+    driver.advance(0.2);
+    const again = driver.status();
+    const early = tapSun(5, 0.2);
+    return { slow, four, five, giant, countdown, level, again: again.phase, fruits: again.fruits, early }; // prettier-ignore
+  });
+  expect(seen).toEqual({
+    slow: "playing",
+    four: "playing",
+    five: "results",
+    giant: false,
+    countdown: 0,
+    level: 5,
+    again: "playing",
+    fruits: 0,
+    early: "results",
+  });
+  expect(errors).toEqual([]);
+});
+
 test("the settings work with the keyboard", async () => {
   const { page, errors } = await openGame(844, 390);
   await page.evaluate(() => {
